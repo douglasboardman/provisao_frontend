@@ -15,12 +15,12 @@ import { ApiRequestError } from '../api/client'
 const contexto: ContextoSecretaria = { id: 'ctx', nome: 'Assembleia Geral', sigla: 'AG', tipo: 'ASSEMBLEIA_GERAL', orgao_id: 'assembleia', orgao: { ativo: true, tipo: 'ASSEMBLEIA_GERAL', constituicao: 'OFICIAL' }, pode_gerir_modelos: true, pode_preparar: true, pode_aprovar: false, pode_deliberar: false, pode_consultar_restritos: false }
 const modelo: ModeloDocumento = { id: 'm', nome: 'Carta', revisao: 1, versoes: [{ id: 'mv', numero: 1, tipo: 'OUTRO', finalidade: 'CARTA', configuracao: { perfil: 'CARTA', contexto: 'ASSEMBLEIA_GERAL', tipos_orgao: [], constituicoes: [], motivador: 'OPCIONAL', resolucoes: 'OPCIONAL', registro_livro: false, campos_obrigatorios: [], papeis_obrigatorios: [], cargos_obrigatorios: [] } }] }
 function documento(): DocumentoDetalhe { return { id: 'doc', contexto_id: 'ctx', revisao: 1, estado: 'EM_EDICAO', versao_atual: 1, restrito: false, tipo: 'OUTRO', numero: null, ano: null, sigla: null, encaminhado_em: null, versoes: [{ id: 'v1', numero: 1, revisao_conteudo: 1, assunto: 'Carta antiga', data_documento: '2026-01-10', modelo_versao_id: 'mv', reuniao_id: null, motivador_id: null, retifica_versao_id: null, modelo: modelo.versoes[0], congelado_em: null, fonte_congelada: null, conteudo: { teor: 'Conteúdo original', campos: {}, arrolados: [], anexos: [] }, arrolados: [], anexos: [], deliberacoes: [] }] } }
-function montar(perfil = Perfil.COMUM, entrada = '/secretaria') {
+function montar(perfil = Perfil.COMUM, entrada = '/acervo') {
   useAuthStore.setState({ status: 'ready', user: { sub: 'u', igreja_id: 'i', perfil, username: 'Pessoa', login: 'x' } })
   render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })}><RouterProvider router={createMemoryRouter([
-    { path: '/secretaria', element: <SecretariaPage/> },
-    { path: '/secretaria/:contextoId/documentos/:documentoId', element: <SecretariaPage/> },
-    { path: '/secretaria/:contextoId/editor/:entidade/:id', element: <EditorSecretariaPage/> },
+    { path: '/acervo', element: <SecretariaPage/> },
+    { path: '/acervo/:contextoId/documentos/:documentoId', element: <SecretariaPage/> },
+    { path: '/acervo/:contextoId/editor/:entidade/:id', element: <EditorSecretariaPage/> },
   ], { initialEntries: [entrada] })}/></QueryClientProvider>)
 }
 async function selecionarContexto() { fireEvent.change(await screen.findByLabelText('Contexto documental'), { target: { value: 'ctx' } }); await screen.findByRole('button', { name: 'Novo documento' }) }
@@ -50,13 +50,13 @@ describe('Edição de ata legada por atuação institucional', () => {
   it('exibe a edição para a conta comum habilitada no contexto', async () => {
     vi.mocked(secretariaApi.contextos).mockResolvedValue([{ ...contexto, pode_editar_ata_legada: true }])
     vi.mocked(secretariaApi.documento).mockResolvedValue(legada())
-    montar(Perfil.COMUM, '/secretaria/ctx/documentos/doc')
+    montar(Perfil.COMUM, '/acervo/ctx/documentos/doc')
     expect(await screen.findByRole('button', { name: 'Editar ata legada' })).toBeTruthy()
   })
   it('oculta a edição quando a API não reconhece secretaria vigente', async () => {
     vi.mocked(secretariaApi.contextos).mockResolvedValue([{ ...contexto, pode_editar_ata_legada: false }])
     vi.mocked(secretariaApi.documento).mockResolvedValue(legada())
-    montar(Perfil.COMUM, '/secretaria/ctx/documentos/doc')
+    montar(Perfil.COMUM, '/acervo/ctx/documentos/doc')
     await screen.findByRole('button', { name: 'Recarregar documento' })
     expect(screen.queryByRole('button', { name: 'Editar ata legada' })).toBeNull()
   })
@@ -71,7 +71,7 @@ describe('E04: interface da secretaria', () => {
       ata.restrito = true
       return { id: ata.id, revisao: ++ata.revisao }
     })
-    montar(Perfil.COMUM, '/secretaria/ctx/documentos/doc')
+    montar(Perfil.COMUM, '/acervo/ctx/documentos/doc')
     fireEvent.click(await screen.findByRole('button', { name: 'Restringir ata' }))
     await screen.findByRole('button', { name: 'Retirar restrição da ata' })
     expect(comando).toHaveBeenCalledWith('doc', 'sigilo', expect.objectContaining({ revisao: 1, restrito: true, idempotencia: expect.any(String) }))
@@ -80,7 +80,7 @@ describe('E04: interface da secretaria', () => {
     expect(pessoasApi.list).not.toHaveBeenCalled()
     cleanup()
     vi.mocked(secretariaApi.contextos).mockResolvedValue([{ ...contexto, pode_consultar_restritos: true, pode_classificar_ata: false }])
-    montar(Perfil.ADMINISTRADOR, '/secretaria/ctx/documentos/doc')
+    montar(Perfil.ADMINISTRADOR, '/acervo/ctx/documentos/doc')
     await screen.findByText('Conteúdo original')
     expect(screen.queryByRole('button', { name: 'Retirar restrição da ata' })).toBeNull()
   })
@@ -96,30 +96,30 @@ describe('E04: interface da secretaria', () => {
     await screen.findByText('Versão publicada 2')
     fireEvent.change(screen.getByLabelText('Versão publicada'), { target: { value: modelo.versoes[0].id } })
     await screen.findByText('Versão publicada 1')
-    fireEvent.click(screen.getByRole('button', { name: 'Voltar à Secretaria' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Voltar ao Acervo Documental' }))
     fireEvent.click(await screen.findByRole('button', { name: 'Novo modelo' }))
     const nome = await screen.findByRole('textbox', { name: 'Nome do modelo' })
     fireEvent.change(nome, { target: { value: 'Ata de teste' } })
     fireEvent.click(screen.getByRole('button', { name: 'Prévia' }))
     fireEvent.click(screen.getByRole('button', { name: 'Editar' }))
     expect((nome as HTMLInputElement).value).toBe('Ata de teste')
-    fireEvent.click(screen.getByRole('button', { name: 'Voltar à Secretaria' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Voltar ao Acervo Documental' }))
     fireEvent.click(await screen.findByRole('button', { name: 'Continuar editando' }))
     expect((nome as HTMLInputElement).value).toBe('Ata de teste')
-    fireEvent.click(screen.getByRole('button', { name: 'Voltar à Secretaria' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Voltar ao Acervo Documental' }))
     fireEvent.click(await screen.findByRole('button', { name: 'Descartar' }))
     await screen.findByRole('table', { name: 'Modelos cadastrados' })
   })
   it('salva e sai somente após a confirmação do servidor, inclusive depois de uma falha', async () => {
     const criar = vi.spyOn(secretariaApi, 'criarModelo').mockRejectedValueOnce(new Error('Servidor indisponível')).mockResolvedValue({ id: 'novo-id', revisao: 1, estado: 'EM_EDICAO' })
     vi.spyOn(secretariaApi, 'camposBiblioteca').mockResolvedValue([])
-    montar(Perfil.COMUM, '/secretaria?contexto=ctx&aba=modelos')
+    montar(Perfil.COMUM, '/acervo?contexto=ctx&aba=modelos')
     fireEvent.click(await screen.findByRole('button', { name: 'Novo modelo' }))
     const nome = await screen.findByLabelText('Nome do modelo')
     expect(criar).not.toHaveBeenCalled()
     fireEvent.change(nome, { target: { value: 'Minuta' } })
     async function sair() {
-      fireEvent.click(await screen.findByRole('button', { name: 'Voltar à Secretaria' }))
+      fireEvent.click(await screen.findByRole('button', { name: 'Voltar ao Acervo Documental' }))
       fireEvent.click(await screen.findByRole('button', { name: 'Salvar e sair' }))
     }
     await sair()
@@ -131,7 +131,7 @@ describe('E04: interface da secretaria', () => {
   })
   it('protege a criação por link direto em contexto de leitura', async () => {
     vi.mocked(secretariaApi.contextos).mockResolvedValue([{ ...contexto, pode_preparar: false }])
-    montar(Perfil.AUDITOR, '/secretaria/ctx/editor/documentos/novo')
+    montar(Perfil.AUDITOR, '/acervo/ctx/editor/documentos/novo')
     await screen.findByText('Você não tem permissão para editar neste contexto.')
     expect(secretariaApi.modelos).not.toHaveBeenCalled()
     expect(pessoasApi.list).not.toHaveBeenCalled()
@@ -139,12 +139,12 @@ describe('E04: interface da secretaria', () => {
   it('preserva a consulta no contexto inativo e bloqueia criação por link direto para o administrador', async () => {
     vi.mocked(secretariaApi.contextos).mockResolvedValue([{ ...contexto, nome: 'SAF', sigla: 'SAF', tipo: 'ORGAO',
       orgao_id: 'sociedade', orgao: { tipo: 'SOCIEDADE_INTERNA', constituicao: 'ELEICAO', ativo: false }, pode_preparar: false }])
-    montar(Perfil.ADMINISTRADOR, '/secretaria?contexto=ctx&aba=modelos')
+    montar(Perfil.ADMINISTRADOR, '/acervo?contexto=ctx&aba=modelos')
     await screen.findByRole('table', { name: 'Modelos cadastrados' })
     expect(screen.queryByRole('button', { name: 'Novo modelo' })).toBeNull()
     expect(screen.getByRole('button', { name: 'Consultar' })).toBeTruthy()
     cleanup()
-    montar(Perfil.ADMINISTRADOR, '/secretaria/ctx/editor/modelos/novo')
+    montar(Perfil.ADMINISTRADOR, '/acervo/ctx/editor/modelos/novo')
     await screen.findByText('Você não tem permissão para editar neste contexto.')
   })
   it('seleciona, remove e exige um campo da biblioteca antes de editar o texto', async () => {
@@ -210,7 +210,7 @@ describe('E04: interface da secretaria', () => {
       fireEvent.change(screen.getByLabelText('Reunião a convocar'), { target: { value: reuniao.id } })
     }
     fireEvent.click(await screen.findByRole('button', { name: 'Abrir edital no editor' }))
-    await screen.findByRole('button', { name: 'Voltar à Secretaria' })
+    await screen.findByRole('button', { name: 'Voltar ao Acervo Documental' })
     expect(criar).toHaveBeenCalledWith(expect.objectContaining({ contexto_id: contexto.id, retomar_convocacao: true,
       versao: expect.objectContaining({ reuniao_id: reuniao.id, modelo_versao_id: edital.versoes[0].id }) }))
   })
@@ -413,14 +413,14 @@ describe('E04: interface da secretaria', () => {
     const edital = { ...modelo, id: 'edital', nome: 'Edital de convocação', versoes: [] }
     vi.mocked(secretariaApi.modelos).mockResolvedValue([m, edital])
     vi.spyOn(secretariaApi, 'camposBiblioteca').mockResolvedValue(campos)
-    montar(Perfil.COMUM, '/secretaria/ctx/editor/modelos/m')
+    montar(Perfil.COMUM, '/acervo/ctx/editor/modelos/m')
     fireEvent.click(await screen.findByRole('button', { name: 'Inserir campo' }))
     fireEvent.change(await screen.findByRole('combobox', { name: 'Pesquisar campo' }), { target: { value: 'pauta' } })
     expect(screen.getByRole('option', { name: 'Pauta · Campo local do modelo' })).toBeDefined()
     expect(screen.getByRole('option', { name: 'Pauta · A receber de Edital de convocação' })).toBeDefined()
     cleanup()
     vi.mocked(secretariaApi.modelos).mockResolvedValue([{ ...m, estado: 'PUBLICADO', rascunho: null }, edital])
-    montar(Perfil.COMUM, '/secretaria/ctx/editor/documentos/novo')
+    montar(Perfil.COMUM, '/acervo/ctx/editor/documentos/novo')
     fireEvent.change(await screen.findByLabelText('Modelo e versão'), { target: { value: versao.id } })
     await screen.findByRole('textbox', { name: 'Pauta', description: 'A receber de Edital de convocação · Vínculo opcional em aberto' })
   })
@@ -446,7 +446,7 @@ describe('E04: interface da secretaria', () => {
     }
     vi.mocked(secretariaApi.modelos).mockResolvedValue([m])
     vi.mocked(secretariaApi.documento).mockResolvedValue(d)
-    montar(Perfil.COMUM, '/secretaria/ctx/editor/documentos/doc')
+    montar(Perfil.COMUM, '/acervo/ctx/editor/documentos/doc')
     const origem = 'Recepcionado de ' + v.conteudo.antecedente.identificacao
     const recebida = await screen.findByRole('textbox', { name: 'Pauta', description: origem })
     expect(screen.getByRole('textbox', { name: 'Pauta', description: 'Campo local do modelo' })).toHaveProperty('value', 'Dízimos')
@@ -543,7 +543,7 @@ describe('E06: livros da secretaria', () => {
     await screen.findByText(/capacidade declarada de 50 folhas e 100 faces/i)
     fireEvent.click(screen.getByRole('button', { name: 'Criar termo de abertura' }))
     await screen.findByLabelText('Modelo e versão')
-    fireEvent.click(screen.getByRole('button', { name: 'Voltar à Secretaria' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Voltar ao Acervo Documental' }))
     await screen.findByText(/capacidade declarada de 50 folhas e 100 faces/i)
     fireEvent.click(screen.getByRole('button', { name: 'Criar termo de abertura' }))
     const modelos = await screen.findByLabelText('Modelo e versão')
@@ -563,7 +563,7 @@ describe('E06: livros da secretaria', () => {
     vi.mocked(secretariaApi.modelos).mockResolvedValue([{ ...termo, estado: 'PUBLICADO', permissoes: { criar: false, preparar: false, sem_pessoa_vinculada: true } }])
     vi.spyOn(secretariaApi, 'livros').mockResolvedValue([livro])
     vi.spyOn(secretariaApi, 'livro').mockResolvedValue(livro)
-    montar(Perfil.COMUM, '/secretaria?contexto=ctx&aba=livros&livro=livro-1')
+    montar(Perfil.COMUM, '/acervo?contexto=ctx&aba=livros&livro=livro-1')
     expect(await screen.findByText(/vincular sua conta ao cadastro de pessoa/)).toBeTruthy()
     for (const nome of ['Criar termo de abertura', 'Criar termo de encerramento']) {
       expect((screen.getByRole('button', { name: nome }) as HTMLButtonElement).disabled).toBe(true)
@@ -613,7 +613,7 @@ describe('E08: resoluções e atuação', () => {
     v.conteudo.composicao = pagina
     vi.mocked(secretariaApi.modelos).mockResolvedValue([m])
     vi.mocked(secretariaApi.documento).mockResolvedValue(d)
-    montar(Perfil.COMUM, '/secretaria/ctx/editor/documentos/doc')
+    montar(Perfil.COMUM, '/acervo/ctx/editor/documentos/doc')
     const adicionar = await screen.findByRole('button', { name: 'Adicionar resolução' })
     fireEvent.click(adicionar)
     fireEvent.change(screen.getByLabelText('Assunto da resolução'), { target: { value: 'Orçamento' } })
@@ -691,7 +691,7 @@ it('abre a versão histórica referenciada mesmo sem campos ou transcrição no 
   d.versao_atual = 2
   d.versoes = [antiga, { ...d.versoes[0], id: 'v2', numero: 2 }]
   vi.mocked(secretariaApi.documento).mockResolvedValue(d)
-  montar(Perfil.COMUM, '/secretaria/ctx/documentos/doc?versao=v1')
+  montar(Perfil.COMUM, '/acervo/ctx/documentos/doc?versao=v1')
   expect(await screen.findByText('Esta versão não contém texto transcrito.')).toBeTruthy()
   expect(screen.getAllByRole('heading', { name: 'Ata histórica referenciada' }).length).toBeGreaterThan(0)
 })

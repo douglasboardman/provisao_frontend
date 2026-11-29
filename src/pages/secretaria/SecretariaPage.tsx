@@ -43,7 +43,7 @@ function SecretariaConteudo({ identidade, admin }: { identidade: string; admin: 
   const local = useLocation()
   const contextoId = params.contextoId ?? busca.get('contexto')
   const documentoId = params.documentoId
-  const abrir = (contexto: string, id: string, versao?: string, editar = false) => navegar(`/secretaria/${encodeURIComponent(contexto)}/documentos/${encodeURIComponent(id)}${versao ? '?versao=' + encodeURIComponent(versao) : ''}`, { state: { retorno: documentoId ? local.state?.retorno : local.search, editar } })
+  const abrir = (contexto: string, id: string, versao?: string, editar = false) => navegar(`/acervo/${encodeURIComponent(contexto)}/documentos/${encodeURIComponent(id)}${versao ? '?versao=' + encodeURIComponent(versao) : ''}`, { state: { retorno: documentoId ? local.state?.retorno : local.search, editar } })
   const abrirVersao = (item: ItemAtuacao) => abrir(item.contexto_id, item.documento_id, item.versao_id)
   const contextos = useQuery({ queryKey: ['secretaria', identidade, 'contextos'], queryFn: secretariaApi.contextos, staleTime: 0, gcTime: 0 })
   const contexto = contextos.data?.find(c => c.id === contextoId) ?? (!contextoId ? contextos.data?.[0] : undefined)
@@ -61,7 +61,7 @@ function SecretariaConteudo({ identidade, admin }: { identidade: string; admin: 
   ]
   const ativa = ((contexto && abasContexto.some(a => a.id === abaPedida)) || abasExtras.includes(abaPedida))
     ? abaPedida : contexto ? 'documentos' : abasExtras[0]
-  if (documentoId && contexto) return <div className="workspace"><WorkspaceHeader icon={FileText} title="Documento" description={contexto.nome} /><Button variant="outline" onClick={() => navegar('/secretaria' + (local.state?.retorno || '?contexto=' + encodeURIComponent(contexto.id)))}><ArrowLeft />Voltar ao contexto</Button><ContextoConteudo key={documentoId} documentoId={documentoId} versaoAberta={busca.get('versao') ?? undefined} identidade={identidade} contexto={contexto} admin={admin} abrir={(id, editar) => abrir(contexto.id, id, undefined, editar)} /></div>
+  if (documentoId && contexto) return <div className="workspace"><WorkspaceHeader icon={FileText} title="Documento" description={contexto.nome} /><Button variant="outline" onClick={() => navegar('/acervo' + (local.state?.retorno || '?contexto=' + encodeURIComponent(contexto.id)))}><ArrowLeft />Voltar ao contexto</Button><ContextoConteudo key={documentoId} documentoId={documentoId} versaoAberta={busca.get('versao') ?? undefined} identidade={identidade} contexto={contexto} admin={admin} abrir={(id, editar) => abrir(contexto.id, id, undefined, editar)} /></div>
 
   const abas: Aba[] = []
   if (contexto) {
@@ -89,7 +89,7 @@ function SecretariaConteudo({ identidade, admin }: { identidade: string; admin: 
   }
 
   return <div className="workspace">
-    <WorkspaceHeader icon={Archive} title="Secretaria" description="Atas, reuniões e livros de cada contexto documental." />
+    <WorkspaceHeader icon={Archive} title="Acervo Documental" description="Atas, reuniões e livros de cada contexto documental." />
     {!!contextos.data?.length && <ModificadorContexto icone={Archive}>
       <Escolha label="Contexto documental" value={contexto?.id ?? ''} onChange={mudarContexto} required={false}>
         {contextos.data.map(c => <option key={c.id} value={c.id}>{c.nome} ({c.sigla}){c.orgao?.ativo === false && ' · Inativo'}</option>)}
@@ -97,11 +97,11 @@ function SecretariaConteudo({ identidade, admin }: { identidade: string; admin: 
     </ModificadorContexto>}
     {contextoId && contextos.isSuccess && !contexto && <p role="alert">Contexto indisponível. Selecione outro contexto.</p>}
     {contextos.isPending && <p>Carregando contextos…</p>}
-    {contextos.isError && <p role="alert">Não foi possível consultar a secretaria. <Button variant="outline" onClick={() => void contextos.refetch()}>Tentar novamente</Button></p>}
+    {contextos.isError && <p role="alert">Não foi possível consultar o acervo documental. <Button variant="outline" onClick={() => void contextos.refetch()}>Tentar novamente</Button></p>}
     {contextos.data?.length === 0 && (!admin
       ? <p>O acesso depende da conta selecionada e de cargo em exercício no órgão. <a className="underline" href="/dashboard">Consultar minha atuação</a></p>
       : <p>Nenhum contexto preparado. Um administrador pode vinculá-lo a um órgão existente ou preparar a Assembleia Geral.</p>)}
-    {ativa && <Abas titulo="Seções da Secretaria" abas={abas} ativa={ativa} selecionar={selecionarAba} ocultarSeUnica={ativa === 'documentos'} />}
+    {ativa && <Abas titulo="Seções do Acervo Documental" abas={abas} ativa={ativa} selecionar={selecionarAba} ocultarSeUnica={ativa === 'documentos'} />}
   </div>
 }
 function ContextoConteudo({ identidade, contexto, admin, documentoId, versaoAberta, abrir }: { identidade: string; contexto: ContextoSecretaria; admin: boolean; documentoId?: string; versaoAberta?: string; abrir: (id: string, editar?: boolean) => void }) {

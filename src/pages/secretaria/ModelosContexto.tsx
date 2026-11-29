@@ -1,5 +1,6 @@
+import { CabecalhosRodapes } from './CabecalhosRodapes'
 import { nomeFinalidade } from './catalogoModelos'
-import { useState } from 'react'
+import { useLocation, useSearchParams } from 'react-router'
 import { useAbrirEditor } from './editor/navegacao'
 import { finalidadeTermo, politicaLivro, secretariaApi, type ContextoSecretaria, type ModeloDocumento } from '../../api/secretaria'
 import { colunaDetalhe, TabelaSecretaria } from './TabelaSecretaria'
@@ -17,7 +18,10 @@ function registroModelo(v: Pick<ModeloDocumento['versoes'][number], 'finalidade'
 export function ModelosContexto({ contexto, gerencia, modelos }: {
   contexto: ContextoSecretaria; gerencia: boolean; modelos?: ModeloDocumento[]
 }) {
-  const [aba, selecionar] = useState('lista')
+  const [busca, setBusca] = useSearchParams()
+  const local = useLocation()
+  const aba = busca.get('grupoModelos') ?? 'lista'
+  const selecionar = (aba: string) => setBusca(atual => { const nova = new URLSearchParams(atual); nova.set('grupoModelos', aba); return nova }, { replace: true, state: local.state })
   const abrir = useAbrirEditor(contexto.id)
   const iniciar = useComando<{ id: string; revisao: number }>(({ id, ...dados }) =>
     secretariaApi.iniciarEdicaoModelo(id, dados), r => abrir('modelos', r.id))
@@ -52,7 +56,8 @@ export function ModelosContexto({ contexto, gerencia, modelos }: {
         })}
       </TabelaSecretaria>}
     </div> },
+    ...(gerencia ? [{ id: 'cabecalhos-rodapes', nome: 'Cabeçalhos e rodapés', conteudo: <CabecalhosRodapes key={contexto.id} contexto={contexto}/> }] : []),
     ...(!contextual ? [{ id: 'campos', nome: 'Campos da igreja', conteudo: <BibliotecaCampos/> }] : []),
   ]
-  return <PaineisSecretaria titulo="Modelos do contexto" abas={abas} ativa={aba} selecionar={selecionar}/>
+  return <PaineisSecretaria titulo="Modelos do contexto" abas={abas} ativa={abas.some(a => a.id === aba) ? aba : 'lista'} selecionar={selecionar}/>
 }

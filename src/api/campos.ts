@@ -53,7 +53,7 @@ export const origensCampo = {
   nome_presidente_mesa: 'Presidente efetivo da mesa',
   nome_secretario_mesa: 'Secretário eleito da mesa',
  redator_ata: 'Redator da ata', numero_documento: 'Número do documento', numero_documento_por_extenso: 'Número do documento por extenso', ...camposEndereco, ...camposDataHoraReuniao, manual: 'Preenchimento manual', igreja: 'Nome da igreja', assunto: 'Assunto', data_documento: 'Data do documento', local_reuniao: 'Local da reunião', deliberacoes_reuniao: 'Deliberações da reunião', pauta_reuniao: 'Itens da reunião vinculada', presentes: 'Presentes na reunião' }
-export interface DefinicaoCampo { nome: string; tipo: keyof typeof tiposCampo; origem: keyof typeof origensCampo; multiplo: boolean }
+export interface DefinicaoCampo { mapeamento?: { cadastro: string; propriedade: string; transformacao: string | null } | null; nome: string; tipo: keyof typeof tiposCampo; origem: keyof typeof origensCampo; multiplo: boolean }
 export interface CampoIgreja extends DefinicaoCampo { id: string; codigo: string | null; ativo: boolean; revisao: number }
 export type Apresentacao = 'individual' | 'em_linha' | 'lista_numerada' | 'lista_marcadores'
 export interface ReferenciaCampo { tipo: 'campo'; campo_id: string; apresentacao: Apresentacao; indice?: number }

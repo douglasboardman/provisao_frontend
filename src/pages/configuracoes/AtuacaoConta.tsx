@@ -30,7 +30,7 @@ export function MinhaContaComum() {
   const ativos = q.data.servicos_propostos.filter(s => s.permite)
   return <section className="surface space-y-4"><h1 className="text-xl font-semibold">Minha atuação</h1>
     <p>{q.data.conta_atuacao ? 'Conta selecionada para atuação institucional.' : 'Conta comum.'}</p>
-    {ator?.recursos?.secretaria !== false && secretaria && <a href="/secretaria" className="inline-block underline">Abrir Secretaria</a>}
+    {ator?.recursos?.secretaria !== false && secretaria && <a href="/acervo" className="inline-block underline">Abrir Acervo Documental</a>}
     {!q.data.conta_atuacao && <p>Solicite a seleção desta conta para atuação institucional em Configurações → Usuários.</p>}
     <Cargos dados={q.data}/><h3 className="font-semibold">Serviços vigentes</h3>
     {ativos.length ? <ul>{ativos.map(s => <li key={s.acao}>{s.rotulo ?? nomeServico(s.acao)}</li>)}</ul> : <p>Nenhum serviço vigente.</p>}

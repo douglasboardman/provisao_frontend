@@ -21,6 +21,7 @@ export interface RegraAtuacao { criar: string[]; preparar: string[]; assinar: st
 export interface PermissoesModelo { criar: boolean; preparar: boolean; sem_pessoa_vinculada?: boolean }
 export interface PapelModelo { id: string; nome: string; codigo: string }
 export interface ConfiguracaoModelo {
+  origem_visual?: { aplicacao_id: string; versao_id: string; nome?: string; numero?: number }
   assinaturas_reuniao?: 'CARGOS' | 'MESA' | 'PRESENTES'
   vinculo_reuniao?: PoliticaDocumento
   atuacao?: RegraAtuacao

@@ -105,3 +105,6 @@
 .imagem-manipulador {display:none;position:absolute;touch-action:none}
 .imagem-manipulador.imagem-selecionada:not([hidden]) {display:block;pointer-events:auto;cursor:move}
 :is(.cabecalho,.rodape) .imagem-na-linha {overflow:visible}
+
+.demonstracao-aviso { padding:.65rem .8rem;background:#f0ecf6;color:#4c3372;font-size:.8rem }
+.pagina-tools :is(button,select):disabled {opacity:.45;cursor:default}

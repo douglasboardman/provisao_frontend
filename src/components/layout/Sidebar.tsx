@@ -22,10 +22,12 @@ type NavEntry = NavGroup | NavItem
 const navEntries: NavEntry[] = [
   { kind: "item", path: "/dashboard", icon: Home, label: "Dashboard" },
 
-  { kind: "group", label: "Membresia" },
+  { kind: "group", label: "Estrutura da igreja" },
   { kind: "item", path: "/oficiais", icon: IdCard, label: "Oficiais e Pastores" },
-  { kind: "item", path: "/orgaos", icon: Landmark, label: "Estrutura da igreja" },
-  { kind: "item", path: "/secretaria", icon: BookUser, label: "Secretaria", modules: ["secretaria"] },
+  { kind: "item", path: "/orgaos", icon: Landmark, label: "Órgãos internos" },
+
+  { kind: "group", label: "Secretaria" },
+  { kind: "item", path: "/acervo", icon: BookUser, label: "Acervo Documental", modules: ["secretaria"] },
   { kind: "item", path: "/pessoas", icon: Users, label: "Pessoas", modules: ["pessoas", "grupos-familiares"] },
   { kind: "item", path: "/rol-membros", icon: BookUser, label: "Rol de Membros", modules: ["eventos-membresia"] },
 
@@ -90,7 +92,7 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
   const liberados: Record<string, boolean> = {
     '/oficiais': governanca && podeVer('oficiais'),
     '/orgaos': governanca && orgaos && podeVer('orgaos'),
-    '/secretaria': secretaria && podeVer('secretaria'),
+    '/acervo': secretaria && podeVer('secretaria'),
   }
   const visibleEntries = filterNav(navEntries.filter(entry => entry.kind === 'group' || liberados[entry.path] !== false), podeVer)
 

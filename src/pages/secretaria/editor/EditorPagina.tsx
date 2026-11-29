@@ -1,3 +1,4 @@
+import { preencherDuasPaginas } from './demonstracaoConjunto'
 import { PreviaPaginada } from './PreviaPaginada'
 import type { DadosLeitura } from './dadosLeitura'
 import { createPortal } from 'react-dom'
@@ -27,25 +28,26 @@ import { Margens, rotulos } from './Margens'
 import 'prosemirror-view/style/prosemirror.css'
 import './editor.css'
 
-interface Props { dadosLeitura?: DadosLeitura; enviarImagem?: EnviarImagem; procedencias?: Procedencias; mostrarEstadoLocal?: boolean; imagemUrl?: (id: string) => string | undefined; acoesDocumento?: React.ReactNode; margensConcilio?: boolean; modelo?: boolean; definicoes?: Record<string, DefinicaoCampo>; valores?: Valores; editarValor?: (id: string) => void; valor: PaginaTexto; alterar?: (p: PaginaTexto) => void }
+interface Props { revisaoRegioes?: number; corpoDemonstrativo?: boolean; dadosLeitura?: DadosLeitura; enviarImagem?: EnviarImagem; procedencias?: Procedencias; mostrarEstadoLocal?: boolean; imagemUrl?: (id: string) => string | undefined; acoesDocumento?: React.ReactNode; margensConcilio?: boolean; modelo?: boolean; definicoes?: Record<string, DefinicaoCampo>; valores?: Valores; editarValor?: (id: string) => void; valor: PaginaTexto; alterar?: (p: PaginaTexto) => void }
 const regioes: Regiao[] = ['cabecalho', 'corpo', 'rodape']
 type Vistas = Partial<Record<Regiao, EditorView>>
 export function EditorPagina(props: Props) {
-  if (!props.alterar && props.valor.versao_formato === 2) return <PreviaPaginada {...props}/>
+  if (!props.corpoDemonstrativo && !props.alterar && props.valor.versao_formato === 2) return <PreviaPaginada {...props}/>
   return <PaginaInterativa {...props}/>
 }
-function PaginaInterativa({ enviarImagem, procedencias, mostrarEstadoLocal = true, imagemUrl, valor, alterar, modelo, definicoes, valores, editarValor, margensConcilio, acoesDocumento }: Props) {
+function PaginaInterativa({ revisaoRegioes = 0, corpoDemonstrativo = false, enviarImagem, procedencias, mostrarEstadoLocal = true, imagemUrl, valor, alterar, modelo, definicoes, valores, editarValor, margensConcilio, acoesDocumento }: Props) {
   const raiz = useRef<HTMLDivElement>(null)
   const palco = useRef<HTMLDivElement>(null)
   const folha = useRef<HTMLDivElement>(null)
   const visor = useRef<HTMLDivElement>(null)
   const vistas = useRef<Vistas>({})
-  const ativa = useRef<Regiao>('corpo')
+  const ativa = useRef<Regiao>(corpoDemonstrativo ? 'cabecalho' : 'corpo')
+  const [corpoSelecionado, selecionarCorpo] = useState(false)
   const ultimo = useRef({ valor, alterar, modelo, definicoes, valores, editarValor, imagemUrl, procedencias, enviarImagem })
   useLayoutEffect(() => { ultimo.current = { valor, alterar, modelo, definicoes, valores, editarValor, imagemUrl, procedencias, enviarImagem } })
   const [insercao, reservar] = useState<{ view: EditorView; from: number; to: number; atual?: ReferenciaCampo } | null>(null)
   function abrirCampo(view: EditorView, from: number, to: number, atual?: ReferenciaCampo) {
-    if (!ultimo.current.modelo || !ultimo.current.alterar) return false
+    if (corpoDemonstrativo && view === vistas.current.corpo || !ultimo.current.modelo || !ultimo.current.alterar) return false
     if (!atual) {
       const par = Decoration.widget(from, () => {
         const span = document.createElement('span')
@@ -105,6 +107,7 @@ function PaginaInterativa({ enviarImagem, procedencias, mostrarEstadoLocal = tru
     const caixa = id && folha.current?.querySelector<HTMLElement>('[data-imagem-id="' + CSS.escape(id) + '"]')
     if (!ocorrencia || !inicial || !caixa) return
     ativa.current = ocorrencia.regiao
+    selecionarCorpo(false)
     const tamanho = !!e.target.closest('.imagem-alca')
     e.preventDefault()
     abrirPropriedades(inicial.ocorrencia_id)
@@ -140,8 +143,8 @@ function PaginaInterativa({ enviarImagem, procedencias, mostrarEstadoLocal = tru
     const atual = selecionada && selecionada.type === schemaTexto.nodes.imagemAncorada ? selecionada.attrs.imagem : undefined
     editarImagem({ view, from, to, atual, colada })
   }
-  const temNotas = Object.keys(valor.notas).length > 0
-  const notasAtivas = valor.notas_ativas ?? temNotas
+  const temNotas = corpoDemonstrativo || Object.keys(valor.notas).length > 0
+  const notasAtivas = !corpoDemonstrativo && (valor.notas_ativas ?? temNotas)
   const medidor = useRef<HTMLParagraphElement>(null)
   const seguirCursor = useRef(false)
   const [folhasNotas, setFolhasNotas] = useState<FolhaNotas[]>([])
@@ -186,6 +189,7 @@ function PaginaInterativa({ enviarImagem, procedencias, mostrarEstadoLocal = tru
   const editavel = !!alterar
   const config = valor.pagina, m = margensConcilio ? { superior: 3, direita: 3, inferior: 3, esquerda: 3 } : config.margens_cm
   function atualizar(r: Regiao, blocos: BlocoPagina[]) {
+    if (corpoDemonstrativo && r === 'corpo') return
     setSujo(true)
     const props = ultimo.current
     const temImagem = props.valor.versao_formato === 1 && paragrafosPagina(blocos).some(p => p.trechos.some(t => t.tipo === 'imagem'))
@@ -202,6 +206,8 @@ function PaginaInterativa({ enviarImagem, procedencias, mostrarEstadoLocal = tru
       setMarcas({ ...Object.fromEntries(atuais.map(m => [m.type.name, m.attrs.valor ?? true])), alinhamento: selection.$from.parent.attrs.alinhamento })
     }
     for (const r of regioes) {
+      const protegido = corpoDemonstrativo && r === 'corpo'
+      const podeEditar = editavel && !protegido
       const host = folha.current!.querySelector<HTMLElement>('[data-editor="' + r + '"]')!
       const view = new EditorView(host, {
         nodeViews: { imagemAncorada: n => vistaImagem(n.attrs.imagem, n.attrs.src, host, editavel) },
@@ -225,17 +231,23 @@ function PaginaInterativa({ enviarImagem, procedencias, mostrarEstadoLocal = tru
             'Mod-u': toggleMark(schemaTexto.marks.sublinhado),
           }), keymap(baseKeymap),
         ] }),
-        editable: () => editavel,
-        attributes: { role: editavel ? 'textbox' : 'region', 'aria-label': rotulos[r], 'aria-multiline': 'true' },
+        editable: () => podeEditar,
+        attributes: { role: podeEditar ? 'textbox' : 'region', 'aria-label': protegido ? 'Texto demonstrativo — não editável' : rotulos[r], 'aria-multiline': 'true', ...(protegido ? { tabindex: '0' } : {}) },
         handlePaste(v, evento) {
+          if (protegido) return true
           if (!editavel || !ultimo.current.enviarImagem) return false
           const arquivo = Array.from(evento.clipboardData?.files ?? []).find(f => f.type.startsWith('image/'))
           if (!arquivo) return false
           escolherImagem(v, arquivo)
           return true
         },
-        handleTextInput: (v, from, to, texto) => texto === '{' && abrirCampo(v, from, to),
+        handleDrop: () => protegido,
+        handleTextInput: (v, from, to, texto) => !protegido && texto === '{' && abrirCampo(v, from, to),
         handleKeyDown: (v, e) => {
+          if (protegido) {
+            const copiarOuSelecionar = (e.ctrlKey || e.metaKey) && ['c', 'a'].includes(e.key.toLowerCase())
+            return !copiarOuSelecionar && (e.key.length === 1 || ['Backspace', 'Delete', 'Enter'].includes(e.key))
+          }
           if (e.key === 'Enter' && editavel && ultimo.current.enviarImagem && v.state.selection instanceof NodeSelection &&
               v.state.selection.node.type === schemaTexto.nodes.imagemAncorada) {
             escolherImagem(v)
@@ -263,7 +275,11 @@ function PaginaInterativa({ enviarImagem, procedencias, mostrarEstadoLocal = tru
           return abrirCampo(v, pos, pos + n.nodeSize, { tipo: 'campo', campo_id: n.attrs.campo_id, apresentacao: n.attrs.apresentacao, indice: n.attrs.indice })
         },
         handleDOMEvents: {
-          focus: v => { ativa.current = r; indicar(v); return false },
+          focus: v => { ativa.current = r; selecionarCorpo(protegido); indicar(v); return false },
+          mousedown: () => { ativa.current = r; selecionarCorpo(protegido); return false },
+          beforeinput: (_v, e) => { if (protegido) { e.preventDefault(); return true }; return false },
+          cut: (_v, e) => { if (protegido) { e.preventDefault(); return true }; return false },
+          drop: (_v, e) => { if (protegido) { e.preventDefault(); return true }; return false },
           click: (v, e) => {
             const el = e.target instanceof Element ? e.target.closest<HTMLElement>('[data-ocorrencia]') : null
             if (!el || !editavel || !ultimo.current.enviarImagem) return false
@@ -277,6 +293,7 @@ function PaginaInterativa({ enviarImagem, procedencias, mostrarEstadoLocal = tru
           },
         },
         dispatchTransaction(tr) {
+          if (protegido && tr.docChanged) return
           view.updateState(view.state.apply(tr))
           if (tr.docChanged) atualizar(r, serializar(view.state.doc))
           if (editavel) indicar(view)
@@ -300,28 +317,32 @@ function PaginaInterativa({ enviarImagem, procedencias, mostrarEstadoLocal = tru
       views[r] = view
     }
     vistas.current = views
+    if (corpoDemonstrativo && editavel) views.cabecalho?.focus()
     return () => { Object.values(views).forEach(v => v.destroy()); vistas.current = {} }
-  }, [editavel])
+  }, [editavel, corpoDemonstrativo])
 
   useLayoutEffect(() => {
     if (editavel) Object.values(vistas.current).forEach(view => view.setProps({}))
   }, [editavel, procedencias])
 
+  const ultimaRevisaoRegioes = useRef(revisaoRegioes)
   // Mudança externa de modelo ou versão. Uma transação local conserva seleção e histórico.
   useLayoutEffect(() => {
+    const reiniciar = ultimaRevisaoRegioes.current !== revisaoRegioes
+    ultimaRevisaoRegioes.current = revisaoRegioes
     for (const r of regioes) {
       const view = vistas.current[r]
-      if (!view) continue
+      if (!view || corpoDemonstrativo && r === 'corpo') continue
       const doc = carregar(valor[r], definicoes, valores, !editavel, valor.notas, imagemUrl)
-      const proximo = sincronizarRegiao(view.state, doc)
+      const proximo = reiniciar && r !== 'corpo' ? EditorState.create({ doc, plugins: view.state.plugins }) : sincronizarRegiao(view.state, doc)
       if (proximo !== view.state) view.updateState(proximo)
     }
-  }, [valor, definicoes, valores, editavel, imagemUrl])
+  }, [valor, definicoes, valores, editavel, imagemUrl, corpoDemonstrativo, revisaoRegioes])
 
   useEffect(() => {
     const root = raiz.current!, corpo = visor.current!, pagina = folha.current!
     const pm = vistas.current.corpo!.dom
-    let frame = 0, vivo = true
+    let frame = 0, vivo = true, medicaoDemo = ''
     function medir() {
       if (!vivo) return
       const w = corpo.clientWidth
@@ -337,6 +358,18 @@ function PaginaInterativa({ enviarImagem, procedencias, mostrarEstadoLocal = tru
         return
       }
       try {
+        const altura = corpo.getBoundingClientRect().height / escalaPagina
+        if (corpoDemonstrativo) {
+          const chave = [w, altura, getComputedStyle(pm).font, document.fonts?.status].join(':')
+          if (chave !== medicaoDemo && document.fonts?.status !== 'loading') {
+            const view = vistas.current.corpo!
+            preencherDuasPaginas(blocos => {
+              view.updateState(EditorState.create({ doc: carregar(blocos) }))
+              return paginarNotas({ corpo: pm, medidor: medidor.current!, altura, notas: {} }).length
+            })
+            medicaoDemo = chave
+          }
+        }
         const paginas = paginarNotas({ corpo: pm, medidor: medidor.current!, altura: corpo.getBoundingClientRect().height / escalaPagina, notas: ultimo.current.valor.notas })
         setFolhasNotas(paginas)
         setTotal(paginas.length)
@@ -366,7 +399,7 @@ function PaginaInterativa({ enviarImagem, procedencias, mostrarEstadoLocal = tru
     void document.fonts?.ready.then(agendar)
     agendar()
     return () => { vivo = false; root.removeEventListener('load', agendar, true); cancelAnimationFrame(frame); resize?.disconnect(); observer.disconnect(); corpo.removeEventListener('scroll', agendar); corpo.removeEventListener('cursor-nota', agendar) }
-  }, [valor.pagina, temNotas, editavel, margensConcilio])
+  }, [valor.pagina, temNotas, editavel, margensConcilio, corpoDemonstrativo])
 
   useLayoutEffect(() => { if (folha.current) medirImagens(folha.current) }, [valor, pag, escala, ajustar, folhasNotas])
   useLayoutEffect(() => {
@@ -375,6 +408,7 @@ function PaginaInterativa({ enviarImagem, procedencias, mostrarEstadoLocal = tru
     })
   }, [valor, selecionada, imagemUrl])
   function comando(fn: (v: EditorView) => void) {
+    if (corpoDemonstrativo && ativa.current === 'corpo') return
     const v = vistas.current[ativa.current]
     if (v) { fn(v); v.focus() }
   }
@@ -408,8 +442,8 @@ function PaginaInterativa({ enviarImagem, procedencias, mostrarEstadoLocal = tru
     const submit = form?.querySelector<HTMLButtonElement>('button[type=submit]')
     if (form && submit && !submit.disabled) form.requestSubmit(submit)
   }
-  const botao = (nome: string, icone: React.ReactNode, acao: () => void, ativo?: boolean) =>
-    <button key={nome} type="button" title={nome} aria-label={nome} aria-pressed={ativo}
+  const botao = (nome: string, icone: React.ReactNode, acao: () => void, ativo?: boolean, disabled = false) =>
+    <button key={nome} type="button" title={nome} aria-label={nome} aria-pressed={ativo} disabled={disabled || corpoSelecionado && !['Salvar', 'Configuração da página'].includes(nome)}
       onMouseDown={e => e.preventDefault()} onClick={acao}>{icone}</button>
   const espaco = (r: Regiao) => ({ paddingBlock: config.espacamento_cm[r].superior+'cm '+config.espacamento_cm[r].inferior+'cm' })
   const exibida = temNotas && !erroNotas ? folhasNotas[pag - 1] : undefined
@@ -425,13 +459,13 @@ function PaginaInterativa({ enviarImagem, procedencias, mostrarEstadoLocal = tru
       {enviarImagem && botao('Inserir imagem', <ImagePlus/>, () => comando(v => escolherImagem(v)))}
       {botao('Salvar', <Save/>, salvar)}
       {acoesDocumento}
-      {botao('Notas de rodapé', 'N¹', () => { setSujo(true); alterar?.({ ...valor, notas_ativas: !notasAtivas }); avisar('') }, notasAtivas)}
-      {notasAtivas && botao('Inserir nota', 'Inserir nota', inserirNota)}
+      {botao('Notas de rodapé', 'N¹', () => { setSujo(true); alterar?.({ ...valor, notas_ativas: !notasAtivas }); avisar('') }, notasAtivas, corpoDemonstrativo)}
+      {notasAtivas && !corpoDemonstrativo && botao('Inserir nota', 'Inserir nota', inserirNota)}
       {botao('Configuração da página', <Settings2/>, () => setMargens(true))}
       {botao('Desfazer', <Undo2/>, () => comando(v => undo(v.state,v.dispatch)))}
       {botao('Refazer', <Redo2/>, () => comando(v => redo(v.state,v.dispatch)))}
-      <select aria-label="Fonte" value={String(marcas.fonte || config.fonte)} onChange={e => marca('fonte',e.target.value)}>{fontes.map(f => <option key={f}>{f}</option>)}</select>
-      <select aria-label="Tamanho da fonte" value={Number(marcas.tamanho_pt || config.tamanho_pt)} onChange={e => marca('tamanho_pt',Number(e.target.value))}>{[8,9,10,11,12,14,16,18,20,24,28,32,36,48,72].map(n => <option key={n} value={n}>{n} pt</option>)}</select>
+      <select disabled={corpoSelecionado} aria-label="Fonte" value={String(marcas.fonte || config.fonte)} onChange={e => marca('fonte',e.target.value)}>{fontes.map(f => <option key={f}>{f}</option>)}</select>
+      <select disabled={corpoSelecionado} aria-label="Tamanho da fonte" value={Number(marcas.tamanho_pt || config.tamanho_pt)} onChange={e => marca('tamanho_pt',Number(e.target.value))}>{[8,9,10,11,12,14,16,18,20,24,28,32,36,48,72].map(n => <option key={n} value={n}>{n} pt</option>)}</select>
       {botao('Negrito', <Bold/>, () => marca('negrito'), !!marcas.negrito)}
       {botao('Itálico', <Italic/>, () => marca('italico'), !!marcas.italico)}
       {botao('Sublinhado', <Underline/>, () => marca('sublinhado'), !!marcas.sublinhado)}
@@ -441,6 +475,7 @@ function PaginaInterativa({ enviarImagem, procedencias, mostrarEstadoLocal = tru
       {botao('Justificar', <AlignJustify/>, () => alinharPara('justificado'), marcas.alinhamento === 'justificado')}
     </div>}
     {!editavel && acoesDocumento && <div className="pagina-tools" role="toolbar" aria-label="Ações da versão">{acoesDocumento}</div>}
+    {corpoDemonstrativo && <p className="demonstracao-aviso">Texto demonstrativo — não editável. Notas de rodapé indisponíveis neste modelo.</p>}
     {avisoNota && <p role="status">{avisoNota}</p>}
     <div ref={palco} className={'pagina-palco ' + (editavel ? 'em-edicao' : '')}>
       <div className="pagina-enquadramento" style={{ width: (21 * fator)+'cm', height: (29.7 * fator)+'cm' }}>
@@ -462,7 +497,7 @@ function PaginaInterativa({ enviarImagem, procedencias, mostrarEstadoLocal = tru
             {!!exibida?.notas.length && <aside className="notas-da-folha" aria-label="Notas desta página">{exibida.notas.map(n =>
               <p key={n.id} ref={el => { if (el) el.style.cssText = estiloParteNota }}>{n.legenda}{n.texto}</p>)}</aside>}
           </>}
-          {editavel && <span className="pagina-aba" aria-hidden="true">{rotulos[r]}</span>}
+          {editavel && <span className="pagina-aba" aria-hidden="true">{corpoDemonstrativo && r === 'corpo' ? 'Texto demonstrativo — não editável' : rotulos[r]}</span>}
         </div>)}
       </div>
       </div>
@@ -482,6 +517,7 @@ function PaginaInterativa({ enviarImagem, procedencias, mostrarEstadoLocal = tru
           if (!alvo) return
           const { view, pos, regiao } = alvo
           ativa.current = regiao
+          selecionarCorpo(corpoDemonstrativo && regiao === 'corpo')
           view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, pos)))
           escolherImagem(view)
         }}/>
@@ -519,6 +555,6 @@ function PaginaInterativa({ enviarImagem, procedencias, mostrarEstadoLocal = tru
         const tr = closeHistory(view.state.tr).replaceWith(from, to, node)
         view.dispatch(tr.setSelection(TextSelection.create(tr.doc, from + node.nodeSize)))
       }}/>}
-    {margens && <Margens concilio={margensConcilio} atual={{ ...config, margens_cm: m }} fechar={() => setMargens(false)} aplicar={pagina => { setSujo(true); alterar?.({ ...valor, versao_formato: pagina.altura_minima_cm ? 2 : valor.versao_formato, pagina: margensConcilio ? { ...pagina, margens_cm: config.margens_cm } : pagina }) }}/>}
+    {margens && <Margens somenteRegioes={corpoDemonstrativo} concilio={margensConcilio} atual={{ ...config, margens_cm: m }} fechar={() => setMargens(false)} aplicar={pagina => { setSujo(true); alterar?.({ ...valor, versao_formato: pagina.altura_minima_cm ? 2 : valor.versao_formato, pagina: margensConcilio ? { ...pagina, margens_cm: config.margens_cm } : pagina }) }}/>}
   </div>
 }

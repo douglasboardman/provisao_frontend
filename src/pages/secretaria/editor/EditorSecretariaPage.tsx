@@ -1,3 +1,4 @@
+import { ConjuntoEditor } from './ConjuntoEditor'
 import { useEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { useBlocker, useLocation, useNavigate, useParams, useSearchParams } from 'react-router'
@@ -34,8 +35,8 @@ export default function EditorSecretariaPage() {
   const local = useLocation()
   const navegar = useNavigate()
   const origem = local.state?.origem
-  const voltar = () => navegar(typeof origem === 'string' && /^\/secretaria(?:[/?]|$)/.test(origem) ? origem :
-    '/secretaria?' + new URLSearchParams({ contexto: contextoId ?? '', aba: entidade === 'modelos' ? 'modelos' : 'documentos' }), { replace: true, state: local.state?.estadoOrigem })
+  const voltar = () => navegar(typeof origem === 'string' && /^\/acervo(?:[/?]|$)/.test(origem) ? origem :
+    '/acervo?' + new URLSearchParams({ contexto: contextoId ?? '', aba: entidade === 'documentos' ? 'documentos' : 'modelos' }), { replace: true, state: local.state?.estadoOrigem })
   const alterado = useRef(false)
   const ocupado = useIsMutating() > 0
   const trava = useBlocker(() => alterado.current)
@@ -69,9 +70,11 @@ export default function EditorSecretariaPage() {
     salvar.click()
   }
   return <div ref={raiz}>
-    {contexto && !contextos.isError && id && (entidade === 'modelos' || entidade === 'documentos')
-      ? <Conteudo key={[identidade, contexto.id, entidade, id].join(':')} contexto={contexto} identidade={identidade} id={id} entidade={entidade} sessao={sessao}/>
-      : <div className="surface"><p role="status">{contextos.isPending ? 'Carregando editor…' : 'Contexto ou endereço indisponível.'}</p><Button onClick={voltar}>Voltar à Secretaria</Button></div>}
+    {contexto && !contextos.isError && id && entidade === 'cabecalhos-rodapes'
+      ? <ConjuntoEditor key={[identidade, contexto.id, id].join(':')} contexto={contexto} contextos={contextos.data ?? []} identidade={identidade} id={id} sessao={sessao}/>
+      : contexto && !contextos.isError && id && (entidade === 'modelos' || entidade === 'documentos')
+      ? <Conteudo key={[identidade, contexto.id, entidade, entidade === 'modelos' && local.state?.modeloRecemCriado === id ? 'novo' : id].join(':')} contexto={contexto} identidade={identidade} id={id} entidade={entidade} sessao={sessao}/>
+      : <div className="surface"><p role="status">{contextos.isPending ? 'Carregando editor…' : 'Contexto ou endereço indisponível.'}</p><Button onClick={voltar}>Voltar ao Acervo Documental</Button></div>}
     {trava.state === 'blocked' && <Dialog open onOpenChange={aberto => { if (!aberto && !ocupado) cancelarSaida() }}><DialogContent aria-describedby={undefined}>
       <DialogTitle>Salvar as alterações antes de sair?</DialogTitle>
       <div className="flex flex-wrap gap-2"><Button disabled={ocupado} onClick={salvarESair}>Salvar e sair</Button>
@@ -86,6 +89,7 @@ function Conteudo({ contexto, identidade, id, entidade, sessao }: {
 }) {
   const comum = useAuthStore(s => s.user?.perfil === Perfil.COMUM)
   const novo = id === 'novo'
+  const modeloCriado = useRef<string>(undefined)
   const deModelo = entidade === 'modelos'
   const [busca, setBusca] = useSearchParams()
   const versao = busca.get('versao')
@@ -130,13 +134,13 @@ function Conteudo({ contexto, identidade, id, entidade, sessao }: {
   })
   const [salvandoRevisao, definirRevisao] = useState(0)
   const trocar = (destino: string) => navegar(destino, { replace: true, state: local.state })
-  const aviso = (mensagem: string) => <div className="surface space-y-3"><p role="status">{mensagem}</p><Button variant="outline" onClick={sessao.voltar}>Voltar à Secretaria</Button></div>
+  const aviso = (mensagem: string) => <div className="surface space-y-3"><p role="status">{mensagem}</p><Button variant="outline" onClick={sessao.voltar}>Voltar ao Acervo Documental</Button></div>
   const consultas = [modelos, detalhe, livro, cargos, pessoas, reuniao]
   if (!autorizado) return aviso('Você não tem permissão para editar neste contexto.')
   if (consultas.some(q => q.isEnabled && q.isError && (!q.data || q.error instanceof ApiRequestError && [401,403,404].includes(q.error.statusCode)))) return aviso('Não foi possível carregar os dados do editor.')
   if (consultas.some(q => q.isEnabled && q.isPending)) return aviso('Carregando editor…')
   if (deModelo) {
-    if (!novo && !cadastro) return aviso('Modelo indisponível neste contexto.')
+    if (!novo && !cadastro && modeloCriado.current !== id) return aviso('Modelo indisponível neste contexto.')
     if (ler) {
       const v = cadastro?.versoes.find(v => v.id === versao)
       if (!v || !cadastro) return aviso('Versão do modelo indisponível.')
@@ -151,25 +155,25 @@ function Conteudo({ contexto, identidade, id, entidade, sessao }: {
     }
     if (cadastro && cadastro.estado !== 'EM_EDICAO' && !sessao.alterado.current && !modelos.isFetching) return <div className="surface space-y-3"><h1>{cadastro.nome}</h1><p>Durante a edição, o modelo fica indisponível para criar documentos até a próxima publicação.</p>
       <Button disabled={iniciar.isPending} onClick={() => iniciar.mutate({ revisao: cadastro.revisao })}>Iniciar edição</Button>
-      <Button variant="outline" onClick={sessao.voltar}>Voltar à Secretaria</Button>{iniciar.error && <p role="alert">{iniciar.error.message}</p>}</div>
+      <Button variant="outline" onClick={sessao.voltar}>Voltar ao Acervo Documental</Button>{iniciar.error && <p role="alert">{iniciar.error.message}</p>}</div>
     if (cadastro && cadastro.estado !== 'EM_EDICAO' && !sessao.alterado.current) return aviso('Carregando rascunho…')
     return <ModeloForm contexto={contexto} modelo={cadastro} modelos={modelos.data} cargos={cargos.data ?? []} sessao={sessao} pronto={sessao.voltar}
       confirmarSalvoAte={local.state?.confirmarSalvoAte}
-      aoSalvar={(salvo, ate) => { if (novo) navegar(caminhoEditor(contexto.id, entidade, salvo), {
-        replace: true, state: { ...local.state, confirmarSalvoAte: ate },
+      aoSalvar={(salvo, ate) => { modeloCriado.current = salvo; if (novo) navegar(caminhoEditor(contexto.id, entidade, salvo), {
+        replace: true, state: { ...local.state, confirmarSalvoAte: ate, modeloRecemCriado: salvo },
       }) }}/>
   }
   if (!novo && !d) return aviso('Documento indisponível neste contexto.')
   if (!ler && d?.atuacao && !d.atuacao.criar && !d.atuacao.preparar) return aviso('Seu cargo não está habilitado para editar este documento.')
   const retornoLista = local.state?.estadoOrigem?.retorno ??
-    (local.state?.origem?.startsWith('/secretaria?') ? local.state.origem.slice('/secretaria'.length) : '?contexto=' + encodeURIComponent(contexto.id))
-  const ficha = '/secretaria/' + encodeURIComponent(contexto.id) + '/documentos/' + encodeURIComponent(id)
+    (local.state?.origem?.startsWith('/acervo?') ? local.state.origem.slice('/acervo'.length) : '?contexto=' + encodeURIComponent(contexto.id))
+  const ficha = '/acervo/' + encodeURIComponent(contexto.id) + '/documentos/' + encodeURIComponent(id)
   if (ler && d) {
     const v = d.versoes.find(r => conferencia ? r.numero === d.versao_atual : r.id === versao)
     if (conferencia && local.state?.revisaoSalva > d.revisao) return <div className="surface space-y-3">
       <p role="status">{detalhe.isFetching ? 'Carregando a revisão salva…' : 'A revisão salva ainda está indisponível para conferência.'}</p>
       <Button disabled={detalhe.isFetching} onClick={() => void detalhe.refetch()}>Recarregar revisão</Button>
-      <Button variant="outline" onClick={sessao.voltar}>Voltar à Secretaria</Button>
+      <Button variant="outline" onClick={sessao.voltar}>Voltar ao Acervo Documental</Button>
     </div>
     if (!v) return aviso('Versão do documento indisponível.')
     const irParaFicha = (acaoEditor: string) => navegar(ficha, { state: { retorno: retornoLista, acaoEditor } })
@@ -198,7 +202,7 @@ function Conteudo({ contexto, identidade, id, entidade, sessao }: {
   const finalidade = l && finalidadeDisponivel(l)
   if ((livroId || termo) && (!novo || !l || l.contexto_id !== contexto.id || !finalidade || termo !== finalidade)) return aviso('Este termo está indisponível para o livro selecionado.')
   if (preparandoTermo && !escolhido) return aviso('Selecione um modelo de termo publicado e habilitado na ficha do livro.')
-  if (preparandoTermo && previaTermo.isError) return <section className="surface space-y-3"><p role="alert">{previaTermo.error.message}</p><Button onClick={() => void previaTermo.refetch()}>Tentar novamente</Button><Button variant="outline" onClick={sessao.voltar}>Voltar à Secretaria</Button></section>
+  if (preparandoTermo && previaTermo.isError) return <section className="surface space-y-3"><p role="alert">{previaTermo.error.message}</p><Button onClick={() => void previaTermo.refetch()}>Tentar novamente</Button><Button variant="outline" onClick={sessao.voltar}>Voltar ao Acervo Documental</Button></section>
   if (preparandoTermo && !previaTermo.data) return aviso('Carregando os dados do livro e os responsáveis pelo termo…')
   if (reuniaoId && reuniao.data?.contexto_id !== contexto.id) return aviso('Reunião indisponível neste contexto.')
   return <DocumentoForm reuniaoInicial={reuniao.data} key={id + ':' + salvandoRevisao} contexto={contexto} identidade={identidade} modelos={modelos.data ?? []} documento={d}

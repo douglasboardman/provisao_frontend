@@ -144,7 +144,7 @@ export function OrgaosPage() {
               {ficha.composicao && <div className="rounded-xl bg-background p-4"><strong className="text-2xl">{ficha.composicao.membros.length}</strong><p className="text-sm text-muted-foreground">Integrantes em exercício</p></div>}
               {ficha.cargos_na_data && <div className="rounded-xl bg-background p-4"><strong className="text-2xl">{ficha.cargos_na_data.filter(c => !c.titulares.length).length}</strong><p className="text-sm text-muted-foreground">Cargos vagos</p></div>}
             </div>
-            {ficha.contexto_id && <Button asChild variant="outline"><a href={`/secretaria?contexto=${ficha.contexto_id}${ficha.orgao.tipo === 'ASSEMBLEIA_GERAL' ? '&aba=reunioes' : ''}`}>{ficha.orgao.tipo === 'ASSEMBLEIA_GERAL' ? 'Abrir reuniões da Assembleia' : 'Abrir contexto documental'}<ArrowRight /></a></Button>}
+            {ficha.contexto_id && <Button asChild variant="outline"><a href={`/acervo?contexto=${ficha.contexto_id}${ficha.orgao.tipo === 'ASSEMBLEIA_GERAL' ? '&aba=reunioes' : ''}`}>{ficha.orgao.tipo === 'ASSEMBLEIA_GERAL' ? 'Abrir reuniões da Assembleia' : 'Abrir contexto documental'}<ArrowRight /></a></Button>}
           </BlocoOrgao>
         </div>}
         {secoes.some(s => s.titulo === secao && s.visivel) && <Painel key={secao} className="space-y-5">
@@ -262,7 +262,7 @@ export function OrgaosPage() {
     </Painel></section> : null
   const aba = area === 'administracao' && administracao ? 'administracao' : 'estrutura'
   return <RelogioIgreja dia={relogio.data.data_operacional}><div className="workspace org-workspace">
-    <WorkspaceHeader icon={Network} title="Estrutura da igreja" description="Estrutura institucional, composição e histórico de ocupações." />
+    <WorkspaceHeader icon={Network} title="Órgãos internos" description="Estrutura institucional, composição e histórico de ocupações." />
     {!selecionado && <div className="metric-grid">
       <Metric icon={Landmark} label="Órgãos Oficiais" value={lista.data?.resumo?.oficiais ?? '—'} />
       <Metric icon={UsersRound} label="Sociedades Internas" value={lista.data?.resumo?.sociedades ?? '—'} />

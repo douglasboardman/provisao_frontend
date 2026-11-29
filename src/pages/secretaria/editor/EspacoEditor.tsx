@@ -63,8 +63,8 @@ export function EspacoEditor({ sessao, funcao, nome, situacao, alterado = false,
   }
   function fecharPainel() { setAberto(false); botaoDados.current?.focus({ preventScroll: true }) }
   return <main className="espaco-editor">
-    <header className="espaco-marca"><img src={logo} alt="ProVisão"/><span>Secretaria</span>
-      <Button type="button" variant="outline" onClick={sessao.voltar}><ArrowLeft/>Voltar à Secretaria</Button></header>
+    <header className="espaco-marca"><img src={logo} alt="ProVisão"/><span>Acervo Documental</span>
+      <Button type="button" variant="outline" onClick={sessao.voltar}><ArrowLeft/>Voltar ao Acervo Documental</Button></header>
     <div className="espaco-titulo"><div><small>{funcao}</small><h1>{nome}</h1></div>
       <span role="status">{alterado ? 'Alterações não salvas' : situacao}</span>
       {editor && !preparacao && <div aria-label="Visualização" className="espaco-modos">

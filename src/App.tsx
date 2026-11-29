@@ -3,7 +3,7 @@ import { lazy, Suspense } from 'react'
 import { useNavegacao } from './hooks/use-navegacao'
 import { useRecurso } from './lib/recursos'
 import { ConviteAssinaturaPage, VerificacaoAssinaturaPage } from './pages/assinaturas/PortalAssinaturas'
-import { Routes, Route, Navigate } from "react-router"
+import { Routes, Route, Navigate, useLocation } from "react-router"
 import { AppLayout } from "./components/layout/AppLayout"
 import { AuthLayout } from "./components/layout/AuthLayout"
 import { ProtectedRoute } from "./components/shared/ProtectedRoute"
@@ -59,10 +59,17 @@ function SecretariaRoute({ editor = false }: { editor?: boolean }) {
     ? <Suspense fallback={<p role="status">Carregando editor…</p>}><EditorSecretariaPage /></Suspense> : <SecretariaPage />}</AcessoModulo>
 }
 
+function RedirecionarAcervo() {
+  const local = useLocation()
+  return <Navigate to={{ pathname: local.pathname.replace(/^\/secretaria(?=\/|$)/, '/acervo'), search: local.search, hash: local.hash }}
+    state={local.state} replace />
+}
+
 function App() {
   const comum = useAuthStore(s => s.user?.perfil === Perfil.COMUM)
   return (
     <Routes>
+      <Route path="/secretaria/*" element={<RedirecionarAcervo />} />
       <Route path="/minha-assembleia" element={<Suspense fallback={<p>Carregando assembleia…</p>}><MinhaAssembleia/></Suspense>}/>
       <Route path="/assinaturas/convite" element={<ConviteAssinaturaPage />} />
       <Route path="/assinaturas/verificar" element={<VerificacaoAssinaturaPage />} />
@@ -87,7 +94,7 @@ function App() {
 
       <Route element={<ProtectedRoute />}>
         <Route path="/assembleia/:reuniao/presidencia" element={<Suspense fallback={<p>Carregando presidência…</p>}><PresidenciaAssembleia/></Suspense>}/>
-        <Route path="/secretaria/:contextoId/editor/:entidade/:id" element={<SecretariaRoute editor />} />
+        <Route path="/acervo/:contextoId/editor/:entidade/:id" element={<SecretariaRoute editor />} />
         <Route path="/" element={<AppLayout />}>
           <Route index element={<Navigate to="/dashboard" replace />} />
           <Route path="mfa-obrigatorio" element={<MfaPage />} />
@@ -97,8 +104,8 @@ function App() {
           {/* Membresia */}
           <Route path="oficiais" element={<OficiaisRoute />} />
           <Route path="orgaos" element={<OrgaosRoute />} />
-          <Route path="secretaria" element={<SecretariaRoute />} />
-          <Route path="secretaria/:contextoId/documentos/:documentoId" element={<SecretariaRoute />} />
+          <Route path="acervo" element={<SecretariaRoute />} />
+          <Route path="acervo/:contextoId/documentos/:documentoId" element={<SecretariaRoute />} />
           <Route path="pessoas" element={<AreaPessoas />} />
           <Route path="grupos-familiares" element={<Navigate to="/pessoas?aba=grupos-familiares" replace />} />
           <Route path="rol-membros/:rol?" element={<AreaMembresia />} />

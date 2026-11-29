@@ -4,7 +4,7 @@ import { Navigate, Outlet, useLocation } from 'react-router'
 import { useAuthStore } from '../../stores/auth'
 
 const rotas: Record<string, string[]> = {
-  '/orgaos': ['orgaos'], '/oficiais': ['oficiais'], '/secretaria': ['secretaria'],
+  '/orgaos': ['orgaos'], '/oficiais': ['oficiais'], '/acervo': ['secretaria'],
   '/pessoas': ['pessoas', 'grupos-familiares'], '/grupos-familiares': ['grupos-familiares'],
   '/rol-membros': ['eventos-membresia'], '/gestao-membresia': ['eventos-membresia'],
   '/contas': ['contas'], '/lancamentos': ['lancamentos'], '/receitas': ['receitas'], '/despesas': ['despesas'],

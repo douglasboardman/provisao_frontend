@@ -4,7 +4,7 @@ import { Button } from '../../../components/ui/button'
 import type { ConfigPagina, Regiao } from '../../../api/pagina'
 
 export const rotulos = { cabecalho: 'Cabeçalho', corpo: 'Corpo', rodape: 'Rodapé' }
-export function Margens({ atual, fechar, aplicar, concilio }: { concilio?: boolean; atual: ConfigPagina; fechar: () => void; aplicar: (valor: ConfigPagina) => void }) {
+export function Margens({ atual, fechar, aplicar, concilio, somenteRegioes }: { somenteRegioes?: boolean; concilio?: boolean; atual: ConfigPagina; fechar: () => void; aplicar: (valor: ConfigPagina) => void }) {
   const [v, set] = useState(() => structuredClone(atual))
   const m = v.margens_cm
   const e = v.espacamento_cm
@@ -17,10 +17,11 @@ export function Margens({ atual, fechar, aplicar, concilio }: { concilio?: boole
   }
   return <Dialog open onOpenChange={aberto => { if (!aberto) fechar() }}><DialogContent className="margens-editor">
     <DialogTitle>Configuração da página</DialogTitle><DialogDescription>Página A4 em retrato. Medidas em centímetros.</DialogDescription>
+    {somenteRegioes && <p className="text-sm">Margens e corpo pertencem apenas à demonstração. Edite as medidas do cabeçalho e do rodapé.</p>}
     <div className="margens-painel"><div>
-      <fieldset disabled={concilio}><legend>Margens da página</legend>{concilio && <p>O perfil do livro fixa as quatro margens em 3 cm.</p>}{(['superior','inferior','esquerda','direita'] as const).map(k =>
+      <fieldset disabled={concilio || somenteRegioes}><legend>Margens da página</legend>{concilio && <p>O perfil do livro fixa as quatro margens em 3 cm.</p>}{(['superior','inferior','esquerda','direita'] as const).map(k =>
         numero(k, m[k], n => set({ ...v, margens_cm: { ...m, [k]: n } })))}</fieldset>
-      {(Object.keys(rotulos) as Regiao[]).map(r => <fieldset key={r}><legend>{rotulos[r]}</legend>{(['superior','inferior'] as const).map(k =>
+      {(Object.keys(rotulos) as Regiao[]).map(r => <fieldset key={r} disabled={somenteRegioes && r === 'corpo'}><legend>{rotulos[r]}</legend>{(['superior','inferior'] as const).map(k =>
         numero(k, e[r][k], n => set({ ...v, espacamento_cm: { ...e, [r]: { ...e[r], [k]: n } } })))}
         {r !== 'corpo' && numero('Altura mínima (cm)', v.altura_minima_cm?.[r] ?? 0, n => set({ ...v, altura_minima_cm: { cabecalho: 0, rodape: 0, ...v.altura_minima_cm, [r]: n } }))}</fieldset>)}
     </div><div aria-label="Miniatura da página" className="margens-mini" style={{ padding: [m.superior,m.direita,m.inferior,m.esquerda].map(n => (n || 0)*5 + 'px').join(' ') }}>
