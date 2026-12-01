@@ -1,3 +1,4 @@
+import { ICONES } from '../../lib/icones'
 import { Pastores } from './Pastores'
 import './oficiais.css'
 import { usePermissions } from '../../hooks/use-permissions'
@@ -5,8 +6,7 @@ import { Painel, SecaoPainel } from '../../components/shared/Painel'
 import { Link } from 'react-router'
 import { useCanAccessModule } from '../../hooks/use-permissions'
 import { SeletorPessoa } from '../../components/shared/SeletorPessoa'
-import { UsersRound, CalendarClock, BellRing, ShieldCheck, LayoutList, Church } from 'lucide-react'
-import { AlternarConteudo, CabecalhoPainel, DataReferencia, WorkspaceHeader } from '../../components/shared/Workspace'
+import { AlternarConteudo, CabecalhoPainel, DataReferencia, CabecalhoArea } from '../../components/shared/Workspace'
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ConfiguracaoAlertas } from './ConfiguracaoAlertas'
@@ -73,10 +73,10 @@ export function OficiaisPage() {
   const visaoQuadro = auditor ? 'oficios' : quadro
   const conteudoQuadro = <div className="space-y-4">
     {!auditor && <AlternarConteudo titulo="Dados do quadro de oficiais" ativa={quadro} selecionar={setQuadro} opcoes={[
-      { id: 'mandatos', nome: 'Mandatos vigentes' }, { id: 'oficios', nome: 'Ofícios registrados' },
+      { id: 'mandatos', nome: 'Mandatos vigentes' }, { id: 'oficios', nome: 'Oficiais registrados' },
     ]} />}
     {visaoQuadro === 'mandatos' && <section className="surface space-y-4">
-      <CabecalhoPainel icone={CalendarClock} titulo="Mandatos vigentes">
+      <CabecalhoPainel icone={ICONES.mandatos} titulo="Mandatos vigentes">
         {vigentes.data && <span className="pill">{mandatosTipo.length} na data</span>}
       </CabecalhoPainel>
     {!data ? <p>Selecione a data de referência.</p> : vigentes.isPending ? <p>Consultando mandatos…</p> : vigentes.isError ? <p role="alert">Não foi possível consultar os mandatos.</p> : !mandatosTipo.length ? <p className="text-sm text-muted-foreground">Nenhum mandato no período selecionado.</p> :
@@ -87,7 +87,7 @@ export function OficiaisPage() {
       return <tr key={m.id}><td data-label="Oficial"><strong>{m.oficial.pessoa.nome_completo}</strong><p className="text-xs text-muted-foreground">{tipos[m.oficial.tipo]}</p></td><td data-label="Posse">{dataCivil(m.data_posse)}</td><td data-label="Término">{dataCivil(m.termino_efetivo ?? m.termino_previsto)}</td><td data-label="Período cumprido"><div className="flex items-center gap-2"><progress aria-label={'Mandato de ' + m.oficial.pessoa.nome_completo} value={percentual} max={100} className="w-24 accent-purple" /><span>{percentual}%</span></div></td></tr>
     })}</tbody></table></div>}</section>}
     {visaoQuadro === 'oficios' && <section className="surface"><Painel>
-      <CabecalhoPainel icone={UsersRound} titulo="Ofícios registrados" />
+      <CabecalhoPainel icone={ICONES.oficiais} titulo="Oficiais registrados" />
       {ficha && <Button asChild variant="outline"><Link to="/orgaos">Registrar mandato na ficha do órgão</Link></Button>}
       {permissoes.canCreate && <Button type="button" variant="ghost" onClick={() => { cadastrar.reset(); setHistorico(false); setTipo(tipoQuadro); setFormAberto(true) }}>Registrar ofício</Button>}
       {formAberto && permissoes.canCreate && <SecaoPainel titulo="Registrar ofício" voltar={() => setFormAberto(false)} ocupado={cadastrar.isPending}><form className="max-w-xl space-y-3 rounded border p-4" onSubmit={e => { e.preventDefault(); if (pessoaId) cadastrar.mutate({ pessoa_id: pessoaId, tipo, ...(historico ? { ativo: false } : {}) }) }}>
@@ -135,7 +135,7 @@ export function OficiaisPage() {
   </div>
   const conteudoAvisos = <div className="space-y-4">
     <section className="surface"><Painel>
-      <CabecalhoPainel icone={BellRing} titulo="Avisos e prazos">
+      <CabecalhoPainel icone={ICONES.avisos} titulo="Avisos e prazos">
         {perfil === Perfil.ADMINISTRADOR && <ConfiguracaoAlertas identidade={identidade} />}
       </CabecalhoPainel>
       <div className="grid gap-4 border-t pt-3 lg:grid-cols-2">
@@ -149,13 +149,13 @@ export function OficiaisPage() {
   </div>
 
   return <div className="workspace oficiais-workspace">
-    <WorkspaceHeader icon={UsersRound} title="Oficiais e Pastores" description="Presbíteros, diáconos e equipe pastoral da igreja." />
+    <CabecalhoArea area="oficiais" title="Oficiais e Pastores" description="Presbíteros, diáconos e equipe pastoral da igreja." />
     <Abas titulo="Áreas de oficiais" ativa={area} selecionar={nova => { setArea(nova); setCursor(undefined); setAnteriores([]); setSelecionado(null); setGerenciar(null); setRestrito(null); setFormAberto(false) }} controle={referencia} abas={[
-      { id: 'presbiteros', nome: 'Presbíteros', icone: LayoutList, conteudo: conteudoQuadro, mostrar: true },
-      { id: 'diaconos', nome: 'Diáconos', icone: UsersRound, conteudo: conteudoQuadro, mostrar: true },
-      { id: 'pastores', nome: 'Pastores', icone: Church, conteudo: <Pastores identidade={identidade} data={data} administrador={perfil === Perfil.ADMINISTRADOR} podeCadastrar={permissoes.canCreate} podeGerir={permissoes.canEdit || historicoPermitido} acesso={acesso.data} />, mostrar: true },
-      { id: 'avisos', nome: 'Avisos e prazos', icone: BellRing, conteudo: conteudoAvisos, mostrar: permissoes.canCreate },
-      { id: 'acessos', nome: 'Permissões', icone: ShieldCheck, conteudo: <AcessosSensiveis identidade={identidade} />, mostrar: perfil === Perfil.ADMINISTRADOR },
+      { id: 'presbiteros', nome: 'Presbíteros', icone: ICONES.presbiteros, conteudo: conteudoQuadro, mostrar: true },
+      { id: 'diaconos', nome: 'Diáconos', icone: ICONES.diaconos, conteudo: conteudoQuadro, mostrar: true },
+      { id: 'pastores', nome: 'Pastores', icone: ICONES.pastores, conteudo: <Pastores identidade={identidade} data={data} administrador={perfil === Perfil.ADMINISTRADOR} podeCadastrar={permissoes.canCreate} podeGerir={permissoes.canEdit || historicoPermitido} acesso={acesso.data} />, mostrar: true },
+      { id: 'avisos', nome: 'Avisos e prazos', icone: ICONES.avisos, conteudo: conteudoAvisos, mostrar: permissoes.canCreate },
+      { id: 'acessos', nome: 'Permissões', icone: ICONES.perfisAcesso, conteudo: <AcessosSensiveis identidade={identidade} />, mostrar: perfil === Perfil.ADMINISTRADOR },
     ].filter(a => a.mostrar)} />
   </div>
 }

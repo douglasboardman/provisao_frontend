@@ -1,3 +1,4 @@
+import { ICONES } from '../../lib/icones'
 import './orgaos.css'
 import { BlocoOrgao, TabelaOrgao } from './apresentacao'
 import { usePermissions } from '../../hooks/use-permissions'
@@ -8,8 +9,8 @@ import { ReferenciaAta } from '../../components/shared/ReferenciaAta'
 import { ProvimentoCargo } from './ProvimentoCargo'
 import { MandatosOrgao, OrientacaoVinculoParaRegistro } from './MandatosOrgao'
 import { Badge } from '../../components/ui/badge'
-import { Network, Landmark, UsersRound, Layers, CircleCheck, ArrowRight, BriefcaseBusiness, History, Settings } from 'lucide-react'
-import { CabecalhoPainel, DataReferencia, WorkspaceHeader, Metric } from '../../components/shared/Workspace'
+import { UsersRound, ArrowRight, BriefcaseBusiness, History, Settings } from 'lucide-react'
+import { AlternarConteudo, CabecalhoPainel, DataReferencia, CabecalhoArea, Metric } from '../../components/shared/Workspace'
 import { ManutencaoOrgao } from './ManutencaoOrgao'
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
@@ -108,14 +109,14 @@ export function OrgaosPage() {
       <label className="flex items-center gap-2 pb-2 text-sm"><input type="checkbox" checked={inativos} onChange={e => setInativos(e.target.checked)} />Incluir sociedades inativas</label>
     </section>}
     <section className="surface"><Painel className="space-y-4">
-      <CabecalhoPainel icone={Landmark} titulo="Órgãos cadastrados" />
+      <CabecalhoPainel icone={ICONES.orgaos} titulo="Órgãos cadastrados" />
       {lista.isPending && <p>Carregando órgãos...</p>}
       {lista.isError && <p role="alert">Não foi possível consultar os órgãos.</p>}
       {lista.data?.itens.length === 0 && <p>Nenhum órgão cadastrado.</p>}
       {(['Órgãos oficiais', 'Sociedades internas', 'Ministérios'] as const).map(grupo => {
         const itens = lista.data?.itens.filter(o => (!filtro || o.tipo === filtro) && (inativos || o.tipo !== 'SOCIEDADE_INTERNA' || o.ativo) &&
           (o.tipo === 'SOCIEDADE_INTERNA' ? 'Sociedades internas' : o.tipo === 'UNIDADE_MINISTERIAL' ? 'Ministérios' : 'Órgãos oficiais') === grupo)
-        return itens?.length ? <section key={grupo}><h3 className="mb-2 font-medium">{grupo}</h3><div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">{itens.map(o => <article key={o.id} className="flex min-w-0 flex-col items-start gap-3 rounded-panel border p-4"><div className="flex w-full items-center justify-between"><span className="rounded-lg bg-purple-muted/60 p-2 text-purple">{o.tipo === 'UNIDADE_MINISTERIAL' ? <Layers size={20} /> : <Landmark size={20} />}</span><Badge variant={o.ativo ? 'success' : 'outline'}>{o.ativo ? 'Cadastro ativo' : 'Cadastro inativo'}</Badge></div><div className="flex-1"><p className="font-semibold">{o.nome}{o.sigla ? ` (${o.sigla})` : ''}</p><p className="text-sm text-muted-foreground">{tipos[o.tipo]} · {constituicoes[o.constituicao]}</p>{o.integrantes !== undefined && <p className="text-sm">{o.integrantes} {o.integrantes === 1 ? 'integrante' : 'integrantes'} · {o.vagas} {o.vagas === 1 ? 'cargo vago' : 'cargos vagos'}</p>}</div><Button type="button" variant="outline" onClick={() => { setSelecionado(o.id); limparHistoricos() }}>Consultar<ArrowRight /></Button></article>)}</div></section> : null
+        return itens?.length ? <section key={grupo}><h3 className="mb-2 font-medium">{grupo}</h3><div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">{itens.map(o => <article key={o.id} className="org-card"><div className="flex w-full items-center justify-between"><span className="rounded-lg bg-purple-muted/60 p-2 text-purple">{o.tipo === 'UNIDADE_MINISTERIAL' ? <ICONES.unidades size={20} /> : o.tipo === 'SOCIEDADE_INTERNA' ? <UsersRound size={20} /> : <ICONES.orgaosOficiais size={20} />}</span><Badge variant={o.ativo ? 'success' : 'outline'}>{o.ativo ? 'Cadastro ativo' : 'Cadastro inativo'}</Badge></div><div className="flex-1"><h4 className="org-card__nome">{o.nome}{o.sigla ? ` (${o.sigla})` : ''}</h4><p className="org-card__tipo">{tipos[o.tipo]} · {constituicoes[o.constituicao]}</p>{o.integrantes !== undefined && <p className="org-card__meta">{o.integrantes} {o.integrantes === 1 ? 'integrante' : 'integrantes'} · {o.vagas} {o.vagas === 1 ? 'cargo vago' : 'cargos vagos'}</p>}</div><Button type="button" variant="outline" onClick={() => { setSelecionado(o.id); limparHistoricos() }}>Consultar<ArrowRight /></Button></article>)}</div></section> : null
       })}
       {lista.data?.pode_gerir_sociedades && !inativos && lista.data.itens.some(o => o.tipo === 'SOCIEDADE_INTERNA' && !o.ativo) &&
         <Button variant="outline" onClick={() => { filtrar('SOCIEDADE_INTERNA'); setInativos(true) }}>Ver sociedades para ativar</Button>}
@@ -127,12 +128,10 @@ export function OrgaosPage() {
           <div><p className="text-sm text-muted-foreground">{tipos[ficha.orgao.tipo]} · {ficha.orgao.finalidade}</p></div>
           <Badge variant={ficha.orgao.ativo ? 'success' : 'outline'}>{ficha.orgao.ativo ? 'Cadastro ativo' : 'Cadastro inativo'}</Badge>
         </div>
-        <nav aria-label="Seções da ficha" className="org-nav">
-          <Button variant={!secao ? 'default' : 'ghost'} aria-current={!secao ? 'page' : undefined} onClick={() => { setSecao(null); definirProvimento(null); setEncerrando(null) }}>Visão geral</Button>
-          {secoes.filter(item => item.visivel).map(({ titulo, icon: Icon }) => <Button key={titulo} type="button" variant={secao === titulo ? 'default' : 'ghost'}
-            aria-current={secao === titulo ? 'page' : undefined} className={titulo === 'Configuração e cadastro' ? 'sm:ml-auto' : ''} onClick={() => { setSecao(titulo); definirProvimento(null); setEncerrando(null) }}>
-            <Icon />{titulo}
-          </Button>)}
+        <nav aria-label="Seções da ficha">
+          <AlternarConteudo titulo="Dados da ficha do órgão" ativa={secao ?? 'geral'} selecionar={id => {
+            setSecao(id === 'geral' ? null : id); definirProvimento(null); setEncerrando(null)
+          }} opcoes={[{ id: 'geral', nome: 'Visão geral' }, ...secoes.filter(item => item.visivel).map(({ titulo, icon }) => ({ id: titulo, nome: titulo, icone: icon }))]} />
         </nav>
         {!secao && <div className="grid gap-4 lg:grid-cols-2">
           <BlocoOrgao titulo="Sobre o órgão" descricao="Identificação e situação na data de referência.">
@@ -249,7 +248,7 @@ export function OrgaosPage() {
     }} />}
   </div>
   const administracao = gestaoHabilitada && (permissaoOrgaos.canEdit || permissaoUnidades.canEdit)
-    ? <section className="surface"><Painel><CabecalhoPainel icone={Settings} titulo="Administração institucional" />
+    ? <section className="surface"><Painel><CabecalhoPainel icone={ICONES.configuracoes} titulo="Administração institucional" />
       <div className="flex flex-wrap items-start gap-2">
         <InstituirOrgao identidade={identidade} />
         {perfil === Perfil.ADMINISTRADOR && <>
@@ -262,18 +261,18 @@ export function OrgaosPage() {
     </Painel></section> : null
   const aba = area === 'administracao' && administracao ? 'administracao' : 'estrutura'
   return <RelogioIgreja dia={relogio.data.data_operacional}><div className="workspace org-workspace">
-    <WorkspaceHeader icon={Network} title="Órgãos internos" description="Estrutura institucional, composição e histórico de ocupações." />
+    <CabecalhoArea area="orgaos" title="Órgãos internos" description="Estrutura institucional, composição e histórico de ocupações." />
     {!selecionado && <div className="metric-grid">
-      <Metric icon={Landmark} label="Órgãos Oficiais" value={lista.data?.resumo?.oficiais ?? '—'} />
+      <Metric icon={ICONES.orgaosOficiais} label="Órgãos Oficiais" value={lista.data?.resumo?.oficiais ?? '—'} />
       <Metric icon={UsersRound} label="Sociedades Internas" value={lista.data?.resumo?.sociedades ?? '—'} />
-      <Metric icon={Layers} label="Un. Ministeriais" value={lista.data?.resumo?.unidades ?? '—'} />
-      <Metric icon={CircleCheck} label="Mandatos Vigentes" value={lista.data?.resumo?.mandatos_vigentes ?? '—'} />
+      <Metric icon={ICONES.unidades} label="Un. Ministeriais" value={lista.data?.resumo?.unidades ?? '—'} />
+      <Metric icon={ICONES.mandatos} label="Mandatos Vigentes" value={lista.data?.resumo?.mandatos_vigentes ?? '—'} />
     </div>}
     <Abas titulo="Seções da estrutura da igreja" ativa={aba} selecionar={setArea} ocultarSeUnica
       controle={aba === 'estrutura' && <DataReferencia id="data-orgaos" data={data} mudar={valor => { setData(valor); limparHistoricos() }} />}
       abas={[
-        { id: 'estrutura', nome: 'Órgãos cadastrados', icone: Network, conteudo: estrutura },
-        ...(administracao ? [{ id: 'administracao', nome: 'Administração institucional', icone: Settings, conteudo: administracao }] : []),
+        { id: 'estrutura', nome: 'Órgãos cadastrados', icone: ICONES.orgaos, conteudo: estrutura },
+        ...(administracao ? [{ id: 'administracao', nome: 'Administração institucional', icone: ICONES.configuracoes, conteudo: administracao }] : []),
       ]} />
   </div></RelogioIgreja>
 }

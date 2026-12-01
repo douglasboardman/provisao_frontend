@@ -1,9 +1,6 @@
+import { AREAS_INTERFACE, type AreaInterface } from '../../lib/icones'
 import { useNavegacao } from '../../hooks/use-navegacao'
-import {
-  Home, Users, BookUser, IdCard,
-  Landmark, ArrowRightLeft, TrendingUp, TrendingDown, Scale,
-  Sprout, UserCog, Settings, LogOut, ShieldCheck,
-} from "lucide-react"
+import { LogOut } from "lucide-react"
 import { useQuery } from "@tanstack/react-query"
 import { oficiaisApi } from "../../api/oficiais"
 import { NavLink, useNavigate } from "react-router"
@@ -14,37 +11,43 @@ import { type Module } from "../../lib/permissions"
 import type { LucideIcon } from "lucide-react"
 import { Perfil, PERFIL_LABELS } from "../../types/enums"
 import { useRecurso } from "../../lib/recursos"
+import { RolagemComIndicadores } from '../ui/rolagem-com-indicadores'
 
 type NavGroup = { kind: "group"; label: string }
 type NavItem = { kind: "item"; path: string; icon: LucideIcon; label: string; modules?: Module[] }
 type NavEntry = NavGroup | NavItem
 
+function areaNav(area: AreaInterface, modules?: Module[]): NavItem {
+  const { caminho: path, titulo: label, icone: icon } = AREAS_INTERFACE[area]
+  return { kind: 'item', path, label, icon, modules }
+}
+
 const navEntries: NavEntry[] = [
-  { kind: "item", path: "/dashboard", icon: Home, label: "Dashboard" },
+  areaNav('dashboard'),
 
   { kind: "group", label: "Estrutura da igreja" },
-  { kind: "item", path: "/oficiais", icon: IdCard, label: "Oficiais e Pastores" },
-  { kind: "item", path: "/orgaos", icon: Landmark, label: "Órgãos internos" },
+  areaNav('oficiais'),
+  areaNav('orgaos'),
 
   { kind: "group", label: "Secretaria" },
-  { kind: "item", path: "/acervo", icon: BookUser, label: "Acervo Documental", modules: ["secretaria"] },
-  { kind: "item", path: "/pessoas", icon: Users, label: "Pessoas", modules: ["pessoas", "grupos-familiares"] },
-  { kind: "item", path: "/rol-membros", icon: BookUser, label: "Rol de Membros", modules: ["eventos-membresia"] },
+  areaNav('acervo', ["secretaria"]),
+  areaNav('pessoas', ["pessoas", "grupos-familiares"]),
+  areaNav('rolMembros', ["eventos-membresia"]),
 
   { kind: "group", label: "Financeiro" },
-  { kind: "item", path: "/contas", icon: Landmark, label: "Contas", modules: ["contas"] },
-  { kind: "item", path: "/lancamentos", icon: ArrowRightLeft, label: "Lançamentos", modules: ["lancamentos"] },
-  { kind: "item", path: "/balanco-mensal", icon: Scale, label: "Balanço Mensal", modules: ["balanco-mensal"] },
+  areaNav('contas', ["contas"]),
+  areaNav('lancamentos', ["lancamentos"]),
+  areaNav('balancoMensal', ["balanco-mensal"]),
 
   { kind: "group", label: "Cadastros" },
-  { kind: "item", path: "/cat-receita", icon: TrendingUp, label: "Receitas", modules: ["cat-receita"] },
-  { kind: "item", path: "/cat-despesa", icon: TrendingDown, label: "Despesas", modules: ["cat-despesa"] },
-  { kind: "item", path: "/acoes", icon: Sprout, label: "Ações", modules: ["acoes"] },
+  areaNav('receitas', ["cat-receita"]),
+  areaNav('despesas', ["cat-despesa"]),
+  areaNav('acoes', ["acoes"]),
 
   { kind: "group", label: "Administração" },
-  { kind: "item", path: "/usuarios", icon: UserCog, label: "Usuários", modules: ["usuarios", "solicitacoes-acesso"] },
-  { kind: "item", path: "/perfis-atuacao", icon: ShieldCheck, label: "Perfis de acesso", modules: ["perfis-atuacao"] },
-  { kind: "item", path: "/configuracoes", icon: Settings, label: "Configurações", modules: ["igreja", "logs", "profissoes", "regras-relacao-enum", "autorizacoes-financeiras"] },
+  areaNav('usuarios', ["usuarios", "solicitacoes-acesso"]),
+  areaNav('perfisAcesso', ["perfis-atuacao"]),
+  areaNav('configuracoes', ["igreja", "logs", "profissoes", "regras-relacao-enum", "autorizacoes-financeiras"]),
 ]
 
 function filterNav(entries: NavEntry[], podeVer: (modulo: Module) => boolean): NavEntry[] {
@@ -106,12 +109,13 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
   }
 
   return (
-    <aside className="w-64 max-w-[90vw] bg-sidebar flex-shrink-0 flex flex-col h-full text-white/90 overflow-y-auto">
-      <div className="h-20 px-4 flex items-center">
+    <aside className="w-64 max-w-[90vw] bg-sidebar flex-shrink-0 flex flex-col h-full text-white/90 overflow-hidden">
+      <div className="h-20 shrink-0 px-4 flex items-center">
         <img src={logo} alt="ProVisão" className="h-14 w-auto" />
       </div>
 
-      <nav className="flex-1 px-4 py-4 space-y-1 overflow-y-auto">
+      <RolagemComIndicadores eixo="vertical" rotulo="menu principal" className="sidebar-rolagem flex-1 min-h-0">
+      <nav className="px-4 py-4 space-y-1">
         {visibleEntries.map((entry, i) => {
           if (entry.kind === "group") {
             return (
@@ -143,8 +147,9 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
           )
         })}
       </nav>
+      </RolagemComIndicadores>
 
-      <div className="p-4 border-t border-purple-light/20">
+      <div className="shrink-0 p-4 border-t border-purple-light/20">
         <div className="flex items-center gap-3 p-2 rounded-lg bg-white/5 border border-white/10">
           <NavLink to="/perfil" onClick={onNavigate} className="flex flex-1 min-w-0 items-center gap-3 rounded-md hover:bg-white/10" aria-label="Abrir meu perfil"><div className="w-9 h-9 shrink-0 rounded-full bg-purple-light flex items-center justify-center text-sm font-bold shadow-sm">
             {initials}

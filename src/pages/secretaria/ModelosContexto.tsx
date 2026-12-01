@@ -4,7 +4,7 @@ import { useLocation, useSearchParams } from 'react-router'
 import { useAbrirEditor } from './editor/navegacao'
 import { finalidadeTermo, politicaLivro, secretariaApi, type ContextoSecretaria, type ModeloDocumento } from '../../api/secretaria'
 import { colunaDetalhe, TabelaSecretaria } from './TabelaSecretaria'
-import { Eye, Pencil } from 'lucide-react'
+import { Eye, Pencil, Plus } from 'lucide-react'
 import { Button } from '../../components/ui/button'
 import { useComando } from './formulario'
 import { BibliotecaCampos } from './BibliotecaCampos'
@@ -15,8 +15,9 @@ function registroModelo(v: Pick<ModeloDocumento['versoes'][number], 'finalidade'
   return { OBRIGATORIO: 'Obrigatório', OPCIONAL: 'Opcional', NAO_PERMITE: 'Sem registro' }[politicaLivro(v.configuracao)]
 }
 
-export function ModelosContexto({ contexto, gerencia, modelos }: {
+export function ModelosContexto({ contexto, gerencia, modelos, carregando = !modelos, erro, recarregar }: {
   contexto: ContextoSecretaria; gerencia: boolean; modelos?: ModeloDocumento[]
+  carregando?: boolean; erro?: Error | null; recarregar?: () => void
 }) {
   const [busca, setBusca] = useSearchParams()
   const local = useLocation()
@@ -31,10 +32,20 @@ export function ModelosContexto({ contexto, gerencia, modelos }: {
   }
   const contextual = contexto.registro_livro === false
   const abas: AbaSecretaria[] = [
-    { id: 'lista', nome: 'Modelos cadastrados', conteudo: <div className="space-y-3">
-      {gerencia && <Button onClick={() => abrir('modelos')}>Novo modelo</Button>}
+    { id: 'lista', nome: 'Modelos cadastrados', conteudo: <section className="space-y-4" aria-label="Biblioteca de modelos de documentos">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div><h2 className="text-lg font-semibold">Modelos cadastrados</h2>
+          <p className="text-sm text-muted-foreground">Organize os modelos de documentos, suas finalidades e versões publicadas neste contexto.</p></div>
+        {gerencia && <Button onClick={() => abrir('modelos')}><Plus aria-hidden="true"/>Novo modelo</Button>}
+      </div>
       {iniciar.error && <p role="alert">{iniciar.error.message}</p>}
-      {modelos?.length === 0 && <p>Nenhum modelo cadastrado.</p>}
+      {!erro && carregando && <p role="status">Carregando modelos…</p>}
+      {erro && <div role="alert" className="space-y-2"><p>Não foi possível carregar os modelos.</p>
+        {recarregar && <Button variant="outline" onClick={recarregar}>Tentar novamente</Button>}</div>}
+      {modelos?.length === 0 && <div className="rounded-xl border border-dashed p-8 text-center">
+        <p className="font-medium">Nenhum modelo cadastrado neste contexto.</p>
+        <p className="mt-2 text-sm text-muted-foreground">Os modelos reúnem a estrutura, os campos e as regras de criação dos documentos.</p>
+      </div>}
       {!!modelos?.length && <TabelaSecretaria nome="Modelos cadastrados" principais={['Modelo', 'Situação', 'Ações']} colunas={['Modelo', 'Tipo', 'Finalidade', 'Registro em livro', 'Situação', 'Última versão', 'Ações']}>
         {modelos.map(m => {
           const publicada = m.versoes[0]
@@ -55,7 +66,7 @@ export function ModelosContexto({ contexto, gerencia, modelos }: {
           </tr>
         })}
       </TabelaSecretaria>}
-    </div> },
+    </section> },
     ...(gerencia ? [{ id: 'cabecalhos-rodapes', nome: 'Cabeçalhos e rodapés', conteudo: <CabecalhosRodapes key={contexto.id} contexto={contexto}/> }] : []),
     ...(!contextual ? [{ id: 'campos', nome: 'Campos da igreja', conteudo: <BibliotecaCampos/> }] : []),
   ]

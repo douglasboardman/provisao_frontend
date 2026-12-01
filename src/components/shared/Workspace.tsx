@@ -1,18 +1,27 @@
+import { AREAS_INTERFACE, type AreaInterface } from '../../lib/icones'
 import type { LucideIcon } from 'lucide-react'
-import type { ReactNode } from 'react'
-import { Button } from '../ui/button'
+import { useRef, type ReactNode } from 'react'
 import { Input } from '../ui/input'
+import { useIndicadorDeslizante } from '../ui/use-indicador-deslizante'
+import { RolagemComIndicadores } from '../ui/rolagem-com-indicadores'
 
-export function AlternarConteudo<T extends string>({ titulo, opcoes, ativa, selecionar }: {
+export function AlternarConteudo<T extends string>({ titulo, opcoes, ativa, selecionar, variante = 'dados', className }: {
   titulo: string
-  opcoes: readonly { id: T; nome: string }[]
+  variante?: 'contexto' | 'dados'
+  className?: string
+  opcoes: readonly { id: T; nome: string; disabled?: boolean; icone?: LucideIcon }[]
   ativa: T
   selecionar: (id: T) => void
 }) {
-  return <div role="group" aria-label={titulo} className="alternar-conteudo">
-    {opcoes.map(({ id, nome }) => <Button key={id} type="button" size="sm" aria-pressed={id === ativa}
-      variant={id === ativa ? 'secondary' : 'ghost'} onClick={() => selecionar(id)}>{nome}</Button>)}
-  </div>
+  const lista = useRef<HTMLDivElement>(null)
+  useIndicadorDeslizante(lista, ativa, true, opcoes.map(o => o.id).join('|'))
+  return <RolagemComIndicadores rotulo={`opções ${titulo}`} className={`controle-segmentado-viewport controle-segmentado-viewport--${variante} ${className ?? ''}`}>
+    <div ref={lista} role="group" aria-label={titulo} className={`controle-segmentado controle-segmentado--${variante}`}>
+      <span className="controle-segmentado__indicador" aria-hidden="true" />
+      {opcoes.map(({ id, nome, disabled, icone: Icone }) => <button key={id} type="button" disabled={disabled}
+        aria-pressed={id === ativa} onClick={() => selecionar(id)}>{Icone && <Icone aria-hidden="true" className="size-4 shrink-0" />}{nome}</button>)}
+    </div>
+  </RolagemComIndicadores>
 }
 
 export function DataReferencia({ id, data, mudar }: {
@@ -45,6 +54,17 @@ export function ModificadorContexto({ icone: Icone, children }: { icone: LucideI
     <span className="rounded-xl bg-purple-muted/55 p-3 text-purple"><Icone aria-hidden="true" className="size-6" /></span>
     <div className="min-w-0 flex-1">{children}</div>
   </div>
+}
+
+/** Mantém o símbolo da área igual ao da navegação, inclusive no menu móvel. */
+export function CabecalhoArea({ area, title, ...props }: {
+  area: AreaInterface
+  title?: string
+  description?: string
+  children?: ReactNode
+}) {
+  const referencia = AREAS_INTERFACE[area]
+  return <WorkspaceHeader icon={referencia.icone} title={title ?? referencia.titulo} {...props} />
 }
 
 export function WorkspaceHeader({

@@ -15,5 +15,3 @@
   .pastores-panel td { border: 0; padding: .5rem; }
   .pastores-panel td::before { content: attr(data-label); display: block; font-size: .75rem; color: var(--color-muted-foreground); margin-bottom: .25rem; }
 }
-
-@media (max-width: 700px) { .oficiais-workspace .abas-pagina { flex-wrap: wrap; overflow: visible; } .oficiais-workspace .aba-pagina { flex: 1 1 auto; justify-content: center; } }

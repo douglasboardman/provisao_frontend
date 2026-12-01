@@ -1,5 +1,5 @@
-import { Scale as PageIcon } from "lucide-react"
-import { CabecalhoPainel, Metric, ModificadorContexto, WorkspaceHeader } from "../../components/shared/Workspace"
+
+import { CabecalhoPainel, Metric, ModificadorContexto, CabecalhoArea } from "../../components/shared/Workspace"
 import { useState } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { TrendingUp, TrendingDown, Scale, CalendarDays, ArrowRightLeft } from "lucide-react"
@@ -35,7 +35,7 @@ export function BalancoMensalPage() {
 
   return (
     <div className="workspace">
-      <WorkspaceHeader icon={PageIcon} title="Balanço Mensal" description="Resumo financeiro por mês" />
+      <CabecalhoArea area="balancoMensal" title="Balanço Mensal" description="Resumo financeiro por mês" />
 
       <div className="metric-grid md:grid-cols-3 xl:grid-cols-3">
         <Metric icon={TrendingUp} label="Total Receitas" value={balanco ? fmt(totalReceitas) : "—"} />

@@ -1,9 +1,9 @@
-import { PaineisSecretaria, type AbaSecretaria } from './PaineisSecretaria'
+import { ICONES } from '../../lib/icones'
 import { SeletorAta, descreverAta } from '../../components/shared/SeletorAta'
 import type { BuscaAtaOpcao } from '../../api/referencias-ata'
 import { Badge } from '../../components/ui/badge'
 import { useSearchParams } from 'react-router'
-import { LibraryBig, BookMarked, BookOpen, FileText, Layers, Hourglass, BookmarkCheck, Archive, PenLine, ArrowLeft, ArrowRight, LockKeyhole } from 'lucide-react'
+import { BookOpen, FileText, Layers, Hourglass, BookmarkCheck, PenLine, ArrowLeft, ArrowRight, LockKeyhole } from 'lucide-react'
 import { Metric } from '../../components/shared/Workspace'
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
@@ -54,17 +54,15 @@ export function LivrosContexto({ contexto, identidade, abrirDocumento, novoTermo
   const lista = useQuery({ queryKey: ['secretaria', identidade, 'livros', contexto.id, pagina], queryFn: () => secretariaApi.livros(contexto.id, pagina), gcTime: 0 })
   const livro = useQuery({ queryKey: ['secretaria', identidade, 'livro', selecionado], queryFn: () => secretariaApi.livro(selecionado), enabled: !!selecionado, gcTime: 0 })
   const pronto = (id: string) => { selecionar(id, true); setForm(null) }
-  const [aba, definirAba] = useState('lista')
-  const abrirForm = (tipo: 'novo' | 'importar') => { setForm(tipo); definirAba('cadastro') }
-  const abas: AbaSecretaria[] = [{ id: 'lista', nome: 'Acervo', conteudo: <section className="surface space-y-5"><div className="flex items-center gap-3"><span className="grid size-12 place-items-center rounded-xl bg-purple-muted/60 text-purple"><LibraryBig /></span><div><h3 className="text-xl font-semibold">Livros de atas</h3><p className="text-sm text-muted-foreground">{contexto.nome}</p></div></div>
+  const acervo = <section className="surface space-y-5"><div className="flex items-center gap-3"><span className="grid size-12 place-items-center rounded-xl bg-purple-muted/60 text-purple"><ICONES.livros /></span><div><h3 className="text-xl font-semibold">Livros de atas</h3><p className="text-sm text-muted-foreground">{contexto.nome}</p></div></div>
     <div className="flex flex-wrap gap-2">
-      {(contexto.registro_livro ?? contexto.pode_preparar) && <Button onClick={() => abrirForm('novo')}>Novo livro</Button>}
-      {contexto.pode_aprovar && <Button variant="outline" onClick={() => abrirForm('importar')}>Cadastrar acervo físico</Button>}
+      {(contexto.registro_livro ?? contexto.pode_preparar) && <Button onClick={() => setForm('novo')}>Novo livro</Button>}
+      {contexto.pode_aprovar && <Button variant="outline" onClick={() => setForm('importar')}>Cadastrar acervo físico</Button>}
     </div>
     {lista.isPending && <p>Carregando livros…</p>}
     {lista.isError && <p role="alert">{lista.error.message}</p>}
     {lista.data?.length === 0 && <p>Nenhum livro cadastrado nesta página.</p>}
-    <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">{lista.data?.map(item => <article key={item.id} className="flex min-w-0 flex-col gap-3 rounded-r-xl rounded-l-sm border border-l-4 border-l-purple bg-gradient-to-br from-white to-purple-muted/20 p-4"><div className="flex items-center justify-between gap-2"><BookMarked size={23} className="text-purple" /><SituacaoLivro estado={item.estado} /></div>
+    <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">{lista.data?.map(item => <article key={item.id} className="flex min-w-0 flex-col gap-3 rounded-r-xl rounded-l-sm border border-l-4 border-l-purple bg-gradient-to-br from-white to-purple-muted/20 p-4"><div className="flex items-center justify-between gap-2"><ICONES.livros size={23} className="text-purple" /><SituacaoLivro estado={item.estado} /></div>
       <div className="flex-1"><h4 className="font-heading text-lg font-semibold">{nomeLivro(item)}</h4><p className="text-sm text-muted-foreground">{item.titular} · {modalidadeLivro[item.modalidade]}</p></div>
       <div className="flex flex-wrap gap-3 border-t pt-3 text-sm"><span className="flex items-center gap-1"><Layers size={15} />{item.capacidade_folhas} folhas</span>{item.restrito && <span className="flex items-center gap-1"><LockKeyhole size={15} />Restrito</span>}</div>
       <Button variant="outline" onClick={() => selecionar(item.id)}>Consultar livro<ArrowRight /></Button>
@@ -74,12 +72,10 @@ export function LivrosContexto({ contexto, identidade, abrirDocumento, novoTermo
       <span>Página {pagina + 1}</span>
       <Button variant="outline" disabled={lista.data?.length !== 30} onClick={() => setPagina(pagina + 1)}>Próxima</Button>
     </div>
-    </section> }]
-  if (form) abas.push({ id: 'cadastro', nome: form === 'novo' ? 'Novo livro' : 'Cadastro de acervo físico', manter: true, conteudo:
-    <div className="space-y-3"><CadastroLivro key={form} contexto={contexto} importar={form === 'importar'} pronto={pronto}/>
-      <Button variant="outline" onClick={() => { setForm(null); definirAba('lista') }}>Fechar formulário</Button></div> })
+    </section>
   return <div className="space-y-4">{selecionado ? <Button variant="outline" onClick={() => selecionar('')}><ArrowLeft />Voltar ao acervo</Button>
-    : <PaineisSecretaria titulo="Livros de atas" abas={abas} ativa={form ? aba : 'lista'} selecionar={definirAba}/>}
+    : form ? <div className="space-y-4"><Button variant="outline" onClick={() => setForm(null)}><ArrowLeft/>Voltar aos livros</Button>
+      <CadastroLivro key={form} contexto={contexto} importar={form === 'importar'} pronto={pronto}/></div> : acervo}
 
     {selecionado && livro.isPending && <p>Carregando livro…</p>}
     {selecionado && livro.isError && <p role="alert">{livro.error.message}</p>}
@@ -175,7 +171,7 @@ function DetalheLivro({ livro, contexto, abrirDocumento, novoTermo, identidade }
   const [dataTermo, datar] = useState('')
   const modelo = opcoes.length === 1 ? opcoes[0] : opcoes.find(m => m.id === escolhido)
   return <section className="surface space-y-5" aria-label="Detalhes do livro">
-    <div className="flex flex-wrap items-center gap-3 border-b pb-4"><span className="grid size-12 place-items-center rounded-xl bg-purple-muted/60 text-purple"><BookOpen /></span><div className="flex-1"><h3 className="text-xl font-semibold">{nomeLivro(livro)}</h3><p className="text-sm">{livro.titular} · {modalidadeLivro[livro.modalidade]}</p></div><SituacaoLivro estado={livro.estado} /></div>
+    <div className="flex flex-wrap items-center gap-3 border-b pb-4"><span className="grid size-12 place-items-center rounded-xl bg-purple-muted/60 text-purple"><ICONES.livros /></span><div className="flex-1"><h3 className="text-xl font-semibold">{nomeLivro(livro)}</h3><p className="text-sm">{livro.titular} · {modalidadeLivro[livro.modalidade]}</p></div><SituacaoLivro estado={livro.estado} /></div>
     <p>{perfis[livro.perfil]} · {livro.fonte_normativa}</p>
     <p>Capacidade declarada de {livro.capacidade_folhas} folhas e {livro.capacidade_faces} faces ({livro.faces_por_folha} por folha).</p>
     {t && <><div className="metric-grid"><Metric icon={FileText} value={t.total_atas} label="Atas efetivadas" /><Metric icon={Layers} value={t.folhas_utilizadas} label="Folhas utilizadas" /><Metric icon={BookOpen} value={t.saldo_folhas} label="Folhas disponíveis" /><Metric icon={Hourglass} value={t.pendencias} label="Reservas pendentes" /></div>
@@ -234,7 +230,7 @@ function DetalheLivro({ livro, contexto, abrirDocumento, novoTermo, identidade }
       </article>)}
     </div>}
     {!!livro.atas_legadas?.length && <div className="space-y-2">
-      <h4 className="flex items-center gap-2 border-t pt-4 font-semibold"><Archive size={18} className="text-purple" />Atas legadas vinculadas</h4>
+      <h4 className="flex items-center gap-2 border-t pt-4 font-semibold"><ICONES.documento size={18} className="text-purple" />Atas legadas vinculadas</h4>
       {livro.atas_legadas.map(ata => <article key={ata.documento_id} className="flex flex-wrap items-center justify-between gap-2 rounded border p-3">
         <div><p className="font-medium">{ata.numero_original ? `Ata nº ${ata.numero_original} · ` : ''}{ata.assunto}</p>
           <p>{ata.data_documento.slice(0, 10)}{ata.folhas_legadas && ` · Folhas ${ata.folhas_legadas}`}</p></div>

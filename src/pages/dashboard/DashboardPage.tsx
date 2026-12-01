@@ -1,6 +1,6 @@
-import { CabecalhoPainel, WorkspaceHeader } from '../../components/shared/Workspace'
+import { ICONES } from '../../lib/icones'
+import { CabecalhoPainel, CabecalhoArea } from '../../components/shared/Workspace'
 import { useQuery } from "@tanstack/react-query"
-import { LayoutDashboard, Users, ArrowRightLeft, FileSpreadsheet, KeySquare, TrendingUp, TrendingDown } from "lucide-react"
 import { pessoasApi } from "../../api/pessoas"
 import { lancamentosApi } from "../../api/lancamentos"
 import { acoesApi } from "../../api/acoes"
@@ -46,25 +46,25 @@ export function DashboardPage() {
 
   return (
     <div className="workspace">
-      <WorkspaceHeader icon={LayoutDashboard} title="Dashboard" description={`Bem-vindo, ${user?.username ?? 'Usuário'}`} />
+      <CabecalhoArea area="dashboard" title="Dashboard" description={`Bem-vindo, ${user?.username ?? 'Usuário'}`} />
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <StatCard icon={Users} label="Pessoas" value={pessoas?.length ?? 0} color="bg-purple" />
-        <StatCard icon={FileSpreadsheet} label="Ações" value={acoes?.length ?? 0} color="bg-info" />
-        <StatCard icon={KeySquare} label="Contas" value={contas?.length ?? 0} color="bg-warning" />
-        <StatCard icon={ArrowRightLeft} label="Lançamentos" value={lancamentos?.meta?.total ?? 0} color="bg-purple-light" />
+        <StatCard icon={ICONES.pessoas} label="Pessoas" value={pessoas?.length ?? 0} color="bg-purple" />
+        <StatCard icon={ICONES.acoes} label="Ações" value={acoes?.length ?? 0} color="bg-info" />
+        <StatCard icon={ICONES.contas} label="Contas" value={contas?.length ?? 0} color="bg-warning" />
+        <StatCard icon={ICONES.lancamentos} label="Lançamentos" value={lancamentos?.meta?.total ?? 0} color="bg-purple-light" />
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         <div className="surface">
           <div className="flex items-center gap-2 mb-4">
-            <TrendingUp size={20} className="text-receita" />
+            <ICONES.receitas size={20} className="text-receita" />
             <h3 className="font-heading font-semibold">Receitas (página atual)</h3>
           </div>
           <p className="text-3xl font-heading font-bold text-receita">{fmt(totalReceitas)}</p>
         </div>
         <div className="surface">
           <div className="flex items-center gap-2 mb-4">
-            <TrendingDown size={20} className="text-despesa" />
+            <ICONES.despesas size={20} className="text-despesa" />
             <h3 className="font-heading font-semibold">Despesas (página atual)</h3>
           </div>
           <p className="text-3xl font-heading font-bold text-despesa">{fmt(totalDespesas)}</p>
@@ -73,7 +73,7 @@ export function DashboardPage() {
 
       {recents.length > 0 && (
         <div className="surface">
-          <div className="mb-4"><CabecalhoPainel icone={ArrowRightLeft} titulo="Últimos Lançamentos" /></div>
+          <div className="mb-4"><CabecalhoPainel icone={ICONES.lancamentos} titulo="Últimos Lançamentos" /></div>
           <div className="space-y-3">
             {recents.slice(0, 5).map((l) => (
               <div key={l.id} className="flex items-center justify-between py-2 border-b border-border last:border-0">

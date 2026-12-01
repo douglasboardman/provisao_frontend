@@ -1,12 +1,11 @@
+import { ICONES } from '../../lib/icones'
 import { useQuery } from '@tanstack/react-query'
 import { acoesApi } from '../../api/acoes'
 import { contasApi } from '../../api/contas'
 import { useNavegacao } from '../../hooks/use-navegacao'
 import { BibliotecaCampos } from '../secretaria/BibliotecaCampos'
 import { useRecurso } from '../../lib/recursos'
-import { Settings as PageIcon } from "lucide-react"
-import { WorkspaceHeader } from "../../components/shared/Workspace"
-import { Briefcase, Building2, FileText, Scale, SlidersHorizontal, ShieldCheck } from "lucide-react"
+import { CabecalhoArea } from "../../components/shared/Workspace"
 import { Navigate, useSearchParams } from "react-router"
 import { Abas } from "../../components/ui/abas"
 import { AutorizacoesFinanceiras } from "../secretaria/AutorizacoesFinanceiras"
@@ -29,14 +28,14 @@ interface Tab {
 }
 
 const TABS: Tab[] = [
-  { key: "igreja", label: "Igreja", icon: Building2, module: "igreja", component: IgrejaPage },
-  { key: "mfa", label: "Autenticação", icon: ShieldCheck, module: "igreja", component: MfaPage },
-  { key: "liberacoes", label: "Liberação de acessos", icon: ShieldCheck, module: "igreja", component: LiberacaoAcessos },
-  { key: "parametros-membresia", label: "Parâmetros Membresia", icon: SlidersHorizontal, module: "regras-relacao-enum", component: ParametrosRolMembrosPage },
-  { key: "profissoes", label: "Profissões", icon: Briefcase, module: "profissoes", component: ProfissoesPage },
-  { key: "campos", label: "Campos da Secretaria", icon: FileText, module: "campos-secretaria", component: BibliotecaCampos },
-  { key: "autorizacoes-financeiras", label: "Autorizações financeiras", icon: Scale, module: "autorizacoes-financeiras", component: AutorizacoesNasConfiguracoes },
-  { key: "logs", label: "Logs", icon: FileText, module: "logs", component: LogsPage },
+  { key: "igreja", label: "Igreja", icon: ICONES.igreja, module: "igreja", component: IgrejaPage },
+  { key: "mfa", label: "Autenticação", icon: ICONES.perfisAcesso, module: "igreja", component: MfaPage },
+  { key: "liberacoes", label: "Liberação de acessos", icon: ICONES.perfisAcesso, module: "igreja", component: LiberacaoAcessos },
+  { key: "parametros-membresia", label: "Parâmetros Membresia", icon: ICONES.parametros, module: "regras-relacao-enum", component: ParametrosRolMembrosPage },
+  { key: "profissoes", label: "Profissões", icon: ICONES.profissoes, module: "profissoes", component: ProfissoesPage },
+  { key: "campos", label: "Campos da Secretaria", icon: ICONES.campos, module: "campos-secretaria", component: BibliotecaCampos },
+  { key: "autorizacoes-financeiras", label: "Autorizações financeiras", icon: ICONES.balancoMensal, module: "autorizacoes-financeiras", component: AutorizacoesNasConfiguracoes },
+  { key: "logs", label: "Logs", icon: ICONES.logs, module: "logs", component: LogsPage },
 ]
 
 function AutorizacoesNasConfiguracoes() {
@@ -67,7 +66,7 @@ export function ConfiguracoesPage() {
 
   return (
     <div className="workspace">
-      <WorkspaceHeader icon={PageIcon} title="Configurações" description="Configurações da igreja e logs do sistema" />
+      <CabecalhoArea area="configuracoes" title="Configurações" description="Configurações da igreja e logs do sistema" />
 
       <Abas titulo="Seções de configurações" ativa={activeTab.key} ocultarSeUnica
         abas={visibleTabs.map(({ key, label, icon, component: Component }) => ({ id: key, nome: label, icone: icon, conteudo: <Component /> }))}

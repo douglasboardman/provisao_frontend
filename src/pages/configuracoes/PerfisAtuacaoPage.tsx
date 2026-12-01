@@ -1,6 +1,7 @@
+import { ICONES } from '../../lib/icones'
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Plus, ShieldCheck } from 'lucide-react'
+import { Plus } from 'lucide-react'
 import { autorizacaoApi, type ConcessaoPerfil, type PerfilAtuacao } from '../../api/autorizacao'
 import { ApiRequestError } from '../../api/client'
 import { CabecalhoPainel, ModificadorContexto } from '../../components/shared/Workspace'
@@ -29,7 +30,7 @@ export function PerfisAtuacaoPage() {
 
   return <div className="space-y-5">
     <header className="flex flex-wrap items-center justify-between gap-3">
-      <h1 className="text-xl font-heading font-bold">Perfis de acesso</h1>
+      <h1 className="flex items-center gap-2 text-xl font-heading font-bold"><ICONES.perfisAcesso aria-hidden="true" className="size-6 shrink-0 text-purple" />Perfis de acesso</h1>
       {q.data.pode_criar && <Button variant={criando ? 'outline' : 'default'} aria-expanded={criando} onClick={() => criar(!criando)}>
         {!criando && <Plus aria-hidden="true"/>}{criando ? 'Fechar formulário' : 'Novo perfil'}
       </Button>}
@@ -37,7 +38,7 @@ export function PerfisAtuacaoPage() {
     {criando ? <section className="surface">
       <CriarPerfilAtuacao criado={novo => { selecionar(novo); criar(false) }}/>
     </section> : perfil ? <>
-      <ModificadorContexto icone={ShieldCheck}><label className="block max-w-md space-y-1 text-sm font-medium">
+      <ModificadorContexto icone={ICONES.perfisAcesso}><label className="block max-w-md space-y-1 text-sm font-medium">
         <span>Perfil</span>
         <select className="h-10 w-full rounded-md border border-input bg-card px-3" value={perfil.id} onChange={e => selecionar(e.target.value)}>
           {q.data.modelos.map(m => <option key={m.id} value={m.id}>{m.nome}</option>)}
@@ -71,7 +72,7 @@ function DetalhePerfil({ perfil }: { perfil: PerfilAtuacao }) {
   const requisitos = perfil.requisitos ?? [perfil.requisito]
 
   return <section className="surface space-y-4">
-    <CabecalhoPainel icone={ShieldCheck} titulo={perfil.nome} />
+    <CabecalhoPainel icone={ICONES.perfisAcesso} titulo={perfil.nome} />
     <div className="space-y-3">
       <div className="space-y-2">
         <p className="text-sm text-muted-foreground">{requisitos.length > 1 ? 'Basta exercer um dos cargos ou mandatos abaixo.' : 'Cargo ou mandato exigido'}</p>

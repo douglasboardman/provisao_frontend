@@ -1,11 +1,11 @@
-import { TrendingUp as PageIcon } from "lucide-react"
-import { WorkspaceHeader } from "../../components/shared/Workspace"
+import { ICONES } from '../../lib/icones'
+import { CabecalhoArea } from "../../components/shared/Workspace"
 import { useState } from "react"
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query"
 import { useForm } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { z } from "zod"
-import { Plus, Pencil, Trash2, Calculator } from "lucide-react"
+import { Plus, Pencil, Trash2 } from "lucide-react"
 import { Button } from "../../components/ui/button"
 import { Input } from "../../components/ui/input"
 import { Label } from "../../components/ui/label"
@@ -91,11 +91,11 @@ export function TipoReceitaPage() {
 
   return (
     <div className="workspace">
-      <WorkspaceHeader icon={PageIcon} title="Tipos de Receita" description="Gerencie os tipos de receita">
+      <CabecalhoArea area="receitas" title="Tipos de Receita" description="Gerencie os tipos de receita">
         {canCreate && <Button onClick={openCreate}><Plus size={18} className="mr-2" />Novo Tipo</Button>}
-      </WorkspaceHeader>
+      </CabecalhoArea>
       {isLoading ? <div className="py-16 text-center text-muted-foreground">Carregando...</div>
-        : !data?.length ? <EmptyState icon={Calculator} title="Nenhum tipo" description="Nenhum tipo de receita cadastrado" />
+        : !data?.length ? <EmptyState icon={ICONES.tiposFinanceiros} title="Nenhum tipo" description="Nenhum tipo de receita cadastrado" />
         : <DataTable data={data} columns={columns} keyExtractor={(i) => i.id} actions={actions} />}
 
       <Dialog open={dialogOpen} onOpenChange={(o) => !o && closeDialog()}>

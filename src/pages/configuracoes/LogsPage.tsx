@@ -1,6 +1,6 @@
+import { ICONES } from '../../lib/icones'
 import { useState } from "react"
 import { useQuery } from "@tanstack/react-query"
-import { FileText } from "lucide-react"
 import { Button } from "../../components/ui/button"
 import { DataTable, type Column } from "../../components/shared/DataTable"
 import { EmptyState } from "../../components/shared/EmptyState"
@@ -64,7 +64,7 @@ export function LogsPage() {
       {isLoading ? (
         <div className="py-16 text-center text-muted-foreground">Carregando...</div>
       ) : !logs.length ? (
-        <EmptyState icon={FileText} title="Nenhum log" description="Nenhuma atividade registrada" />
+        <EmptyState icon={ICONES.logs} title="Nenhum log" description="Nenhuma atividade registrada" />
       ) : (
         <>
           <DataTable data={logs} columns={columns} keyExtractor={(item) => item.id} />

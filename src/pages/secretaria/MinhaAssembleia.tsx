@@ -1,3 +1,4 @@
+import { AlternarConteudo } from '../../components/shared/Workspace'
 import { useEffect, useState } from 'react'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { useSearchParams } from 'react-router'
@@ -154,25 +155,12 @@ function Trabalho({
           {s.data.split('-').reverse().join('/')} · {s.local} · Presidência de {s.presidente}
         </p>
       </div>
-      <nav aria-label="Atividades da assembleia" className="flex flex-wrap gap-2">
-        {(
-          [
-            ['presencas', 'Presenças e arrolados'],
-            ['ata', 'Editar ata'],
-            ['decisao', 'Aprovação e assinaturas'],
-          ] as const
-        ).map(([id, nome]) => (
-          <Button
-            key={id}
-            disabled={salvando}
-            aria-current={aba === id ? 'page' : undefined}
-            variant={aba === id ? 'default' : 'outline'}
-            onClick={() => navegar(id)}
-          >
-            {id === 'ata' && s.encaminhada ? 'Ler ata' : nome}
-          </Button>
-        ))}
-      </nav>
+      <AlternarConteudo titulo="Atividades da assembleia" variante="contexto" ativa={aba} selecionar={navegar}
+        opcoes={[
+          { id: 'presencas', nome: 'Presenças e arrolados', disabled: salvando },
+          { id: 'ata', nome: s.encaminhada ? 'Ler ata' : 'Editar ata', disabled: salvando },
+          { id: 'decisao', nome: 'Aprovação e assinaturas', disabled: salvando },
+        ] as const} />
       {mensagem && <p role="status">{mensagem}</p>}
       {inicial.revisao !== s.revisao || inicial.revisao_reuniao !== s.revisao_reuniao ? (
         <p role="alert">

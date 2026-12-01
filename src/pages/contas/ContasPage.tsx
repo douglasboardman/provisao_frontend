@@ -1,12 +1,13 @@
-import { Landmark as PageIcon } from "lucide-react"
-import { WorkspaceHeader } from "../../components/shared/Workspace"
+import { ICONES } from '../../lib/icones'
+
+import { CabecalhoArea } from "../../components/shared/Workspace"
 import { DadosFinanceiros } from '../secretaria/AutorizacoesFinanceiras'
 import { useState } from "react"
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query"
 import { useForm } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { z } from "zod"
-import { Plus, Pencil, Trash2, KeySquare } from "lucide-react"
+import { Plus, Pencil, Trash2 } from "lucide-react"
 import { Button } from "../../components/ui/button"
 import { Input } from "../../components/ui/input"
 import { Label } from "../../components/ui/label"
@@ -173,20 +174,20 @@ export function ContasPage() {
 
   return (
     <div className="workspace">
-      <WorkspaceHeader icon={PageIcon} title="Contas" description="Gerencie as contas bancárias e caixas">
+      <CabecalhoArea area="contas" title="Contas" description="Gerencie as contas bancárias e caixas">
         {canCreate && (
           <Button onClick={openCreate}>
             <Plus size={18} className="mr-2" />
             Nova Conta
           </Button>
         )}
-      </WorkspaceHeader>
+      </CabecalhoArea>
 
-      <DadosFinanceiros nome="Contas" icone={PageIcon} contas={data} selecao="contas">
+      <DadosFinanceiros nome="Contas" icone={ICONES.contas} contas={data} selecao="contas">
         {isLoading ? (
           <div className="py-16 text-center text-muted-foreground">Carregando...</div>
         ) : !data?.length ? (
-          <EmptyState icon={KeySquare} title="Nenhuma conta" description="Nenhuma conta cadastrada" />
+          <EmptyState icon={ICONES.contas} title="Nenhuma conta" description="Nenhuma conta cadastrada" />
         ) : (
           <DataTable data={data} columns={columns} keyExtractor={(item) => item.id} actions={actions} />
         )}

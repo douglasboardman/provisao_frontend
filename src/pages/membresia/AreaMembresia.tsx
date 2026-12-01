@@ -1,7 +1,7 @@
-import { BookUser, FileText, IdCard } from 'lucide-react'
+import { ICONES } from '../../lib/icones'
 import { useState } from 'react'
 import { Navigate, useParams, useSearchParams } from 'react-router'
-import { WorkspaceHeader } from '../../components/shared/Workspace'
+import { CabecalhoArea } from '../../components/shared/Workspace'
 import { Abas, type Aba } from '../../components/ui/abas'
 import { useNavegacao } from '../../hooks/use-navegacao'
 import { usePermissions } from '../../hooks/use-permissions'
@@ -31,21 +31,21 @@ export function AreaMembresia() {
   if (rol) {
     if (!categoria || !pessoas.canView) return <Navigate to="/rol-membros" replace />
     return <div className="workspace">
-      <WorkspaceHeader icon={BookUser} title="Rol de Membros" />
+      <CabecalhoArea area="rolMembros" title="Rol de Membros" />
       <ListagemCategoriaRol key={categoria} dados={dadosRol} categoria={categoria} />
     </div>
   }
 
-  if (pessoas.canView) abas.push({ id: 'rol', nome: 'Listagem do Rol', icone: BookUser, conteudo: <ListagemRol dados={dadosRol} /> })
+  if (pessoas.canView) abas.push({ id: 'rol', nome: 'Listagem do Rol', icone: ICONES.rolMembros, conteudo: <ListagemRol dados={dadosRol} /> })
   abas.push(
-    { id: 'gestao', nome: 'Gestão de Membresia', icone: IdCard, conteudo: <GestaoMembresiaPage /> },
-    { id: 'relatorios', nome: 'Relatórios', icone: FileText, conteudo: <RelatoriosMembresia key={String(pessoas.canView)} podeConsultarPessoas={pessoas.canView} /> },
+    { id: 'gestao', nome: 'Gestão de Membresia', icone: ICONES.rolMembros, conteudo: <GestaoMembresiaPage /> },
+    { id: 'relatorios', nome: 'Relatórios', icone: ICONES.relatorios, conteudo: <RelatoriosMembresia key={String(pessoas.canView)} podeConsultarPessoas={pessoas.canView} /> },
   )
   const ativa = abas.find(a => a.id === params.get('aba'))?.id ?? abas[0].id
   const exibirRol = ativa === 'rol'
 
   return <div className="workspace">
-    <WorkspaceHeader icon={BookUser} title="Rol de Membros" description="Composição do rol, movimentações de membresia e emissão de relatórios." />
+    <CabecalhoArea area="rolMembros" title="Rol de Membros" description="Composição do rol, movimentações de membresia e emissão de relatórios." />
     {exibirRol && <IndicadoresRol dados={dadosRol} considerarNaoArrolados={considerarNaoArrolados} />}
     <Abas key={identidade} titulo="Seções do Rol de Membros" abas={abas} ativa={ativa}
       selecionar={aba => setParams(aba === 'rol' ? {} : { aba })}

@@ -139,7 +139,7 @@ export function CriarPerfilAtuacao({ iniciais = [], criado }: {
         <span>Buscar permissões</span><Input type="search" value={busca} onChange={e => buscar(e.target.value)}/>
       </label>
       <p className="text-sm text-muted-foreground" role="status">{selecionadas.length} {selecionadas.length === 1 ? 'permissão selecionada' : 'permissões selecionadas'}</p>
-      <Abas titulo="Permissões do perfil" abas={abas} ativa={area} selecionar={selecionarArea}/>
+      <Abas variante="dados" titulo="Permissões do perfil" abas={abas} ativa={area} selecionar={selecionarArea}/>
       {salvar.data && <p className="text-sm" role="status">Perfil “{salvar.data.nome}” salvo.</p>}
       {salvar.isError && <p role="alert" className="text-sm text-destructive">
         {salvar.error instanceof ApiRequestError ? salvar.error.messages.join(' ') : 'Não foi possível salvar o perfil.'}

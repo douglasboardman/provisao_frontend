@@ -1,9 +1,11 @@
+import { ICONES } from '../../lib/icones'
+import { AlternarConteudo } from '../../components/shared/Workspace'
 import { useState } from "react"
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query"
 import { useForm } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { z } from "zod"
-import { Plus, Pencil, Trash2, Calculator } from "lucide-react"
+import { Plus, Pencil, Trash2 } from "lucide-react"
 import { Button } from "../../components/ui/button"
 import { Input } from "../../components/ui/input"
 import { Label } from "../../components/ui/label"
@@ -206,19 +208,13 @@ export function TiposPage() {
         )}
       </div>
 
-      <div className="flex gap-1 border-b border-border">
-        <button onClick={() => setTab("despesa")} className={`px-4 py-2 text-sm font-medium border-b-2 transition-colors ${tab === "despesa" ? "border-purple text-purple" : "border-transparent text-muted-foreground hover:text-foreground"}`}>
-          Despesas
-        </button>
-        <button onClick={() => setTab("receita")} className={`px-4 py-2 text-sm font-medium border-b-2 transition-colors ${tab === "receita" ? "border-purple text-purple" : "border-transparent text-muted-foreground hover:text-foreground"}`}>
-          Receitas
-        </button>
-      </div>
+      <AlternarConteudo titulo="Tipos financeiros" ativa={tab} selecionar={setTab}
+        opcoes={[{ id: 'despesa', nome: 'Despesas' }, { id: 'receita', nome: 'Receitas' }] as const} />
 
       {isLoading ? (
         <div className="py-16 text-center text-muted-foreground">Carregando...</div>
       ) : !data?.length ? (
-        <EmptyState icon={Calculator} title={`Nenhum tipo de ${tab}`} description={`Nenhum tipo de ${tab} cadastrado`} />
+        <EmptyState icon={ICONES.tiposFinanceiros} title={`Nenhum tipo de ${tab}`} description={`Nenhum tipo de ${tab} cadastrado`} />
       ) : (
         <DataTable data={data} columns={columns} keyExtractor={(item) => item.id} actions={actions} />
       )}

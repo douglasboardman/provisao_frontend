@@ -526,6 +526,18 @@ describe('E06: livros da secretaria', () => {
     ...modelo.versoes[0], id: 'mv-termo', finalidade: 'TERMO_ABERTURA',
     configuracao: { ...modelo.versoes[0].configuracao, campos_obrigatorios: ['NUMERO_LIVRO'] },
   }] }
+  it('mostra os livros sem switches e permite abrir e fechar o cadastro diretamente', async () => {
+    vi.stubEnv('VITE_FEATURE_SECRETARIA_LIVROS', 'true')
+    vi.spyOn(secretariaApi, 'livros').mockResolvedValue([])
+    montar(Perfil.COMUM, '/acervo?contexto=ctx&aba=livros')
+    await screen.findByText('Nenhum livro cadastrado nesta página.')
+    expect(screen.queryByRole('tab', { name: 'Acervo' })).toBeNull()
+    expect(screen.queryByRole('tablist', { name: 'Livros de atas' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Novo livro' }))
+    expect(await screen.findByLabelText('Número do livro')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Voltar aos livros' }))
+    expect(await screen.findByText('Nenhum livro cadastrado nesta página.')).toBeTruthy()
+  })
   it('abre a preparação do termo pelo livro e envia seu vínculo no documento', async () => {
     vi.stubEnv('VITE_FEATURE_SECRETARIA_LIVROS', 'true')
     const versao = { modelo_versao_id: 'mv-termo', livro_id: livro.id, assunto: 'Abertura do livro de atas', data_documento: '2026-11-24', reuniao_id: null, motivador_id: null,
@@ -672,6 +684,7 @@ describe('E08: resoluções e atuação', () => {
     fireEvent.click(await screen.findByRole('tab', { name: 'Consultar atuação' }))
     fireEvent.change(screen.getByLabelText('Pessoa'), { target: { value: 'igreja' } })
     fireEvent.click(await screen.findByRole('option', { name: 'Pessoa da igreja' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Filtros' }))
     fireEvent.change(screen.getByLabelText('Resultado da resolução'), { target: { value: 'REJEITADA' } })
     fireEvent.click(screen.getByRole('button', { name: 'Pesquisar' }))
     await waitFor(() => expect(consulta).toHaveBeenLastCalledWith({ tipo: 'resolucoes', pessoa: 'p', resultado: 'REJEITADA' }, 0))

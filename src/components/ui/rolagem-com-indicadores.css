@@ -1,0 +1,56 @@
+.rolagem-indicada {
+  --rolagem-fundo: var(--color-background);
+  --rolagem-seta: #583681;
+  position: relative;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.rolagem-indicada__viewport {
+  min-width: 0;
+  max-width: 100%;
+  scrollbar-width: none;
+  scroll-padding: 32px;
+}
+.rolagem-indicada__viewport::-webkit-scrollbar { display: none; }
+.rolagem-indicada--horizontal > .rolagem-indicada__viewport { overflow-x: auto; overscroll-behavior-x: contain; }
+.rolagem-indicada--vertical { min-height: 0; }
+.rolagem-indicada--vertical > .rolagem-indicada__viewport { height: 100%; overflow-y: auto; overflow-x: hidden; overscroll-behavior-y: contain; }
+
+.rolagem-indicada__borda {
+  position: absolute;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+.rolagem-indicada__borda[hidden] { display: none; }
+.rolagem-indicada--horizontal > .rolagem-indicada__borda { top: 2px; bottom: 2px; width: 32px; border-radius: 12px; }
+.rolagem-indicada--horizontal > .rolagem-indicada__borda--inicio { left: 0; background: linear-gradient(to right, var(--rolagem-fundo) 10%, transparent); }
+.rolagem-indicada--horizontal > .rolagem-indicada__borda--fim { right: 0; background: linear-gradient(to left, var(--rolagem-fundo) 10%, transparent); }
+.rolagem-indicada--vertical > .rolagem-indicada__borda { left: 0; right: 0; height: 32px; }
+.rolagem-indicada--vertical > .rolagem-indicada__borda--inicio { top: 0; background: linear-gradient(to bottom, var(--rolagem-fundo) 10%, transparent); }
+.rolagem-indicada--vertical > .rolagem-indicada__borda--fim { bottom: 0; background: linear-gradient(to top, var(--rolagem-fundo) 10%, transparent); }
+.rolagem-indicada__borda > button {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--rolagem-seta);
+  opacity: .35;
+  pointer-events: auto;
+  cursor: pointer;
+  transition: opacity 150ms ease;
+}
+.rolagem-indicada__borda > button:hover { opacity: .8; }
+.rolagem-indicada__borda > button:focus-visible { opacity: 1; outline: 2px solid currentColor; outline-offset: -2px; }
+.rolagem-indicada__borda svg { width: 16px; height: 16px; }
+.sidebar-rolagem { --rolagem-fundo: var(--color-sidebar); --rolagem-seta: #FFFFFF; }
+@media (prefers-reduced-motion: reduce) {
+  .rolagem-indicada__borda > button { transition: none; }
+}

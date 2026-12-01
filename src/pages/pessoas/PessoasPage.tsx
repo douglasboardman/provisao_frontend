@@ -1,6 +1,7 @@
+import { ICONES } from '../../lib/icones'
 import { useState } from "react"
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query"
-import { Plus, Pencil, Trash2, Users } from "lucide-react"
+import { Plus, Pencil, Trash2 } from "lucide-react"
 import { Button } from "../../components/ui/button"
 import { DataTable, type Column } from "../../components/shared/DataTable"
 import { CampoBusca } from "../../components/shared/CampoBusca"
@@ -122,9 +123,9 @@ export function PessoasPage() {
       ) : isError ? (
         <ErrorState error={error} onRetry={() => refetch()} />
       ) : !data?.length ? (
-        <EmptyState icon={Users} title="Nenhuma pessoa" description="Nenhuma pessoa cadastrada" />
+        <EmptyState icon={ICONES.pessoas} title="Nenhuma pessoa" description="Nenhuma pessoa cadastrada" />
       ) : !filtradas.length ? (
-        <EmptyState icon={Users} title="Nenhuma pessoa encontrada" description="Altere a busca ou os filtros." />
+        <EmptyState icon={ICONES.pessoas} title="Nenhuma pessoa encontrada" description="Altere a busca ou os filtros." />
       ) : (
         <DataTable data={filtradas} columns={columns} keyExtractor={(p) => p.id} actions={actions} pageResetKey={JSON.stringify([termo, sexo, familia])} />
       ))}

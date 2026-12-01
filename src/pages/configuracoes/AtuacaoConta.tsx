@@ -135,7 +135,7 @@ export function AcessosDaConta({ usuario }: { usuario: Usuario }) {
   const ativa = abas.some(a => a.id === aba) ? aba : 'atuacao'
 
   return <>
-    <Abas titulo="Atuação da conta" abas={abas} ativa={ativa} selecionar={selecionar} rolagemInterna/>
+    <Abas variante="dados" titulo="Atuação da conta" abas={abas} ativa={ativa} selecionar={selecionar} rolagemInterna/>
     {(alterar.isError || alterar.isSuccess) && <div className="shrink-0 space-y-2 border-t bg-card px-4 py-3 text-sm sm:px-6">
       {alterar.isError && <p className="text-destructive" role="alert">{alterar.error instanceof ApiRequestError ? alterar.error.messages[0] : 'Não foi possível registrar a alteração.'}</p>}
       {alterar.isSuccess && <p role="status">Alteração registrada.</p>}

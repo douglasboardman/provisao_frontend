@@ -1,3 +1,4 @@
+import { ICONES } from '../../lib/icones'
 import { usePermissions } from '../../hooks/use-permissions'
 import { DocumentoLeitura } from './DocumentoLeitura'
 import { useAbrirEditor } from './editor/navegacao'
@@ -7,8 +8,8 @@ import { ModelosContexto } from './ModelosContexto'
 import { ListaDocumentos } from './ListaDocumentos'
 import { PendenciasDocumentais, RegistrosVinculados } from './RegistrosDocumentais'
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router'
-import { Archive, Files, FileText, CalendarDays, ArrowLeft, BookOpen, ClipboardList, ShieldCheck, Settings } from 'lucide-react'
-import { ModificadorContexto, WorkspaceHeader } from '../../components/shared/Workspace'
+import { ArrowLeft } from 'lucide-react'
+import { ModificadorContexto, CabecalhoArea, WorkspaceHeader } from '../../components/shared/Workspace'
 import { Metadados } from './FichaDocumento'
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
@@ -50,10 +51,10 @@ function SecretariaConteudo({ identidade, admin }: { identidade: string; admin: 
   const acessoGeral = !!contextos.data?.some(c => !c.somente_atas)
   const abaPedida = busca.get('aba') ?? 'documentos'
   const abasContexto = [
-    { id: 'documentos', nome: 'Documentos', icone: Files },
-    { id: 'reunioes', nome: 'Reuniões', icone: CalendarDays },
-    { id: 'modelos', nome: 'Modelos', icone: FileText },
-    { id: 'livros', nome: 'Livros', icone: BookOpen },
+    { id: 'documentos', nome: 'Documentos', icone: ICONES.documentos },
+    { id: 'reunioes', nome: 'Reuniões', icone: ICONES.reunioes },
+    { id: 'modelos', nome: 'Modelos', icone: ICONES.modelos },
+    { id: 'livros', nome: 'Livros', icone: ICONES.livros },
   ].filter(a => a.id === 'documentos' || (!contexto?.somente_atas && (a.id !== 'livros' || livrosHabilitados())))
   const abasExtras = [
     ...(acessoGeral ? ['atuacao', 'pendencias'] : []),
@@ -61,7 +62,7 @@ function SecretariaConteudo({ identidade, admin }: { identidade: string; admin: 
   ]
   const ativa = ((contexto && abasContexto.some(a => a.id === abaPedida)) || abasExtras.includes(abaPedida))
     ? abaPedida : contexto ? 'documentos' : abasExtras[0]
-  if (documentoId && contexto) return <div className="workspace"><WorkspaceHeader icon={FileText} title="Documento" description={contexto.nome} /><Button variant="outline" onClick={() => navegar('/acervo' + (local.state?.retorno || '?contexto=' + encodeURIComponent(contexto.id)))}><ArrowLeft />Voltar ao contexto</Button><ContextoConteudo key={documentoId} documentoId={documentoId} versaoAberta={busca.get('versao') ?? undefined} identidade={identidade} contexto={contexto} admin={admin} abrir={(id, editar) => abrir(contexto.id, id, undefined, editar)} /></div>
+  if (documentoId && contexto) return <div className="workspace"><WorkspaceHeader icon={ICONES.documento} title="Documento" description={contexto.nome} /><Button variant="outline" onClick={() => navegar('/acervo' + (local.state?.retorno || '?contexto=' + encodeURIComponent(contexto.id)))}><ArrowLeft />Voltar ao contexto</Button><ContextoConteudo key={documentoId} documentoId={documentoId} versaoAberta={busca.get('versao') ?? undefined} identidade={identidade} contexto={contexto} admin={admin} abrir={(id, editar) => abrir(contexto.id, id, undefined, editar)} /></div>
 
   const abas: Aba[] = []
   if (contexto) {
@@ -69,11 +70,11 @@ function SecretariaConteudo({ identidade, admin }: { identidade: string; admin: 
       identidade={identidade} contexto={contexto} admin={admin} abrir={(id, editar) => abrir(contexto.id, id, undefined, editar)} /> })
   }
   if (acessoGeral && contextos.data) abas.push(
-    { id: 'atuacao', nome: 'Consultar atuação', icone: ShieldCheck, conteudo: <ConsultaAtuacao contextos={contextos.data} identidade={identidade} abrir={abrirVersao} /> },
-    { id: 'pendencias', nome: 'Pendências documentais', icone: ClipboardList, conteudo: <PendenciasDocumentais identidade={identidade} /> },
+    { id: 'atuacao', nome: 'Consultar atuação', icone: ICONES.atuacao, conteudo: <ConsultaAtuacao contextos={contextos.data} identidade={identidade} abrir={abrirVersao} /> },
+    { id: 'pendencias', nome: 'Pendências documentais', icone: ICONES.pendencias, conteudo: <PendenciasDocumentais identidade={identidade} /> },
   )
   if (admin && contextos.data) abas.push({
-    id: 'admin', nome: 'Administração da secretaria', icone: Settings,
+    id: 'admin', nome: 'Administração da secretaria', icone: ICONES.configuracoes,
     conteudo: <section className="surface"><AdministracaoSecretaria identidade={identidade} contextos={contextos.data} /></section>,
   })
   function selecionarAba(aba: string) {
@@ -89,8 +90,8 @@ function SecretariaConteudo({ identidade, admin }: { identidade: string; admin: 
   }
 
   return <div className="workspace">
-    <WorkspaceHeader icon={Archive} title="Acervo Documental" description="Atas, reuniões e livros de cada contexto documental." />
-    {!!contextos.data?.length && <ModificadorContexto icone={Archive}>
+    <CabecalhoArea area="acervo" title="Acervo Documental" description="Atas, reuniões e livros de cada contexto documental." />
+    {!!contextos.data?.length && <ModificadorContexto icone={ICONES.acervo}>
       <Escolha label="Contexto documental" value={contexto?.id ?? ''} onChange={mudarContexto} required={false}>
         {contextos.data.map(c => <option key={c.id} value={c.id}>{c.nome} ({c.sigla}){c.orgao?.ativo === false && ' · Inativo'}</option>)}
       </Escolha>
@@ -151,7 +152,8 @@ function ContextoConteudo({ identidade, contexto, admin, documentoId, versaoAber
   return <section className="space-y-4">{!docId && <>
     {[modelos, reunioes, documentos, cargos].some(q => q.isError) && <p role="alert">Não foi possível carregar todos os dados do contexto. Recarregue a página para continuar.</p>}
     {pessoas.isError && <p role="alert">Não foi possível carregar as pessoas para os formulários.</p>}
-    {aba === 'modelos' && <ModelosContexto contexto={contexto} gerencia={contexto.orgao?.ativo !== false && contexto.pode_gerir_modelos === true} modelos={modelos.data}/>}
+    {aba === 'modelos' && <ModelosContexto contexto={contexto} gerencia={contexto.orgao?.ativo !== false && contexto.pode_gerir_modelos === true}
+      modelos={modelos.data} carregando={modelos.isPending} erro={modelos.error} recarregar={() => void modelos.refetch()}/>}
     {aba === 'reunioes' && <ReunioesContexto contexto={contexto} identidade={identidade} modelos={modelos.data}/>}
     {aba === 'livros' && <LivrosContexto contexto={contexto} identidade={identidade} abrirDocumento={selecionar} novoTermo={criarTermo} />}
     {aba === 'documentos' && !form && <ListaDocumentos contexto={contexto} identidade={identidade} modelos={modelos.data ?? []}
@@ -191,7 +193,7 @@ function ContextoConteudo({ identidade, contexto, admin, documentoId, versaoAber
       {!editando && <><div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_18rem]"><div className="min-w-0">
       {detalhe.data.estado === 'LEGADA_CONFERIDA'
         ? <article className="doc-sheet"><AtaLegadaLeitura documento={detalhe.data} versaoId={versaoLida} /></article>
-        : <DocumentoLeitura documento={detalhe.data} versaoAberta={versaoLida} mudarVersao={mudarVersao} menuAtivo={!contexto.somente_atas && lendoAtual && !editando} />}</div><aside className="doc-aside"><h2 className="flex items-center gap-2 font-semibold"><BookOpen size={18} />Dados do documento</h2><Metadados documento={detalhe.data} identidade={identidade} versaoId={versaoLida} contexto={contexto} camposAdicionais /></aside></div>
+        : <DocumentoLeitura documento={detalhe.data} versaoAberta={versaoLida} mudarVersao={mudarVersao} menuAtivo={!contexto.somente_atas && lendoAtual && !editando} />}</div><aside className="doc-aside"><h2 className="flex items-center gap-2 font-semibold"><ICONES.documento size={18} />Dados do documento</h2><Metadados documento={detalhe.data} identidade={identidade} versaoId={versaoLida} contexto={contexto} camposAdicionais /></aside></div>
       {detalhe.data.estado === 'LEGADA_CONFERIDA' && livrosHabilitados() && contexto.pode_aprovar
         && <VinculoLivroLegado key={`VinculoLivroLegado:${detalhe.data.id}`} documento={detalhe.data} identidade={identidade} />}
       {!contexto.somente_atas && vinculos.canView && detalhe.data.tipo === 'ATA' && <RegistrosVinculados key={`RegistrosVinculados:${detalhe.data.id}`} id={detalhe.data.id} identidade={identidade} />}

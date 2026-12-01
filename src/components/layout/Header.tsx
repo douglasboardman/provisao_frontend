@@ -1,6 +1,7 @@
+import { ICONES } from '../../lib/icones'
 import * as Drawer from "@radix-ui/react-dialog"
 import { useNavigate } from "react-router"
-import { Menu, LogOut, User } from "lucide-react"
+import { Menu, LogOut } from "lucide-react"
 import { useAuthStore } from "../../stores/auth"
 import { Avatar, AvatarFallback } from "../ui/avatar"
 import {
@@ -47,7 +48,7 @@ export function Header() {
             </DropdownMenuLabel>
             <DropdownMenuSeparator />
             <DropdownMenuItem onSelect={() => navigate("/perfil")}>
-              <User className="mr-2 h-4 w-4" />
+              <ICONES.perfil className="mr-2 h-4 w-4" />
               Meu perfil
             </DropdownMenuItem>
             <DropdownMenuSeparator />

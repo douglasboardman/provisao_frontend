@@ -1,11 +1,11 @@
-import { Tags as PageIcon } from "lucide-react"
-import { WorkspaceHeader } from "../../components/shared/Workspace"
+import { ICONES } from '../../lib/icones'
+import { CabecalhoArea } from "../../components/shared/Workspace"
 import { useState } from "react"
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query"
 import { useForm } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { z } from "zod"
-import { Plus, Pencil, Trash2, Tag, ChevronRight } from "lucide-react"
+import { Plus, Pencil, Trash2, ChevronRight } from "lucide-react"
 import { Button } from "../../components/ui/button"
 import { Input } from "../../components/ui/input"
 import { Label } from "../../components/ui/label"
@@ -129,7 +129,7 @@ export function CatReceitaPage() {
 
   return (
     <div className="workspace">
-      <WorkspaceHeader icon={PageIcon} title="Categorias de Receita" description="Gerencie as categorias e suas receitas" />
+      <CabecalhoArea area="receitas" title="Categorias de Receita" description="Gerencie as categorias e suas receitas" />
 
       <div className="grid grid-cols-1 lg:grid-cols-[minmax(240px,340px)_minmax(0,1fr)] gap-6" style={{ minHeight: "520px" }}>
         {/* Painel esquerdo: categorias */}
@@ -147,7 +147,7 @@ export function CatReceitaPage() {
             <div className="flex-1 flex items-center justify-center text-sm text-muted-foreground">Carregando...</div>
           ) : !categorias.length ? (
             <div className="flex-1 flex items-center justify-center p-4">
-              <EmptyState icon={Tag} title="Nenhuma categoria" description="Crie a primeira categoria de receita" />
+              <EmptyState icon={ICONES.categorias} title="Nenhuma categoria" description="Crie a primeira categoria de receita" />
             </div>
           ) : (
             <ul className="flex-1 overflow-y-auto divide-y divide-border">
@@ -218,7 +218,7 @@ export function CatReceitaPage() {
                 <div className="flex-1 flex items-center justify-center text-sm text-muted-foreground">Carregando...</div>
               ) : !tiposDaCategoria.length ? (
                 <div className="flex-1 flex items-center justify-center p-4">
-                  <EmptyState icon={Tag} title="Nenhuma receita" description={`Nenhuma receita em "${selectedCat.nome}"`} />
+                  <EmptyState icon={ICONES.receitas} title="Nenhuma receita" description={`Nenhuma receita em "${selectedCat.nome}"`} />
                 </div>
               ) : (
                 <ul className="flex-1 overflow-y-auto divide-y divide-border">

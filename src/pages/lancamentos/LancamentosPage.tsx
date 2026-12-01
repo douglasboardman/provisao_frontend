@@ -1,12 +1,12 @@
+import { ICONES } from '../../lib/icones'
 import { SeletorPessoa } from '../../components/shared/SeletorPessoa'
-import { ArrowRightLeft as PageIcon } from "lucide-react"
-import { WorkspaceHeader } from "../../components/shared/Workspace"
+import { CabecalhoArea } from "../../components/shared/Workspace"
 import { useState, useEffect } from "react"
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query"
 import { useForm } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { z } from "zod"
-import { Plus, Pencil, Trash2, ArrowRightLeft } from "lucide-react"
+import { Plus, Pencil, Trash2 } from "lucide-react"
 import { Button } from "../../components/ui/button"
 import { Input } from "../../components/ui/input"
 import { Label } from "../../components/ui/label"
@@ -192,11 +192,11 @@ export function LancamentosPage() {
 
   return (
     <div className="workspace">
-      <WorkspaceHeader icon={PageIcon} title="Lançamentos" description="Gerencie os lançamentos financeiros">
+      <CabecalhoArea area="lancamentos" title="Lançamentos" description="Gerencie os lançamentos financeiros">
         {canCreate && (
           <Button onClick={openCreate}><Plus size={18} className="mr-2" />Novo Lançamento</Button>
         )}
-      </WorkspaceHeader>
+      </CabecalhoArea>
 
       <section aria-label="Filtros de lançamentos" className="surface flex flex-wrap gap-3">
         <Select value={filters.tipo ?? "all"} onValueChange={(v) => setFilters((f) => ({ ...f, tipo: v === "all" ? undefined : v, page: 1 }))}>
@@ -219,7 +219,7 @@ export function LancamentosPage() {
       {isLoading ? (
         <div className="py-16 text-center text-muted-foreground">Carregando...</div>
       ) : !lancamentos.length ? (
-        <EmptyState icon={ArrowRightLeft} title="Nenhum lançamento" description="Nenhum lançamento encontrado" />
+        <EmptyState icon={ICONES.lancamentos} title="Nenhum lançamento" description="Nenhum lançamento encontrado" />
       ) : (
         <>
           <DataTable data={lancamentos} columns={columns} keyExtractor={(item) => item.id} actions={actions} />

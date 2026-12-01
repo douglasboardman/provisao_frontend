@@ -1,5 +1,7 @@
 import { useEffect, useId, useRef, type ReactNode } from 'react'
 import type { LucideIcon } from 'lucide-react'
+import { useIndicadorDeslizante } from './use-indicador-deslizante'
+import { RolagemComIndicadores } from './rolagem-com-indicadores'
 
 export interface Aba {
   id: string
@@ -9,12 +11,14 @@ export interface Aba {
   icone?: LucideIcon
 }
 
-export function Abas({ titulo, abas, ativa, selecionar, rolagemInterna = false, ocultarSeUnica = false, controle }: {
+export function Abas({ titulo, abas, ativa, selecionar, rolagemInterna = false, ocultarSeUnica = false, controle, variante = 'contexto' }: {
   titulo: string; abas: Aba[]; ativa: string; selecionar: (id: string) => void; rolagemInterna?: boolean; ocultarSeUnica?: boolean
+  variante?: 'contexto' | 'dados'
   controle?: ReactNode
 }) {
   const grupo = useId()
   const lista = useRef<HTMLDivElement>(null)
+  useIndicadorDeslizante(lista, ativa, true, abas.map(a => a.id).join('|'))
   const anterior = useRef(ativa)
   useEffect(() => {
     if (anterior.current === ativa) return
@@ -26,7 +30,7 @@ export function Abas({ titulo, abas, ativa, selecionar, rolagemInterna = false, 
   const ocultarNavegacao = ocultarSeUnica && abas.length === 1
   const navegacao = !ocultarNavegacao &&
     <div ref={lista} role="tablist" aria-label={titulo}
-      className={rolagemInterna ? 'abas-pagina border-b px-2 pb-2 sm:px-6' : 'abas-pagina max-w-full'} onKeyDown={e => {
+      className={`controle-segmentado controle-segmentado--${variante}`} onKeyDown={e => {
       const indice = abas.findIndex(a => a.id === ativa)
       if (indice < 0) return
       const proxima = { ArrowRight: (indice + 1) % abas.length, ArrowLeft: (indice + abas.length - 1) % abas.length, Home: 0, End: abas.length - 1 }[e.key]
@@ -35,14 +39,17 @@ export function Abas({ titulo, abas, ativa, selecionar, rolagemInterna = false, 
       document.getElementById(grupo + '-aba-' + abas[proxima].id)?.focus()
       selecionar(abas[proxima].id)
     }}>
+      <span className="controle-segmentado__indicador" aria-hidden="true" />
       {abas.map(({ icone: Icone, ...a }) => <button type="button" key={a.id} id={grupo + '-aba-' + a.id} role="tab" aria-selected={ativa === a.id}
-        aria-controls={grupo + '-painel-' + a.id} tabIndex={ativa === a.id ? 0 : -1} onClick={() => selecionar(a.id)}
-        className="aba-pagina">{Icone && <Icone aria-hidden="true" className="size-4 shrink-0" />}{a.nome}</button>)}
+        aria-controls={grupo + '-painel-' + a.id} tabIndex={ativa === a.id ? 0 : -1} onClick={() => selecionar(a.id)}>{Icone && <Icone aria-hidden="true" className="size-4 shrink-0" />}{a.nome}</button>)}
     </div>
+  const navegacaoComRolagem = navegacao && <div className={rolagemInterna ? 'min-w-0 max-w-full shrink-0 px-4 pb-2 sm:px-6' : 'min-w-0 max-w-full'}>
+    <RolagemComIndicadores rotulo={`abas ${titulo}`} className={`controle-segmentado-viewport controle-segmentado-viewport--${variante}`}>{navegacao}</RolagemComIndicadores>
+  </div>
   const barra = controle !== undefined ? <div className="flex flex-wrap items-center gap-3">
-    {navegacao}
+    {navegacaoComRolagem}
     {controle && <div className="ml-auto max-w-full">{controle}</div>}
-  </div> : navegacao
+  </div> : navegacaoComRolagem
 
   if (ocultarNavegacao && !controle) return abas[0].conteudo
   return <div className={rolagemInterna ? 'flex min-h-0 min-w-0 flex-1 flex-col' : 'min-w-0 space-y-4'}>

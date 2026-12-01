@@ -1,13 +1,14 @@
+import { ICONES } from '../../lib/icones'
 import { SeletorPessoa } from '../../components/shared/SeletorPessoa'
-import { Sprout as PageIcon } from "lucide-react"
-import { WorkspaceHeader } from "../../components/shared/Workspace"
+
+import { CabecalhoArea } from "../../components/shared/Workspace"
 import { DadosFinanceiros } from '../secretaria/AutorizacoesFinanceiras'
 import { useState } from "react"
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query"
 import { useForm } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { z } from "zod"
-import { Plus, Pencil, Trash2, FileSpreadsheet } from "lucide-react"
+import { Plus, Pencil, Trash2 } from "lucide-react"
 import { Button } from "../../components/ui/button"
 import { Input } from "../../components/ui/input"
 import { Label } from "../../components/ui/label"
@@ -160,17 +161,17 @@ export function AcoesPage() {
 
   return (
     <div className="workspace">
-      <WorkspaceHeader icon={PageIcon} title="Ações" description="Gerencie as ações e projetos da igreja">
+      <CabecalhoArea area="acoes" title="Ações" description="Gerencie as ações e projetos da igreja">
         {canCreate && (
           <Button onClick={openCreate}><Plus size={18} className="mr-2" />Nova Ação</Button>
         )}
-      </WorkspaceHeader>
+      </CabecalhoArea>
 
-      <DadosFinanceiros nome="Ações" icone={PageIcon} projetos={data} selecao="projetos">
+      <DadosFinanceiros nome="Ações" icone={ICONES.acoes} projetos={data} selecao="projetos">
         {isLoading ? (
           <div className="py-16 text-center text-muted-foreground">Carregando...</div>
         ) : !data?.length ? (
-          <EmptyState icon={FileSpreadsheet} title="Nenhuma ação" description="Nenhuma ação cadastrada" />
+          <EmptyState icon={ICONES.acoes} title="Nenhuma ação" description="Nenhuma ação cadastrada" />
         ) : (
           <DataTable data={data} columns={columns} keyExtractor={(item) => item.id} actions={actions} />
         )}

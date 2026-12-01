@@ -1,3 +1,4 @@
+import { AlternarConteudo } from '../../../components/shared/Workspace'
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { ArrowLeft, PanelRight } from 'lucide-react'
 import { Button } from '../../../components/ui/button'
@@ -64,13 +65,12 @@ export function EspacoEditor({ sessao, funcao, nome, situacao, alterado = false,
   function fecharPainel() { setAberto(false); botaoDados.current?.focus({ preventScroll: true }) }
   return <main className="espaco-editor">
     <header className="espaco-marca"><img src={logo} alt="ProVisão"/><span>Acervo Documental</span>
-      <Button type="button" variant="outline" onClick={sessao.voltar}><ArrowLeft/>Voltar ao Acervo Documental</Button></header>
+      <Button type="button" variant="outline" aria-label="Voltar ao Acervo Documental" onClick={sessao.voltar}><ArrowLeft/><span className="hidden sm:inline">Voltar ao Acervo Documental</span><span className="sm:hidden">Voltar</span></Button></header>
     <div className="espaco-titulo"><div><small>{funcao}</small><h1>{nome}</h1></div>
       <span role="status">{alterado ? 'Alterações não salvas' : situacao}</span>
-      {editor && !preparacao && <div aria-label="Visualização" className="espaco-modos">
-        <button type="button" aria-pressed={!visualizar} onClick={() => alternarPrevia(false)}>Editar</button>
-        <button type="button" aria-pressed={visualizar} onClick={() => alternarPrevia(true)}>Prévia</button>
-      </div>}
+      {editor && !preparacao && <AlternarConteudo titulo="Visualização" className="espaco-modos"
+        ativa={visualizar ? 'previa' : 'editar'} selecionar={id => alternarPrevia(id === 'previa')}
+        opcoes={[{ id: 'editar', nome: 'Editar' }, { id: 'previa', nome: 'Prévia' }] as const} />}
       {!preparacao && <Button ref={botaoDados} type="button" variant="outline" aria-controls="editor-dados" aria-expanded={aberto} onClick={alternarPainel}><PanelRight/>Dados</Button>}
     </div>
     {preparacao ? <section className="espaco-trabalho block overflow-auto"><div className="min-w-0 flex-1 overflow-auto px-4">{preparacao}</div></section> :

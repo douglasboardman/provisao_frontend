@@ -1,3 +1,4 @@
+import { ICONES } from '../../lib/icones'
 import { AcessosDaConta, HistoricoAcessos } from './AtuacaoConta'
 import { SeletorPessoa } from '../../components/shared/SeletorPessoa'
 import { useState } from "react"
@@ -6,7 +7,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query"
 import { useForm } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { z } from "zod"
-import { Plus, Pencil, Trash2, UserCheck, Users, UserCog, Link2 } from "lucide-react"
+import { Plus, Pencil, Trash2, UserCheck, Link2 } from "lucide-react"
 import { Abas, type Aba } from "../../components/ui/abas"
 import { Button } from "../../components/ui/button"
 import { Input } from "../../components/ui/input"
@@ -20,7 +21,7 @@ import {
 import { DataTable, type Column } from "../../components/shared/DataTable"
 import { DeleteDialog } from "../../components/shared/DeleteDialog"
 import { EmptyState } from "../../components/shared/EmptyState"
-import { WorkspaceHeader } from "../../components/shared/Workspace"
+import { CabecalhoArea } from "../../components/shared/Workspace"
 import { Badge } from "../../components/ui/badge"
 import { usePermissions } from "../../hooks/use-permissions"
 import { toast } from "../../components/ui/use-toast"
@@ -146,7 +147,7 @@ export function UsuariosPage() {
       : isPending ? <p role="status">Carregando contas…</p>
       : isError ? <p role="alert">Não foi possível carregar as contas.</p>
       : usuarios.length ? <DataTable data={usuarios} columns={columns} keyExtractor={u => u.id} actions={actions} />
-      : <EmptyState icon={Users} title="Nenhum usuário" description="Nenhum usuário cadastrado" />,
+      : <EmptyState icon={ICONES.usuarios} title="Nenhum usuário" description="Nenhum usuário cadastrado" />,
   })
   if (podeVerSolicitacoes) abas.push({ id: "solicitacoes", nome: "Solicitações de acesso", conteudo: <AccessRequestsPanel /> })
   if (canCreate) abas.push(
@@ -165,11 +166,11 @@ export function UsuariosPage() {
 
   return (
     <div className="workspace">
-      <WorkspaceHeader icon={UserCog} title="Usuários" description="Administração de contas e acessos">
+      <CabecalhoArea area="usuarios" title="Usuários" description="Administração de contas e acessos">
         {aba?.id === "contas" && canCreate && (
           <Button onClick={openCreate}><Plus size={18} />Novo usuário</Button>
         )}
-      </WorkspaceHeader>
+      </CabecalhoArea>
 
       {aba ? <Abas titulo="Administração de usuários" abas={abas} ativa={aba.id} selecionar={selecionarAba} />
         : <p className="text-sm text-muted-foreground">Nenhuma seção disponível para esta conta.</p>}

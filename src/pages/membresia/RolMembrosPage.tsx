@@ -1,5 +1,6 @@
-import { ArrowLeft, BookUser as PageIcon, ScrollText, FilterX } from "lucide-react"
-import { WorkspaceHeader } from "../../components/shared/Workspace"
+import { ICONES } from '../../lib/icones'
+import { ArrowLeft, FilterX } from "lucide-react"
+import { CabecalhoArea } from "../../components/shared/Workspace"
 import { useState, useMemo } from "react"
 import { Link } from "react-router"
 import { Badge } from "../../components/ui/badge"
@@ -15,11 +16,9 @@ import { ErrorState } from "../../components/shared/ErrorState"
 import { Sexo, MembresiaRol } from "../../types/enums"
 import { MOTIVACAO_LABELS } from "../../lib/membresia-labels"
 import { useEnumRelations } from "../../hooks/use-enum-relations"
-
 import { CampoBusca } from "../../components/shared/CampoBusca"
 import { correspondeBusca, correspondeCpf, normalizarBusca } from "../../lib/busca"
 import { CATEGORY_ORDER, CATEGORY_LABELS, CATEGORY_COLORS, NAO_ARROLADO, ROTAS_ROL, resumirRol, type CategoriaRol, type MemberView } from "./dados-rol"
-
 import { useDadosRol } from "./useDadosRol"
 
 type Filters = {
@@ -81,7 +80,7 @@ const colunasCategoria = [...colunasCadastro, colunaTempo]
 export function RolMembrosPage() {
   const dados = useDadosRol()
   return <div className="workspace">
-    <WorkspaceHeader icon={PageIcon} title="Rol de Membros" />
+    <CabecalhoArea area="rolMembros" title="Rol de Membros" />
     <IndicadoresRol dados={dados} />
     <ListagemRol dados={dados} />
   </div>
@@ -133,7 +132,7 @@ export function ListagemRol({ dados }: { dados: ReturnType<typeof useDadosRol> }
       ) : errorEventos ? (
         <ErrorState error={errEventos} onRetry={() => refetchEventos()} />
       ) : !pessoas?.length ? (
-        <EmptyState icon={ScrollText} title="Nenhuma pessoa" description="Nenhuma pessoa cadastrada" />
+        <EmptyState icon={ICONES.rolMembros} title="Nenhuma pessoa" description="Nenhuma pessoa cadastrada" />
       ) : (
         <>
           {pendencias > 0 && <p role="alert" className="text-sm">Cadastros fora do rol até a conferência da documentação ou da ordem dos atos ({pendencias}).</p>}
@@ -255,7 +254,7 @@ export function ListagemRol({ dados }: { dados: ReturnType<typeof useDadosRol> }
             <div className="min-w-0">
               {filtered.length ? <DataTable data={filtered} columns={colunasListagem} keyExtractor={m => m.id}
                 pageResetKey={JSON.stringify(filters)} /> :
-                <EmptyState icon={ScrollText} title="Nenhuma pessoa encontrada" description="Altere a busca ou os filtros." />}
+                <EmptyState icon={ICONES.rolMembros} title="Nenhuma pessoa encontrada" description="Altere a busca ou os filtros." />}
             </div>
           </div>
         </>

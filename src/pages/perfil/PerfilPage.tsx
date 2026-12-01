@@ -1,27 +1,16 @@
+import { ICONES } from '../../lib/icones'
 import { MfaPage } from '../configuracoes/MfaPage'
 import { FormularioSenha } from './FormularioSenha'
 import { useState, type ReactNode } from 'react'
 import { useMutation, useQuery } from '@tanstack/react-query'
-import {
-  ContactRound,
-  UsersRound,
-  KeyRound,
-  ShieldCheck,
-  Mail,
-  History,
-  Landmark,
-  Wallet,
-  CalendarDays,
-  Vote,
-  type LucideIcon,
-} from 'lucide-react'
+import { KeyRound, ShieldCheck, Mail, Wallet, Vote, type LucideIcon } from 'lucide-react'
 import { apiClient } from '../../api/client'
 import { authApi } from '../../api/auth'
 import { resultadosResolucao, rotulosModalidadeReuniao } from '../../api/secretaria'
 import { ROL_LABELS, TIPO_LABELS } from '../../lib/membresia-labels'
 import { useAuthStore } from '../../stores/auth'
 import { Button } from '../../components/ui/button'
-import { WorkspaceHeader, dataCivil } from '../../components/shared/Workspace'
+import { AlternarConteudo, CabecalhoArea, dataCivil } from '../../components/shared/Workspace'
 import { ErrorState } from '../../components/shared/ErrorState'
 
 interface PerfilPessoal {
@@ -133,8 +122,7 @@ export function PerfilPage() {
   const pessoa = d?.pessoa
   return (
     <div className="workspace">
-      <WorkspaceHeader
-        icon={ContactRound}
+      <CabecalhoArea area="perfil"
         title="Meu perfil"
         description={d?.igreja ?? 'Conta e histórico pessoal'}
       />
@@ -148,18 +136,8 @@ export function PerfilPage() {
         </div>
         <span className="pill sm:ml-auto">{user.perfil.toLocaleLowerCase('pt-BR')}</span>
       </div>
-      <nav aria-label="Seções do perfil" className="flex flex-wrap gap-2">
-        {['Visão geral', 'Vida eclesiástica', 'Contribuições', 'Segurança'].map((a) => (
-          <Button
-            key={a}
-            variant={aba === a ? 'default' : 'outline'}
-            aria-pressed={aba === a}
-            onClick={() => mudar(a)}
-          >
-            {a}
-          </Button>
-        ))}
-      </nav>
+      <AlternarConteudo titulo="Seções do perfil" variante="contexto" ativa={aba} selecionar={mudar}
+        opcoes={['Visão geral', 'Vida eclesiástica', 'Contribuições', 'Segurança'].map(nome => ({ id: nome, nome }))} />
       {aba === 'Segurança' ? (
         <div className="grid items-start gap-4 lg:grid-cols-2">
           <Secao titulo="Alteração de senha" icon={KeyRound}>
@@ -195,8 +173,8 @@ export function PerfilPage() {
         </div>
       ) : aba === 'Visão geral' ? (
         <div className="grid gap-4 lg:grid-cols-2">
-          <Secao titulo="Dados pessoais e contato" icon={ContactRound}>
-            <dl className="grid grid-cols-[auto_1fr] gap-x-5 gap-y-3 text-sm">
+          <Secao titulo="Dados pessoais e contato" icon={ICONES.pessoas}>
+            <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-5 gap-y-3 text-sm">
               {Object.entries({
                 Nascimento: dataCivil(pessoa.data_nascimento),
                 'E-mail': pessoa.email,
@@ -210,7 +188,7 @@ export function PerfilPage() {
               ))}
             </dl>
           </Secao>
-          <Secao titulo="Grupo familiar" icon={UsersRound}>
+          <Secao titulo="Grupo familiar" icon={ICONES.familias}>
             {d?.familia ? (
               <>
                 <span className="pill">{d.familia.nome_familia}</span>
@@ -240,7 +218,7 @@ export function PerfilPage() {
         </Secao>
       ) : (
         <div className="grid items-start gap-4 lg:grid-cols-2">
-          <Secao titulo="Histórico de membresia" icon={History}>
+          <Secao titulo="Histórico de membresia" icon={ICONES.historico}>
             <Historico
               vazio="Nenhum evento de membresia registrado."
               itens={d?.eventos?.map((i) => ({
@@ -250,7 +228,7 @@ export function PerfilPage() {
               }))}
             />
           </Secao>
-          <Secao titulo="Mandatos" icon={Landmark}>
+          <Secao titulo="Mandatos" icon={ICONES.mandatos}>
             <Historico
               vazio="Nenhum mandato registrado."
               itens={d?.mandatos?.map((i) => ({
@@ -269,7 +247,7 @@ export function PerfilPage() {
               }))}
             />
           </Secao>
-          <Secao titulo="Participações em reuniões" icon={CalendarDays}>
+          <Secao titulo="Participações em reuniões" icon={ICONES.reunioes}>
             <Historico
               vazio="Nenhuma presença registrada."
               itens={d?.reunioes?.map((i) => ({
