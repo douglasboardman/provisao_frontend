@@ -147,9 +147,10 @@ export function ConferenciaPresidencia({ id }: { id: string }) {
   const [fundamento, justificar] = useState('')
   const mut = useMutation({ mutationFn: (etapa: 'conferir' | 'encaminhar') => autorizacaoApi.presidencia(id, etapa, fundamento), onSuccess: () => justificar('') })
   return <details className="my-2"><summary>Conferência para atuação institucional</summary>
+    <p className="text-sm">O mesmo administrador pode encaminhar e conferir a comprovação.</p>
     <label className="block">Ato de origem ou evidência conferida<Input value={fundamento} maxLength={1000} onChange={e => justificar(e.target.value)}/></label>
     {(['encaminhar','conferir'] as const).map(etapa => <Button key={etapa} disabled={!fundamento.trim() || mut.isPending} variant="outline" onClick={() => mut.mutate(etapa)}>
-      {etapa === 'encaminhar' ? 'Encaminhar comprovação' : 'Registrar revisão independente'}</Button>)}
+      {etapa === 'encaminhar' ? 'Encaminhar comprovação' : 'Registrar conferência'}</Button>)}
     {mut.isError && <p role="alert">{mut.error instanceof ApiRequestError ? mut.error.messages[0] : 'Falha ao registrar a conferência.'}</p>}
     {mut.isSuccess && <p role="status">Registro concluído.</p>}</details>
 }

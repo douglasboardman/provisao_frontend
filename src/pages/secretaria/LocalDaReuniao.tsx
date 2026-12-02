@@ -1,10 +1,9 @@
 import { useState } from 'react'
-import { useQuery } from '@tanstack/react-query'
 import { secretariaApi, type LocalReuniao, type ReuniaoSecretaria } from '../../api/secretaria'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '../../components/ui/dialog'
 import { Button } from '../../components/ui/button'
 import { EstadoBrasil } from '../../types/enums'
-import { useAuthStore } from '../../stores/auth'
+import { useLocaisReuniao } from '../../hooks/use-locais-reuniao'
 import { Area, Campo, Escolha, Salvar, useComando } from './formulario'
 
 const campos = {
@@ -41,8 +40,7 @@ function CadastroLocal({ local, concluir }: { local?: LocalReuniao; concluir: (i
 }
 
 export function LocalDaReuniao({ reuniao, valor, alterar, efetivo = false }: { efetivo?: boolean; reuniao?: ReuniaoSecretaria; valor: string; alterar: (id: string) => void }) {
-  const user = useAuthStore(s => s.user)
-  const consulta = useQuery({ queryKey: ['secretaria', user?.igreja_id, user?.sub, 'locais'], queryFn: secretariaApi.locais })
+  const consulta = useLocaisReuniao()
   const [modal, setModal] = useState<'novo' | 'editar' | null>(null)
   const locais = consulta.data ?? []
   const local = locais.find(l => l.id === valor)
@@ -62,10 +60,15 @@ export function LocalDaReuniao({ reuniao, valor, alterar, efetivo = false }: { e
     <div className="flex gap-2"><Button type="button" variant="outline" onClick={() => setModal('novo')}>Cadastrar local</Button>
       {local && <Button type="button" variant="outline" onClick={() => setModal('editar')}>Editar cadastro do local</Button>}</div>
     <Dialog open={modal !== null} onOpenChange={aberto => { if (!aberto) setModal(null) }}>
-      {modal && <DialogContent><DialogTitle>{modal === 'novo' ? 'Cadastrar local de reunião' : 'Editar local de reunião'}</DialogTitle>
-        <DialogDescription>Este cadastro pode ser usado nas reuniões da igreja.</DialogDescription>
-        <CadastroLocal local={modal === 'editar' ? local : undefined} concluir={id => { alterar(id); setModal(null) }}/>
-      </DialogContent>}
+      {modal && <ConteudoCadastroLocal local={modal === 'editar' ? local : undefined} concluir={id => { alterar(id); setModal(null) }}/>}
     </Dialog>
   </div>
+}
+
+export function ConteudoCadastroLocal({ local, concluir }: { local?: LocalReuniao; concluir: (id: string) => void }) {
+  return <DialogContent>
+    <DialogTitle>{local ? 'Editar local de reunião' : 'Cadastrar local de reunião'}</DialogTitle>
+    <DialogDescription>Este cadastro pode ser usado nas reuniões da igreja.</DialogDescription>
+    <CadastroLocal local={local} concluir={concluir}/>
+  </DialogContent>
 }

@@ -3,6 +3,7 @@ import './orgaos.css'
 import { BlocoOrgao, TabelaOrgao } from './apresentacao'
 import { usePermissions } from '../../hooks/use-permissions'
 import { ReunioesOrgao } from './ReunioesOrgao'
+import { LocaisReuniao } from './LocaisReuniao'
 import { Painel, SecaoPainel } from '../../components/shared/Painel'
 import { CriarMinisterio, GestaoSociedadeMinisterio } from './SociedadesMinisterios'
 import { ReferenciaAta } from '../../components/shared/ReferenciaAta'
@@ -50,6 +51,8 @@ export function OrgaosPage() {
   const identidade = useAuthStore(s => `${s.user?.igreja_id ?? ''}:${s.user?.sub ?? ''}`)
   const permissaoOrgaos = usePermissions('orgaos')
   const permissaoUnidades = usePermissions('unidades')
+  const podeCadastrarLocal = usePermissions('campos-secretaria').canCreate
+  const podeConsultarLocais = usePermissions('secretaria').canView || podeCadastrarLocal
   const perfil = useAuthStore(s => s.user?.perfil)
   const [area, setArea] = useState('estrutura')
   const [dataSelecionada, setData] = useState<string | null>(null)
@@ -108,7 +111,7 @@ export function OrgaosPage() {
     { titulo: 'Participação', icon: UsersRound, visivel: ficha?.consulta_nominal !== false && (unidade || sociedade) },
     { titulo: 'Reuniões', icon: ICONES.reunioes, visivel: !!(ficha?.contexto_id || ficha?.contexto_modelos_reuniao_id) },
     { titulo: 'Histórico', icon: History, visivel: ficha?.consulta_nominal !== false },
-    { titulo: 'Configuração e cadastro', icon: Settings, visivel: ficha?.versao || ficha?.pode_configurar || podeManter || (sociedade && lista.data?.pode_gerir_sociedades) },
+    { titulo: 'Configuração e cadastro', icon: Settings, visivel: podeConsultarLocais || ficha?.versao || ficha?.pode_configurar || podeManter || (sociedade && lista.data?.pode_gerir_sociedades) },
   ]
   function limparHistoricos() { definirProvimento(null); setIncluirAnteriores(false); setPaginasInativos([]); setCursorOcupacao(undefined); setCursorParticipacao(undefined); setAnterioresOcupacao([]); setAnterioresParticipacao([]); setEncerrando(null) }
   function proxima() { if (!lista.data?.proximo_cursor) return; setAnteriores(a => [...a, cursor]); setCursor(lista.data.proximo_cursor); setSelecionado(null); limparHistoricos() }
@@ -245,6 +248,7 @@ export function OrgaosPage() {
               {podeManter && <GestaoCargos key={`GestaoCargos:${ficha.orgao.id}`} orgaoId={ficha.orgao.id} identidade={identidade} cargos={ficha.cargos_configurados} />}
               {podeManter && ficha.orgao.constituicao === 'ELEICAO' && <PoliticaUnidade key={`PoliticaUnidade:${ficha.orgao.id}`} orgaoId={ficha.orgao.id} identidade={identidade} politicas={ficha.politicas} limitadas={ficha.politicas_limitadas} />}</div>
             </BlocoOrgao>}
+            {podeConsultarLocais && <LocaisReuniao key={identidade} podeCadastrar={podeCadastrarLocal}/>}
             {(podeManter || (sociedade && ficha.consulta_nominal !== false)) && <BlocoOrgao titulo="Cadastro e administração" descricao="Dados do órgão e registros administrativos excepcionais.">
               {sociedade && ficha.consulta_nominal !== false && <GestaoSociedadeMinisterio area="cadastro" key={ficha.orgao.id} ficha={ficha} identidade={identidade} />}
               {podeManter && <ManutencaoOrgao key={`manutencao:${ficha.orgao.id}`} orgao={ficha.orgao} identidade={identidade} />}

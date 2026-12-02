@@ -49,6 +49,50 @@ beforeEach(() => {
 })
 afterEach(() => { cleanup(); vi.restoreAllMocks() })
 describe('Reuniões na ficha do órgão', () => {
+  it('cadastra um local nas configurações do Conselho e o oferece nas reuniões de outra unidade', async () => {
+    const conselho: ContextoSecretaria = { ...contexto, id: 'conselho', nome: 'Conselho', sigla: '', tipo: 'ORGAO', orgao_id: 'conselho', pode_agendar: false,
+      orgao: { tipo: 'CONSELHO', constituicao: 'OFICIAL' } }
+    const unidade: ContextoSecretaria = { ...conselho, id: 'unidade', nome: 'Ministério', orgao_id: 'unidade', pode_agendar: true,
+      orgao: { tipo: 'UNIDADE_MINISTERIAL', constituicao: 'DESIGNACAO' } }
+    vi.mocked(secretariaApi.contextos).mockResolvedValue([conselho, unidade])
+    vi.spyOn(secretariaApi, 'modelosReuniao').mockResolvedValue([])
+    const consultar = vi.spyOn(secretariaApi, 'locais').mockResolvedValue([])
+    const cadastrar = vi.spyOn(secretariaApi, 'criarLocal').mockImplementation(async () => {
+      consultar.mockResolvedValue([{
+        id: 'sala', revisao: 1, descritivo: 'Sala de reuniões',
+        endereco_logradouro: 'Rua Central', endereco_numero: '100', endereco_complemento: '', endereco_bairro: '',
+        endereco_cidade: '', endereco_uf: '', endereco_cep: '', endereco_extenso: 'Rua Central, 100',
+        endereco_declarativo: '', declarativo_personalizado: '', extenso_personalizado: '',
+      }])
+      return { id: 'sala' }
+    })
+    montar(Perfil.COMUM, '/orgaos?orgao=conselho&secao=reunioes')
+    await screen.findByText('Nenhuma reunião nesta página.')
+    expect(screen.queryByRole('button', { name: 'Nova reunião' })).toBeNull()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Configuração e cadastro' }))
+    await screen.findByText('Nenhum local cadastrado.')
+    fireEvent.click(screen.getByRole('button', { name: 'Adicionar local' }))
+    const dialogo = await screen.findByRole('dialog', { name: 'Cadastrar local de reunião' })
+    fireEvent.change(within(dialogo).getByLabelText('Nome ou descritivo'), { target: { value: 'Sala de reuniões' } })
+    fireEvent.change(within(dialogo).getByLabelText('Logradouro'), { target: { value: 'Rua Central' } })
+    fireEvent.change(within(dialogo).getByLabelText('Número'), { target: { value: '100' } })
+    fireEvent.click(within(dialogo).getByRole('button', { name: 'Salvar local' }))
+    expect(await screen.findByText('Rua Central, 100')).toBeTruthy()
+    expect(cadastrar).toHaveBeenCalledWith({
+      idempotencia: expect.any(String),
+      local: expect.objectContaining({ descritivo: 'Sala de reuniões', endereco_logradouro: 'Rua Central', endereco_numero: '100' }),
+    })
+
+    fireEvent.click(screen.getByRole('button', { name: 'Todos os órgãos' }))
+    const card = (await screen.findByRole('heading', { name: 'Ministério' })).closest('article')!
+    fireEvent.click(within(card).getByRole('button', { name: 'Consultar' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Configuração e cadastro' }))
+    expect(await screen.findByText('Sala de reuniões')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Reuniões' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Nova reunião' }))
+    expect(await within(await screen.findByLabelText('Local da reunião')).findByRole('option', { name: 'Sala de reuniões' })).toBeTruthy()
+  })
   it('retira a navegação de reuniões do Acervo', async () => {
     montar()
     await screen.findByRole('tab', { name: 'Documentos' })
