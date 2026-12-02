@@ -51,6 +51,9 @@ export function Header() {
               <ICONES.perfil className="mr-2 h-4 w-4" />
               Meu perfil
             </DropdownMenuItem>
+            {user?.perfil === 'COMUM' && <DropdownMenuItem onSelect={() => navigate("/minha-atuacao")}>
+              <ICONES.atuacao className="mr-2 h-4 w-4"/>Minha atuação
+            </DropdownMenuItem>}
             <DropdownMenuSeparator />
             <DropdownMenuItem onClick={handleLogout} className="text-destructive focus:text-destructive">
               <LogOut className="mr-2 h-4 w-4" />

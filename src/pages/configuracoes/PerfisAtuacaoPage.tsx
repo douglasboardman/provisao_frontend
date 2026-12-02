@@ -1,3 +1,5 @@
+import { SeletorDashboard } from './ModeloDashboard'
+import { modelosDashboard } from '../../api/dashboard'
 import { ICONES } from '../../lib/icones'
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -40,16 +42,38 @@ export function PerfisAtuacaoPage() {
     </section> : perfil ? <>
       <ModificadorContexto icone={ICONES.perfisAcesso}><label className="block max-w-md space-y-1 text-sm font-medium">
         <span>Perfil</span>
-        <select className="h-10 w-full rounded-md border border-input bg-card px-3" value={perfil.id} onChange={e => selecionar(e.target.value)}>
+        <select aria-label="Perfil" className="h-10 w-full rounded-md border border-input bg-card px-3" value={perfil.id} onChange={e => selecionar(e.target.value)}>
           {q.data.modelos.map(m => <option key={m.id} value={m.id}>{m.nome}</option>)}
         </select>
       </label></ModificadorContexto>
-      <DetalhePerfil key={perfil.id} perfil={perfil}/>
+      <DetalhePerfil key={perfil.id} perfil={perfil} administrar={q.data.pode_criar}/>
     </> : <p className="text-muted-foreground">Nenhum perfil de acesso cadastrado.</p>}
   </div>
 }
 
-function DetalhePerfil({ perfil }: { perfil: PerfilAtuacao }) {
+function PaginaInicialPerfil({ perfil, administrar }: { perfil: PerfilAtuacao; administrar: boolean }) {
+  const cache = useQueryClient()
+  const [escolha, escolher] = useState(perfil.dashboard)
+  const salvar = useMutation({
+    mutationFn: () => autorizacaoApi.alterarDashboard(perfil.id, escolha),
+    onSuccess: async () => {
+      await Promise.all(['autorizacao', 'dashboard', 'navegacao'].map(chave => cache.invalidateQueries({ queryKey: [chave] })))
+    },
+  })
+  return <section className="space-y-3 rounded-xl border p-4">
+    <h3 className="font-semibold">Página inicial</h3>
+    {administrar ? <form onSubmit={e => { e.preventDefault(); if (!salvar.isPending && escolha !== perfil.dashboard) salvar.mutate() }}>
+      <fieldset disabled={salvar.isPending} className="flex flex-wrap items-end gap-3">
+        <SeletorDashboard valor={escolha} selecionar={valor => { escolher(valor); salvar.reset() }}/>
+        <Button variant="outline" disabled={escolha === perfil.dashboard}>{salvar.isPending ? 'Salvando…' : 'Salvar dashboard'}</Button>
+      </fieldset>
+      {salvar.isError && <p role="alert" className="mt-2 text-sm text-destructive">{mensagem(salvar.error, 'Não foi possível salvar o dashboard.')}</p>}
+      {salvar.isSuccess && <p role="status" className="mt-2 text-sm">Dashboard atualizado.</p>}
+    </form> : <p className="text-sm">{modelosDashboard[perfil.dashboard]}</p>}
+  </section>
+}
+
+function DetalhePerfil({ perfil, administrar }: { perfil: PerfilAtuacao; administrar: boolean }) {
   const [usuario, selecionar] = useState('')
   const [revogar, definirRevogacao] = useState<ConcessaoPerfil | null>(null)
   const ator = useAuthStore(s => s.user)
@@ -85,6 +109,7 @@ function DetalhePerfil({ perfil }: { perfil: PerfilAtuacao }) {
         </ul>
       </details>
     </div>
+    <PaginaInicialPerfil perfil={perfil} administrar={administrar}/>
     {q.isPending && <p role="status">Consultando contas e concessões…</p>}
     {q.isError && <p role="alert">{mensagem(q.error, 'Não foi possível consultar as concessões.')}</p>}
     {q.data && <div className="grid gap-4 border-t pt-4 lg:grid-cols-2">

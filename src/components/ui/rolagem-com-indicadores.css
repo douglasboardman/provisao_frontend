@@ -51,6 +51,12 @@
 .rolagem-indicada__borda > button:focus-visible { opacity: 1; outline: 2px solid currentColor; outline-offset: -2px; }
 .rolagem-indicada__borda svg { width: 16px; height: 16px; }
 .sidebar-rolagem { --rolagem-fundo: var(--color-sidebar); --rolagem-seta: #FFFFFF; }
+.painel-rolagem { --rolagem-fundo: var(--color-card); }
+.painel-rolagem > .rolagem-indicada__viewport {
+  height: auto;
+  max-height: 24rem;
+  overscroll-behavior-y: auto;
+}
 @media (prefers-reduced-motion: reduce) {
   .rolagem-indicada__borda > button { transition: none; }
 }

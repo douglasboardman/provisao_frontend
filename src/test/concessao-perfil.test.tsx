@@ -9,7 +9,7 @@ afterEach(() => { cleanup(); vi.restoreAllMocks() })
 it('confirma e revoga um perfil de acesso sem solicitar fundamento', async () => {
   const acao = { acao: 'PESSOAS_CONSULTAR', rotulo: 'Consultar pessoas' }
   vi.spyOn(autorizacaoApi, 'perfisAtuacao').mockResolvedValue({
-    pode_criar: false, modelos: [{ id: 'perfil', nome: 'Presidente da Igreja', requisito: 'Vínculo pastoral em exercício', acoes: [acao] }],
+    pode_criar: false, modelos: [{ id: 'perfil', dashboard: 'padrao', nome: 'Presidente da Igreja', requisito: 'Vínculo pastoral em exercício', acoes: [acao] }],
   })
   vi.spyOn(autorizacaoApi, 'concessoesPerfil').mockResolvedValue({
     contas: [{ id: 'nova', nome_usuario: 'Conta elegível', email_login: 'nova@example.invalid' }],
@@ -41,4 +41,25 @@ it('confirma e revoga um perfil de acesso sem solicitar fundamento', async () =>
   fireEvent.click(dialogo.getByRole('button', { name: 'Revogar concessão' }))
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
   expect(revogar).toHaveBeenCalledWith('concessao')
+})
+
+it('salva o dashboard no perfil selecionado e carrega a configuração do próximo perfil', async () => {
+  const modelos: Awaited<ReturnType<typeof autorizacaoApi.perfisAtuacao>>['modelos'] = [
+    { id: 's', nome: 'Secretário', requisito: 'Secretaria do Conselho', acoes: [], dashboard: 'padrao' },
+    { id: 'p', nome: 'Presidente', requisito: 'Presidência', acoes: [], dashboard: 'pastoral' },
+  ]
+  vi.spyOn(autorizacaoApi, 'perfisAtuacao').mockImplementation(async () => ({ modelos: modelos.map(m => ({ ...m })), pode_criar: true }))
+  vi.spyOn(autorizacaoApi, 'concessoesPerfil').mockResolvedValue({ contas: [], concessoes: [] })
+  const salvar = vi.spyOn(autorizacaoApi, 'alterarDashboard').mockImplementation(async (id, dashboard) => {
+    modelos.find(m => m.id === id)!.dashboard = dashboard
+    return { dashboard }
+  })
+  render(<QueryClientProvider client={new QueryClient()}><PerfisAtuacaoPage /></QueryClientProvider>)
+  const seletor = await screen.findByLabelText('Modelo de dashboard')
+  fireEvent.change(seletor, { target: { value: 'institucional' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Salvar dashboard' }))
+  await screen.findByText('Dashboard atualizado.')
+  expect(salvar).toHaveBeenCalledWith('s', 'institucional')
+  fireEvent.change(screen.getByRole('combobox', { name: 'Perfil' }), { target: { value: 'p' } })
+  expect((screen.getByLabelText('Modelo de dashboard') as HTMLSelectElement).value).toBe('pastoral')
 })

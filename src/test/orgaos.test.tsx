@@ -1,3 +1,4 @@
+import { MemoryRouter } from 'react-router'
 vi.mock('../hooks/use-navegacao', () => ({ useNavegacao: () => ({ data: { permissoes: {orgaos: useAuthStore.getState().user?.perfil === Perfil.ADMINISTRADOR ? ['view','create','edit'] : ['view']} }, isPending: false }) }))
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
@@ -20,7 +21,7 @@ describe('consulta de órgãos', () => {
   beforeEach(() => useAuthStore.setState({ status: 'ready', user: { sub: 'user', igreja_id: 'igreja', perfil: Perfil.AUDITOR, login: 'x', username: 'x' } }))
   it('mostra composição, revisão e histórico sem afirmar competência pelo cargo', async () => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-    render(<QueryClientProvider client={client}><OrgaosPage /></QueryClientProvider>)
+    render(<QueryClientProvider client={client}><MemoryRouter><OrgaosPage /></MemoryRouter></QueryClientProvider>)
     await screen.findByText('Conselho Central')
     expect((screen.getByLabelText('Data de referência') as HTMLInputElement).value).toBe('2026-11-16')
     fireEvent.click(screen.getByRole('button', { name: 'Consultar' }))
@@ -45,7 +46,7 @@ describe('consulta de órgãos', () => {
       ocupacoes: [{ ...ficha.ocupacoes[0], termino_previsto: '2025-12-31' }],
     })
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-    render(<QueryClientProvider client={client}><OrgaosPage /></QueryClientProvider>)
+    render(<QueryClientProvider client={client}><MemoryRouter><OrgaosPage /></MemoryRouter></QueryClientProvider>)
     fireEvent.click(await screen.findByRole('button', { name: 'Consultar' }))
     fireEvent.click(await screen.findByRole('button', { name: 'Histórico' }))
     fireEvent.click(await screen.findByRole('button', { name: 'Registrar encerramento de Ana Teste' }))
@@ -62,7 +63,7 @@ describe('consulta de órgãos', () => {
       preparo_registro_cargos: autorizado ? null : 'VINCULAR_PESSOA', })
     vi.mocked(orgaosApi.mandatos).mockResolvedValueOnce({ itens: [], proximo_cursor: null, pode_registrar: autorizado })
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-    render(<QueryClientProvider client={client}><OrgaosPage /></QueryClientProvider>)
+    render(<QueryClientProvider client={client}><MemoryRouter><OrgaosPage /></MemoryRouter></QueryClientProvider>)
     fireEvent.click(await screen.findByRole('button', { name: 'Consultar' }))
     fireEvent.click(await screen.findByRole('button', { name: 'Composição e mandatos' }))
     fireEvent.click(await screen.findByRole('button', { name: 'Registrar mandato' }))
@@ -88,7 +89,7 @@ describe('consulta de órgãos', () => {
       oficial: { id: 'oficial', ativo: true, tipo: 'PRESBITERO_REGENTE', pessoa: { id: 'pessoa', nome_completo: 'Ana Teste' } },
     }] })
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-    render(<QueryClientProvider client={client}><OrgaosPage /></QueryClientProvider>)
+    render(<QueryClientProvider client={client}><MemoryRouter><OrgaosPage /></MemoryRouter></QueryClientProvider>)
     fireEvent.click(await screen.findByRole('button', { name: 'Consultar' }))
     fireEvent.click(await screen.findByRole('button', { name: 'Composição e mandatos' }))
     fireEvent.click(await screen.findByRole('button', { name: 'Atribuir cargo' }))
@@ -111,7 +112,7 @@ describe('consulta de órgãos', () => {
   it('mantém formulários de gestão fechados pela chave e não os mostra ao auditor', async () => {
     vi.stubEnv('VITE_FEATURE_ORGAOS_GESTAO', 'true')
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-    render(<QueryClientProvider client={client}><OrgaosPage /></QueryClientProvider>)
+    render(<QueryClientProvider client={client}><MemoryRouter><OrgaosPage /></MemoryRouter></QueryClientProvider>)
     await screen.findByText('Conselho Central')
     expect(screen.queryByRole('button', { name: 'Registrar Conselho ou Junta' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Registrar competência de gestor' })).toBeNull()
@@ -124,7 +125,7 @@ describe('consulta de órgãos', () => {
       participacoes: [{ id: 'participacao', inicio: '2026-01-01', fim: null, pessoa: { id: 'outra', nome_completo: 'Participante Teste' }, situacao_membresia: 'INDETERMINADA' }], participacoes_limitadas: false, proximo_cursor_participacao: null,
     })
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-    render(<QueryClientProvider client={client}><OrgaosPage /></QueryClientProvider>)
+    render(<QueryClientProvider client={client}><MemoryRouter><OrgaosPage /></MemoryRouter></QueryClientProvider>)
     await screen.findByText('Conselho Central')
     fireEvent.click(screen.getByRole('button', { name: 'Consultar' }))
     fireEvent.click(await screen.findByRole('button', { name: 'Histórico' }))
@@ -137,7 +138,7 @@ describe('consulta de órgãos', () => {
   it('consulta atos por página e distingue operador de autoridade', async () => {
     vi.mocked(orgaosApi.atos).mockResolvedValueOnce({ itens: [{ id: 'ato1', tipo: 'DESIGNACAO', data_efeito: '2026-01-01', criado_em: '2026-01-01T12:00:00Z', operador: { nome_usuario: 'Operador Teste' } }], proximo_cursor: 'ato1' }).mockResolvedValueOnce({ itens: [{ id: 'ato2', tipo: 'DISPENSA', data_efeito: '2025-01-01', criado_em: '2025-01-01T12:00:00Z', operador: { nome_usuario: 'Outra Pessoa' } }], proximo_cursor: null })
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-    render(<QueryClientProvider client={client}><OrgaosPage /></QueryClientProvider>)
+    render(<QueryClientProvider client={client}><MemoryRouter><OrgaosPage /></MemoryRouter></QueryClientProvider>)
     await screen.findByText('Conselho Central')
     fireEvent.click(screen.getByRole('button', { name: 'Consultar' }))
     fireEvent.click(await screen.findByRole('button', { name: 'Histórico' }))
@@ -155,7 +156,7 @@ describe('consulta de órgãos', () => {
     }
     vi.mocked(orgaosApi.detalhe).mockResolvedValueOnce(base).mockResolvedValueOnce({ ...base, ocupacoes_limitadas: false, proximo_cursor_ocupacao: null }).mockResolvedValueOnce({ ...base, ocupacoes_limitadas: false, proximo_cursor_ocupacao: null, participacoes_limitadas: false, proximo_cursor_participacao: null })
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-    render(<QueryClientProvider client={client}><OrgaosPage /></QueryClientProvider>)
+    render(<QueryClientProvider client={client}><MemoryRouter><OrgaosPage /></MemoryRouter></QueryClientProvider>)
     await screen.findByText('Conselho Central')
     fireEvent.click(screen.getByRole('button', { name: 'Consultar' }))
     fireEvent.click(await screen.findByRole('button', { name: 'Histórico' }))
@@ -172,7 +173,7 @@ describe('consulta de órgãos', () => {
     vi.stubEnv('VITE_FEATURE_ORGAOS_GESTAO', 'true')
     useAuthStore.setState({ status: 'ready', user: { sub: 'admin', igreja_id: 'igreja', perfil: Perfil.ADMINISTRADOR, login: 'x', username: 'x' } })
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-    render(<QueryClientProvider client={client}><OrgaosPage /></QueryClientProvider>)
+    render(<QueryClientProvider client={client}><MemoryRouter><OrgaosPage /></MemoryRouter></QueryClientProvider>)
     fireEvent.click(await screen.findByRole('tab', { name: 'Administração institucional' }))
     expect(await screen.findByRole('button', { name: 'Registrar Conselho ou Junta' })).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Registrar competência de gestor' })).toBeTruthy()
@@ -182,7 +183,7 @@ describe('consulta de órgãos', () => {
     vi.mocked(orgaosApi.relogio).mockResolvedValueOnce({ data_utc: '2026-11-17', data_operacional: null, fuso_iana: 'Fuso/Inexistente', data_no_fuso: null })
     useAuthStore.setState({ status: 'ready', user: { sub: 'admin', igreja_id: 'igreja', perfil: Perfil.ADMINISTRADOR, login: 'x', username: 'x' } })
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-    render(<QueryClientProvider client={client}><OrgaosPage /></QueryClientProvider>)
+    render(<QueryClientProvider client={client}><MemoryRouter><OrgaosPage /></MemoryRouter></QueryClientProvider>)
     expect((await screen.findByRole('alert')).textContent).toContain('O fuso cadastrado é inválido')
     expect(await screen.findByRole('button', { name: 'Configurar fuso da igreja' })).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'Registrar Conselho ou Junta' })).toBeNull()
@@ -191,7 +192,7 @@ describe('consulta de órgãos', () => {
     vi.stubEnv('VITE_FEATURE_ORGAOS_GESTAO', 'false')
     useAuthStore.setState({ status: 'ready', user: { sub: 'admin', igreja_id: 'igreja', perfil: Perfil.ADMINISTRADOR, login: 'x', username: 'x' } })
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-    render(<QueryClientProvider client={client}><OrgaosPage /></QueryClientProvider>)
+    render(<QueryClientProvider client={client}><MemoryRouter><OrgaosPage /></MemoryRouter></QueryClientProvider>)
     await screen.findByText('Conselho Central')
     expect(screen.queryByRole('button', { name: 'Registrar Conselho ou Junta' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Registrar competência de gestor' })).toBeNull()

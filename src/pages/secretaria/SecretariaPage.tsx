@@ -3,7 +3,6 @@ import { usePermissions } from '../../hooks/use-permissions'
 import { DocumentoLeitura } from './DocumentoLeitura'
 import { useAbrirEditor } from './editor/navegacao'
 import { ConvocacaoForm, modelosConvocatorios } from './ConvocacaoForm'
-import { ReunioesContexto } from './ReunioesContexto'
 import { ModelosContexto } from './ModelosContexto'
 import { ListaDocumentos } from './ListaDocumentos'
 import { PendenciasDocumentais, RegistrosVinculados } from './RegistrosDocumentais'
@@ -11,7 +10,7 @@ import { useLocation, useNavigate, useParams, useSearchParams } from 'react-rout
 import { ArrowLeft } from 'lucide-react'
 import { ModificadorContexto, CabecalhoArea, WorkspaceHeader } from '../../components/shared/Workspace'
 import { Metadados } from './FichaDocumento'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { secretariaApi, finalidadeTermo, livrosHabilitados, type ContextoSecretaria, type ItemAtuacao } from '../../api/secretaria'
 import { pessoasApi } from '../../api/pessoas'
@@ -48,11 +47,17 @@ function SecretariaConteudo({ identidade, admin }: { identidade: string; admin: 
   const abrirVersao = (item: ItemAtuacao) => abrir(item.contexto_id, item.documento_id, item.versao_id)
   const contextos = useQuery({ queryKey: ['secretaria', identidade, 'contextos'], queryFn: secretariaApi.contextos, staleTime: 0, gcTime: 0 })
   const contexto = contextos.data?.find(c => c.id === contextoId) ?? (!contextoId ? contextos.data?.[0] : undefined)
+  useEffect(() => {
+    if (documentoId || busca.get('aba') !== 'reunioes' || !contexto?.orgao_id) return
+    const parametros = new URLSearchParams({ orgao: contexto.orgao_id, secao: 'reunioes' })
+    const reuniao = busca.get('reuniao')
+    if (reuniao) parametros.set('reuniao', reuniao)
+    navegar('/orgaos?' + parametros, { replace: true })
+  }, [busca, contexto?.orgao_id, documentoId, navegar])
   const acessoGeral = !!contextos.data?.some(c => !c.somente_atas)
   const abaPedida = busca.get('aba') ?? 'documentos'
   const abasContexto = [
     { id: 'documentos', nome: 'Documentos', icone: ICONES.documentos },
-    { id: 'reunioes', nome: 'Reuniões', icone: ICONES.reunioes },
     { id: 'modelos', nome: 'Modelos', icone: ICONES.modelos },
     { id: 'livros', nome: 'Livros', icone: ICONES.livros },
   ].filter(a => a.id === 'documentos' || (!contexto?.somente_atas && (a.id !== 'livros' || livrosHabilitados())))
@@ -62,7 +67,8 @@ function SecretariaConteudo({ identidade, admin }: { identidade: string; admin: 
   ]
   const ativa = ((contexto && abasContexto.some(a => a.id === abaPedida)) || abasExtras.includes(abaPedida))
     ? abaPedida : contexto ? 'documentos' : abasExtras[0]
-  if (documentoId && contexto) return <div className="workspace"><WorkspaceHeader icon={ICONES.documento} title="Documento" description={contexto.nome} /><Button variant="outline" onClick={() => navegar('/acervo' + (local.state?.retorno || '?contexto=' + encodeURIComponent(contexto.id)))}><ArrowLeft />Voltar ao contexto</Button><ContextoConteudo key={documentoId} documentoId={documentoId} versaoAberta={busca.get('versao') ?? undefined} identidade={identidade} contexto={contexto} admin={admin} abrir={(id, editar) => abrir(contexto.id, id, undefined, editar)} /></div>
+  const retornoReuniao = typeof local.state?.origemReuniao === 'string' && local.state.origemReuniao.startsWith('/orgaos?') ? local.state.origemReuniao : undefined
+  if (documentoId && contexto) return <div className="workspace"><WorkspaceHeader icon={ICONES.documento} title="Documento" description={contexto.nome} /><Button variant="outline" onClick={() => navegar(retornoReuniao ?? '/acervo' + (local.state?.retorno || '?contexto=' + encodeURIComponent(contexto.id)))}><ArrowLeft />{retornoReuniao ? 'Voltar à reunião' : 'Voltar ao contexto'}</Button><ContextoConteudo key={documentoId} documentoId={documentoId} versaoAberta={busca.get('versao') ?? undefined} identidade={identidade} contexto={contexto} admin={admin} abrir={(id, editar) => abrir(contexto.id, id, undefined, editar)} /></div>
 
   const abas: Aba[] = []
   if (contexto) {
@@ -90,7 +96,7 @@ function SecretariaConteudo({ identidade, admin }: { identidade: string; admin: 
   }
 
   return <div className="workspace">
-    <CabecalhoArea area="acervo" title="Acervo Documental" description="Atas, reuniões e livros de cada contexto documental." />
+    <CabecalhoArea area="acervo" title="Acervo Documental" description="Documentos, modelos e livros de cada contexto documental." />
     {!!contextos.data?.length && <ModificadorContexto icone={ICONES.acervo}>
       <Escolha label="Contexto documental" value={contexto?.id ?? ''} onChange={mudarContexto} required={false}>
         {contextos.data.map(c => <option key={c.id} value={c.id}>{c.nome} ({c.sigla}){c.orgao?.ativo === false && ' · Inativo'}</option>)}
@@ -100,7 +106,7 @@ function SecretariaConteudo({ identidade, admin }: { identidade: string; admin: 
     {contextos.isPending && <p>Carregando contextos…</p>}
     {contextos.isError && <p role="alert">Não foi possível consultar o acervo documental. <Button variant="outline" onClick={() => void contextos.refetch()}>Tentar novamente</Button></p>}
     {contextos.data?.length === 0 && (!admin
-      ? <p>O acesso depende da conta selecionada e de cargo em exercício no órgão. <a className="underline" href="/dashboard">Consultar minha atuação</a></p>
+      ? <p>O acesso depende da conta selecionada e de cargo em exercício no órgão. <a className="underline" href="/minha-atuacao">Consultar minha atuação</a></p>
       : <p>Nenhum contexto preparado. Um administrador pode vinculá-lo a um órgão existente ou preparar a Assembleia Geral.</p>)}
     {ativa && <Abas titulo="Seções do Acervo Documental" abas={abas} ativa={ativa} selecionar={selecionarAba} ocultarSeUnica={ativa === 'documentos'} />}
   </div>
@@ -111,7 +117,7 @@ function ContextoConteudo({ identidade, contexto, admin, documentoId, versaoAber
   const podeEditarLegada = contexto.pode_editar_ata_legada === true
   const [filtros, definirFiltros] = useSearchParams()
   const abaPedida = contexto.somente_atas ? 'documentos' : filtros.get('aba')
-  const aba = abaPedida === 'reunioes' || abaPedida === 'modelos' || (abaPedida === 'livros' && livrosHabilitados())
+  const aba = abaPedida === 'modelos' || (abaPedida === 'livros' && livrosHabilitados())
     ? abaPedida : 'documentos'
   const setAba = (valor: string) => definirFiltros(anterior => { const p = new URLSearchParams(anterior); p.set('contexto', contexto.id); p.set('aba', valor); p.delete('livro'); return p })
   const abrirEditor = useAbrirEditor(contexto.id)
@@ -154,7 +160,6 @@ function ContextoConteudo({ identidade, contexto, admin, documentoId, versaoAber
     {pessoas.isError && <p role="alert">Não foi possível carregar as pessoas para os formulários.</p>}
     {aba === 'modelos' && <ModelosContexto contexto={contexto} gerencia={contexto.orgao?.ativo !== false && contexto.pode_gerir_modelos === true}
       modelos={modelos.data} carregando={modelos.isPending} erro={modelos.error} recarregar={() => void modelos.refetch()}/>}
-    {aba === 'reunioes' && <ReunioesContexto contexto={contexto} identidade={identidade} modelos={modelos.data}/>}
     {aba === 'livros' && <LivrosContexto contexto={contexto} identidade={identidade} abrirDocumento={selecionar} novoTermo={criarTermo} />}
     {aba === 'documentos' && !form && <ListaDocumentos contexto={contexto} identidade={identidade} modelos={modelos.data ?? []}
       abrir={(id, editar) => editar ? abrirEditor('documentos', id) : abrir(id)}

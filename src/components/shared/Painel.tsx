@@ -41,7 +41,7 @@ export function SecaoPainel({ titulo, voltar, ocupado, children, rotuloVoltar = 
   if (!destino) return null
   return createPortal(<section aria-labelledby={id} className="painel-secao">
     <Painel>
-      <header className="sticky top-0 z-10 flex bg-background pb-2 items-start justify-between gap-3">
+      <header className="sticky top-0 z-10 flex items-center justify-between gap-3 bg-background py-2">
         <h2 id={id} ref={tituloRef} tabIndex={-1} className="min-w-0 self-center break-words text-lg font-semibold">{titulo}</h2>
         <Button type="button" variant="outline" size="sm" className="shrink-0" disabled={ocupado} onClick={voltar}><ArrowLeft />{rotuloVoltar}</Button>
       </header>

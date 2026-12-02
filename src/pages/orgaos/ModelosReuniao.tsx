@@ -65,7 +65,7 @@ export function ModelosReuniao(props: Props) {
   const [selecionado, selecionar] = useState('')
   const atual = modelos.data?.find((m) => m.id === selecionado)
   return (
-    <section className="space-y-3">
+    <section className="min-w-0 space-y-3 [&_label]:min-w-0 [&_select]:min-w-0 [&_select]:max-w-full">
       <div className="flex flex-wrap items-center justify-between gap-3"><h3 className="font-semibold">Modelos de reunião</h3>
       {editar && <Button type="button" variant="outline" onClick={() => selecionar('novo')}>Criar modelo de reunião</Button>}</div>
       {modelos.isPending && <p className="text-sm text-muted-foreground">Carregando modelos…</p>}
@@ -110,13 +110,13 @@ function Formulario({
   )
   return (
     <form
-      className="space-y-3"
+      className="min-w-0 space-y-3"
       onSubmit={(e) => {
         e.preventDefault()
         salvar.mutate({ finalidade: nome, configuracao: config })
       }}
     >
-      <fieldset disabled={!editar || salvar.isPending} className="grid gap-3 md:grid-cols-2">
+      <fieldset disabled={!editar || salvar.isPending} className="grid min-w-0 grid-cols-1 gap-3 md:grid-cols-2">
         <Campo label="Finalidade" value={nome} onChange={definirNome} />
         <Campo label="Colegiado" value={config.colegiado} onChange={(v) => mudar('colegiado', v)} />
         {(Object.keys(opcoes) as (keyof typeof opcoes)[]).map((k) => (

@@ -1,8 +1,8 @@
 import { PreparacaoAssembleia } from './PreparacaoAssembleia'
 import { ConvocacaoEmCurso, ConvocacaoForm, modelosConvocatorios } from './ConvocacaoForm'
-import { Link, useSearchParams } from 'react-router'
-import { caminhoEditor, useAbrirEditor } from './editor/navegacao'
-import { useState } from 'react'
+import { useSearchParams } from 'react-router'
+import { useAbrirEditor } from './editor/navegacao'
+import { useState, type ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { pessoasApi } from '../../api/pessoas'
 import { nomeModalidade, secretariaApi, situacoesReuniao, type ContextoSecretaria, type ReuniaoSecretaria, type ModeloDocumento } from '../../api/secretaria'
@@ -10,18 +10,21 @@ import { colunaDetalhe, TabelaSecretaria } from './TabelaSecretaria'
 import { dataCivil } from '../../components/shared/Workspace'
 import { Eye, Pencil } from 'lucide-react'
 import { Button } from '../../components/ui/button'
-import { PaineisSecretaria, type AbaSecretaria } from './PaineisSecretaria'
+import type { AbaSecretaria } from './PaineisSecretaria'
 import { PautaReuniao } from './PautaReuniao'
 import { ReuniaoForm } from './ReuniaoForm'
+import { ICONES } from '../../lib/icones'
+import { DocumentosReuniao } from './DocumentosReuniao'
 
-export function ReunioesContexto({ contexto, identidade, modelos = [] }: { contexto: ContextoSecretaria; identidade: string; modelos?: ModeloDocumento[] }) {
+export function ReunioesContexto({ contexto, identidade, modelos = [], acoes }: { contexto: ContextoSecretaria; identidade: string; modelos?: ModeloDocumento[]; acoes?: ReactNode }) {
   const abrirEditor = useAbrirEditor(contexto.id)
   const [busca, setBusca] = useSearchParams()
   const reuniaoInicial = busca.get('reuniao') ?? undefined
-  const [aba, selecionar] = useState(reuniaoInicial ? contexto.tipo === 'ASSEMBLEIA_GERAL' ? 'assembleia' : 'consulta' : 'lista')
+  const [aba, selecionar] = useState(reuniaoInicial ? 'consulta' : 'lista')
   const [pagina, paginar] = useState(0)
   const [consulta, consultar] = useState<string | undefined>(reuniaoInicial)
   const [edicao, editar] = useState<{ reuniao?: ReuniaoSecretaria }>()
+  const podeCriar = contexto.pode_preparar && contexto.pode_agendar === true
   const lista = useQuery({ queryKey: ['secretaria', identidade, contexto.id, 'reunioes', pagina], queryFn: () => secretariaApi.reunioes(contexto.id, pagina), gcTime: 0 })
   const pessoas = useQuery({ queryKey: ['secretaria', identidade, 'pessoas-opcoes'], queryFn: pessoasApi.list, enabled: !!edicao && contexto.pode_preparar, gcTime: 0 })
   const ficha = useQuery({ queryKey: ['secretaria', identidade, contexto.id, 'reuniao', consulta], queryFn: () => secretariaApi.reuniao(consulta!), enabled: ['consulta','assembleia'].includes(aba) && !!consulta, gcTime: 0 })
@@ -37,9 +40,19 @@ export function ReunioesContexto({ contexto, identidade, modelos = [] }: { conte
   }
   const titulo = (r: ReuniaoSecretaria) => dataCivil(r.data) + ' · ' + nomeModalidade(contexto, r.modalidade) + ' · ' + r.dados.local
   function abrir(reuniao?: ReuniaoSecretaria) { editar({ reuniao }); selecionar('cadastro') }
-  function fechar() { editar(undefined); selecionar('lista') }
+  function fechar() {
+    editar(undefined); consultar(undefined); selecionar('lista')
+    setBusca(anterior => { const parametros = new URLSearchParams(anterior); parametros.delete('reuniao'); return parametros }, { replace: true })
+  }
+  function consultarReuniao(id: string) {
+    consultar(id); selecionar('consulta')
+    setBusca(anterior => { const parametros = new URLSearchParams(anterior); parametros.set('reuniao', id); return parametros }, { replace: true })
+  }
   const abas: AbaSecretaria[] = [{ id: 'lista', nome: 'Reuniões cadastradas', conteudo: <div className="space-y-3">
-    {contexto.pode_preparar && contexto.pode_agendar !== false && <Button onClick={() => abrir()}>Agendar reunião</Button>}
+    <header className="flex flex-wrap items-start justify-between gap-3">
+      <div><h3 className="text-lg font-semibold">Reuniões</h3><p className="text-sm text-muted-foreground">Agendamento e acompanhamento das reuniões de {contexto.nome}.</p></div>
+      <div className="flex flex-wrap gap-2">{acoes}{podeCriar && <Button onClick={() => abrir()}><ICONES.criar aria-hidden="true"/>Nova reunião</Button>}</div>
+    </header>
     {lista.isPending && <p role="status">Carregando reuniões…</p>}
     {lista.isError && <p role="alert">Falha ao consultar reuniões. <button onClick={() => void lista.refetch()}>Tentar novamente</button></p>}
     {lista.data?.length === 0 && <p>Nenhuma reunião nesta página.</p>}
@@ -53,7 +66,7 @@ export function ReunioesContexto({ contexto, identidade, modelos = [] }: { conte
         <td className={colunaDetalhe}>{r.horario_encerramento_reuniao ?? '—'}</td>
         <td className={colunaDetalhe}>{r.dados.total_presentes ?? '—'}</td>
         <td><div className="flex items-center gap-1.5">
-          <Button size="sm" variant="outline" title="Consultar" onClick={() => { consultar(r.id); selecionar('consulta') }}><Eye aria-hidden="true"/><span className="sr-only md:not-sr-only">Consultar</span></Button>
+          <Button size="sm" variant="outline" title="Consultar" onClick={() => consultarReuniao(r.id)}><Eye aria-hidden="true"/><span className="sr-only md:not-sr-only">Consultar</span></Button>
           {contexto.pode_preparar && contexto.registro_livro !== false && <Button size="sm" variant="outline" title="Editar" onClick={() => abrir(r)}><Pencil aria-hidden="true"/><span className="sr-only md:not-sr-only">Editar</span></Button>}
         </div></td>
       </tr>)}
@@ -61,8 +74,11 @@ export function ReunioesContexto({ contexto, identidade, modelos = [] }: { conte
     <div className="flex items-center gap-2"><Button variant="outline" disabled={!pagina} onClick={() => paginar(pagina - 1)}>Anterior</Button>
       <span>Página {pagina + 1}</span><Button variant="outline" disabled={lista.data?.length !== 30} onClick={() => paginar(pagina + 1)}>Próxima</Button></div>
   </div> }]
-  if (detalhe) abas.push({ id: 'consulta', nome: 'Detalhes da reunião', conteudo: <section className="surface space-y-3">
-    <h3 className="font-semibold">{titulo(detalhe)}</h3>
+  if (detalhe) abas.push({ id: 'consulta', nome: 'Detalhes da reunião', conteudo: <div className="min-w-0 space-y-4"><section className="surface space-y-3">
+    <header className="flex flex-wrap items-start justify-between gap-3">
+      <h3 className="min-w-0 flex-1 break-words font-semibold">{titulo(detalhe)}</h3>
+      <Button type="button" variant="outline" className="ml-auto shrink-0" onClick={fechar}><ICONES.voltar aria-hidden="true"/>Voltar</Button>
+    </header>
     {contexto.tipo === 'ASSEMBLEIA_GERAL' && <Button variant="outline" onClick={abrirPresenca}>Presença e mesa da assembleia</Button>}
     <h4>Agendamento</h4>
     {detalhe.dados.modelo_reuniao && <p>{detalhe.dados.modelo_reuniao.finalidade} · {detalhe.dados.formato} · {detalhe.dados.carater} · {detalhe.dados.convocacao} convocação</p>}
@@ -72,10 +88,7 @@ export function ReunioesContexto({ contexto, identidade, modelos = [] }: { conte
       <Button onClick={() => abrirEditor('documentos', 'novo', { reuniao: detalhe.id })}>Preparar ata</Button>}
     {ficha.data?.convocacoes?.length === 0 && <p>Nenhuma convocação expedida vinculada.</p>}
     {ficha.isError && <p role="alert">Falha ao consultar a ficha. <button onClick={() => void ficha.refetch()}>Tentar novamente</button></p>}
-    {detalhe.convocacoes?.map((c, i) => <div key={c.versao_id}>
-      <Link className="underline" to={caminhoEditor(contexto.id, 'documentos', c.documento_id, { versao: c.versao_id })}>{c.assunto} · versão {c.versao}</Link>
-      {i === 0 && c.agendamento_alterado && <p role="status">O agendamento mudou desde esta convocação. Atualize a convocação.</p>}
-    </div>)}
+    {detalhe.convocacoes?.[0]?.agendamento_alterado && <p role="status">O agendamento mudou desde esta convocação. Atualize a convocação.</p>}
     {detalhe.convocacao_em_curso && <ConvocacaoEmCurso contexto={contexto.id} edital={detalhe.convocacao_em_curso}/>}
     {ficha.data && !detalhe.convocacao_em_curso && !!modelosConvocatorios(modelos).length && (!detalhe.dados.situacao || detalhe.dados.situacao === 'AGENDADA') &&
       <Button onClick={() => selecionar('convocar')}>{detalhe.convocacoes?.length ? 'Gerar reconvocação' : 'Gerar convocação'}</Button>}
@@ -86,18 +99,22 @@ export function ReunioesContexto({ contexto, identidade, modelos = [] }: { conte
     <p>Competência: {detalhe.dados.competencia}</p><p>Quórum: {detalhe.dados.quorum_minimo || 'Não informado'}</p><p>Total de presentes: {detalhe.dados.total_presentes ?? 'Não informado'}</p>
     <p>Resultado: {detalhe.dados.resultado || 'Não informado'}</p>{detalhe.participantes.map(p => <p key={p.pessoa_id}>{p.retrato.nome} · {p.presente ? 'Presente' : 'Ausente'} · {p.papeis.join(', ')}</p>)}
     {contexto.pode_preparar && contexto.registro_livro !== false && <Button variant="outline" onClick={() => abrir(detalhe)}>Editar reunião</Button>}
-  </section> })
+  </section><DocumentosReuniao key={detalhe.id} reuniao={detalhe.id} contexto={contexto} identidade={identidade}/></div> })
   if (detalhe && contexto.tipo === 'ASSEMBLEIA_GERAL' && aba === 'assembleia') abas.push({ id: 'assembleia', nome: 'Presença e mesa',
     conteudo: <PreparacaoAssembleia key={detalhe.id} reuniao={detalhe} identidade={identidade}/> })
   if (aba === 'convocar' && detalhe && !detalhe.convocacao_em_curso && modelosConvocatorios(modelos).length > 0 && (!detalhe.dados.situacao || detalhe.dados.situacao === 'AGENDADA')) {
     abas.push({ id: 'convocar', nome: 'Convocação', conteudo: <ConvocacaoForm contexto={contexto} identidade={identidade} modelos={modelos} reuniao={detalhe}/> })
   }
-  if (edicao && contexto.pode_preparar && contexto.registro_livro !== false) abas.push({ id: 'cadastro', nome: edicao.reuniao ? 'Editar reunião' : 'Agendar reunião', manter: true, conteudo:
+  if (edicao && (edicao.reuniao ? contexto.pode_preparar && contexto.registro_livro !== false : podeCriar)) abas.push({ id: 'cadastro', nome: edicao.reuniao ? 'Editar reunião' : 'Nova reunião', manter: true, conteudo:
     <div className="space-y-3">{pessoas.data ? <ReuniaoForm key={edicao.reuniao?.id ?? 'nova'} contexto={contexto} reuniao={edicao.reuniao} pessoas={pessoas.data} pronto={fechar}/>
       : pessoas.isError ? <p role="alert">Falha ao carregar as pessoas. <button onClick={() => void pessoas.refetch()}>Tentar novamente</button></p> : <p role="status">Carregando pessoas…</p>}
       <Button variant="outline" onClick={fechar}>Fechar formulário</Button></div> })
-  if (consulta && ['assembleia','consulta'].includes(aba) && !detalhe && (ficha.isError || ficha.isSuccess)) {
-    return <section className="surface space-y-2"><p role="alert">Reunião indisponível neste contexto.</p><Button variant="outline" onClick={() => selecionar('lista')}>Voltar às reuniões</Button></section>
+  if (consulta && ['assembleia','consulta'].includes(aba) && !detalhe) {
+    return <section className="surface space-y-3"><Button type="button" variant="outline" onClick={fechar}><ICONES.voltar aria-hidden="true"/>Voltar</Button>
+      {ficha.isPending ? <p role="status">Carregando reunião…</p> : <p role="alert">Reunião indisponível neste contexto.</p>}</section>
   }
-  return <PaineisSecretaria titulo="Reuniões do contexto" abas={abas} ativa={abas.some(a => a.id === aba) ? aba : 'lista'} selecionar={selecionar}/>
+  const tela = abas.find(a => a.id === aba) ?? abas[0]
+  return <>{!['lista', 'consulta'].includes(tela.id) && <header className="flex flex-wrap items-center justify-between gap-3">
+    <h3 className="font-semibold">{tela.nome}</h3><Button type="button" variant="outline" onClick={() => detalhe ? selecionar('consulta') : fechar()}><ICONES.voltar aria-hidden="true"/>Voltar</Button>
+  </header>}{tela.conteudo}</>
 }

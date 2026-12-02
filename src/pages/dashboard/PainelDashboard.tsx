@@ -1,0 +1,21 @@
+import type { ReactNode } from 'react'
+import type { LucideIcon } from 'lucide-react'
+import { CabecalhoPainel } from '../../components/shared/Workspace'
+import { RolagemComIndicadores } from '../../components/ui/rolagem-com-indicadores'
+
+export function PainelDashboard({ titulo, icone, controle, children }: {
+  titulo: string
+  icone: LucideIcon
+  controle?: ReactNode
+  children: ReactNode
+}) {
+  return <section className="surface space-y-3">
+    <div className="flex items-start justify-between gap-3">
+      <CabecalhoPainel titulo={titulo} icone={icone}/>
+      {controle}
+    </div>
+    <RolagemComIndicadores eixo="vertical" rotulo={titulo} className="painel-rolagem">
+      <div className="space-y-4">{children}</div>
+    </RolagemComIndicadores>
+  </section>
+}

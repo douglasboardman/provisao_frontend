@@ -36,7 +36,7 @@ export function ProtectedRoute() {
   if (status !== 'ready') return <p>Verificando sessão...</p>
   if (!user) return <Navigate to="/login" replace />
   if (user.mfa_enrollment_required && location.pathname !== '/mfa-obrigatorio') return <Navigate to="/mfa-obrigatorio" replace />
-  if (user.perfil === 'COMUM' && !['/', '/dashboard', '/perfil', '/mfa-obrigatorio'].includes(location.pathname))
+  if (user.perfil === 'COMUM' && !['/', '/dashboard', '/minha-atuacao', '/perfil', '/mfa-obrigatorio'].includes(location.pathname))
     return <RotaDaContaComum pathname={location.pathname} />
   return <Outlet />
 }

@@ -1,97 +1,71 @@
+import { useRecurso } from '../../lib/recursos'
+import { useQuery } from '@tanstack/react-query'
+import { Link } from 'react-router'
+import { dashboardApi, modelosDashboard, type Dashboard } from '../../api/dashboard'
+import { ErrorState } from '../../components/shared/ErrorState'
+import { CabecalhoArea } from '../../components/shared/Workspace'
+import { useNavegacao } from '../../hooks/use-navegacao'
 import { ICONES } from '../../lib/icones'
-import { CabecalhoPainel, CabecalhoArea } from '../../components/shared/Workspace'
-import { useQuery } from "@tanstack/react-query"
-import { pessoasApi } from "../../api/pessoas"
-import { lancamentosApi } from "../../api/lancamentos"
-import { acoesApi } from "../../api/acoes"
-import { contasApi } from "../../api/contas"
-import { useAuthStore } from "../../stores/auth"
-import { TipoTransacao } from "../../types/enums"
-import type { LucideIcon } from "lucide-react"
+import { formatarDataCivil } from '../../lib/membresia-temporal'
+import { useAuthStore } from '../../stores/auth'
+import { PaineisEclesiasticos } from './PaineisEclesiasticos'
+import { PaineisFinanceiros } from './PaineisFinanceiros'
 
-interface StatCardProps {
-  icon: LucideIcon
-  label: string
-  value: string | number
-  color: string
-}
-
-function StatCard({ icon: Icon, label, value, color }: StatCardProps) {
-  return (
-    <div className="surface flex items-center gap-3">
-      <div className={`shrink-0 w-10 h-10 rounded-xl flex items-center justify-center ${color}`}>
-        <Icon size={22} className="text-white" />
-      </div>
-      <div>
-        <p className="text-sm text-muted-foreground font-sans">{label}</p>
-        <p className="text-2xl font-heading font-bold">{value}</p>
-      </div>
+function Conteudo({ dados: resposta, comum }: { dados: Dashboard; comum: boolean }) {
+  const governanca = useRecurso('governanca'), orgaos = useRecurso('orgaos'), secretaria = useRecurso('secretaria')
+  const dados = { ...resposta, oficiais: governanca ? resposta.oficiais : null,
+    documentos: secretaria ? resposta.documentos : null,
+    orgaos: governanca && orgaos ? resposta.orgaos : null, reunioes: governanca && orgaos && secretaria ? resposta.reunioes : null }
+  const eclesiastico = dados.modelo === 'pastoral' || dados.modelo === 'institucional'
+  const semPaineis = eclesiastico
+    ? !dados.membresia && !dados.oficiais && !dados.orgaos && !dados.reunioes && !dados.documentos
+    : !dados.fluxo && !dados.recentes
+  const indicadores = [
+    { nome: 'Pessoas', icone: ICONES.pessoas, cor: 'bg-purple', valor: dados.indicadores.pessoas },
+    ...(dados.modelo === 'institucional' ? [
+      { nome: 'Membros', icone: ICONES.rolMembros, cor: 'bg-info', valor: dados.indicadores.membros },
+      { nome: 'Órgãos internos', icone: ICONES.orgaos, cor: 'bg-warning', valor: dados.orgaos ? dados.indicadores.orgaos : null },
+      { nome: 'Oficiais', icone: ICONES.oficiais, cor: 'bg-purple-light', valor: dados.oficiais ? dados.indicadores.oficiais : null },
+    ] : [
+      { nome: 'Ações', icone: ICONES.acoes, cor: 'bg-info', valor: dados.indicadores.acoes },
+      { nome: 'Contas', icone: ICONES.contas, cor: 'bg-warning', valor: dados.indicadores.contas },
+      { nome: 'Lançamentos', icone: ICONES.lancamentos, cor: 'bg-purple-light', valor: dados.indicadores.lancamentos },
+    ]),
+  ]
+  return <>
+    <div className="grid grid-cols-2 gap-3 xl:grid-cols-4 sm:gap-4">
+      {indicadores.map(({ nome, icone: Icon, cor, valor }) =>
+        <div key={nome} className="surface flex min-w-0 flex-col items-start gap-3 sm:flex-row sm:items-center">
+          <span className={'grid size-10 shrink-0 place-items-center rounded-xl text-white ' + cor}><Icon size={22} aria-hidden="true"/></span>
+          <div className="min-w-0"><p className="text-sm text-muted-foreground">{nome}</p>
+            {valor === null ? <p className="text-xs text-muted-foreground">Sem acesso</p> : <p className="font-heading text-2xl font-bold tabular-nums">{valor}</p>}
+          </div>
+        </div>)}
     </div>
-  )
+    {eclesiastico ? <PaineisEclesiasticos dados={dados}/> : <PaineisFinanceiros dados={dados}/>}
+    {semPaineis && <div className="surface space-y-2 text-sm">
+      <p>Os demais painéis deste modelo dependem das permissões de consulta da conta.</p>
+      {comum && <Link className="font-medium text-purple underline" to="/minha-atuacao">Consultar minha atuação</Link>}
+    </div>}
+  </>
 }
 
 export function DashboardPage() {
-  const user = useAuthStore((s) => s.user)
-
-  const { data: pessoas } = useQuery({ queryKey: ["pessoas"], queryFn: pessoasApi.list })
-  const { data: lancamentos } = useQuery({ queryKey: ["lancamentos-dash"], queryFn: () => lancamentosApi.list({ page: 1 }) })
-  const { data: acoes } = useQuery({ queryKey: ["acoes"], queryFn: acoesApi.list })
-  const { data: contas } = useQuery({ queryKey: ["contas"], queryFn: contasApi.list })
-
-  const recents = lancamentos?.data ?? []
-  const totalReceitas = recents.filter((l) => l.tipo_transacao === TipoTransacao.RECEITA).reduce((s, l) => s + l.valor, 0)
-  const totalDespesas = recents.filter((l) => l.tipo_transacao === TipoTransacao.DESPESA).reduce((s, l) => s + l.valor, 0)
-
-  const fmt = (v: number) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })
-
-  return (
-    <div className="workspace">
-      <CabecalhoArea area="dashboard" title="Dashboard" description={`Bem-vindo, ${user?.username ?? 'Usuário'}`} />
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <StatCard icon={ICONES.pessoas} label="Pessoas" value={pessoas?.length ?? 0} color="bg-purple" />
-        <StatCard icon={ICONES.acoes} label="Ações" value={acoes?.length ?? 0} color="bg-info" />
-        <StatCard icon={ICONES.contas} label="Contas" value={contas?.length ?? 0} color="bg-warning" />
-        <StatCard icon={ICONES.lancamentos} label="Lançamentos" value={lancamentos?.meta?.total ?? 0} color="bg-purple-light" />
-      </div>
-
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <div className="surface">
-          <div className="flex items-center gap-2 mb-4">
-            <ICONES.receitas size={20} className="text-receita" />
-            <h3 className="font-heading font-semibold">Receitas (página atual)</h3>
-          </div>
-          <p className="text-3xl font-heading font-bold text-receita">{fmt(totalReceitas)}</p>
-        </div>
-        <div className="surface">
-          <div className="flex items-center gap-2 mb-4">
-            <ICONES.despesas size={20} className="text-despesa" />
-            <h3 className="font-heading font-semibold">Despesas (página atual)</h3>
-          </div>
-          <p className="text-3xl font-heading font-bold text-despesa">{fmt(totalDespesas)}</p>
-        </div>
-      </div>
-
-      {recents.length > 0 && (
-        <div className="surface">
-          <div className="mb-4"><CabecalhoPainel icone={ICONES.lancamentos} titulo="Últimos Lançamentos" /></div>
-          <div className="space-y-3">
-            {recents.slice(0, 5).map((l) => (
-              <div key={l.id} className="flex items-center justify-between py-2 border-b border-border last:border-0">
-                <div className="flex items-center gap-3">
-                  <div className={`w-2 h-2 rounded-full ${l.tipo_transacao === TipoTransacao.RECEITA ? "bg-receita" : "bg-despesa"}`} />
-                  <div>
-                    <p className="text-sm font-medium">{l.observacao || (l.tipo_transacao === TipoTransacao.RECEITA ? "Receita" : "Despesa")}</p>
-                    <p className="text-xs text-muted-foreground">{new Date(l.data_transacao).toLocaleDateString("pt-BR")}</p>
-                  </div>
-                </div>
-                <span className={`font-mono font-medium ${l.tipo_transacao === TipoTransacao.RECEITA ? "text-receita" : "text-despesa"}`}>
-                  {l.tipo_transacao === TipoTransacao.RECEITA ? "+" : "−"}{fmt(l.valor)}
-                </span>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-    </div>
-  )
+  const user = useAuthStore(s => s.user)
+  const nav = useNavegacao()
+  const q = useQuery({
+    queryKey: ['dashboard', user?.igreja_id, user?.sub, nav.data?.dashboard, nav.data?.permissoes],
+    queryFn: dashboardApi.consultar, enabled: !!user && nav.isSuccess, gcTime: 0, refetchInterval: 30_000, retry: false,
+  })
+  const dados = nav.isSuccess && q.isSuccess ? q.data : undefined
+  const modelo = dados?.modelo ?? nav.data?.dashboard ?? 'padrao'
+  return <div className="workspace">
+    <CabecalhoArea area="dashboard" title={modelo === 'padrao' ? 'Dashboard' : 'Dashboard ' + modelosDashboard[modelo].toLocaleLowerCase('pt-BR')}
+      description={'Bem-vindo, ' + (user?.username ?? 'Usuário')}>
+      {dados && modelo !== 'padrao' && <span className="text-sm text-white/85">Até {formatarDataCivil(dados.dia)}</span>}
+    </CabecalhoArea>
+    {nav.isError ? <ErrorState error={nav.error} onRetry={() => void nav.refetch()}/> :
+      q.isError ? <ErrorState error={q.error} onRetry={() => void q.refetch()}/> :
+      dados ? <Conteudo dados={dados} comum={user?.perfil === 'COMUM'}/> : <p role="status">Carregando dashboard…</p>}
+  </div>
 }

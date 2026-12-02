@@ -1,3 +1,5 @@
+import { SeletorDashboard } from './ModeloDashboard'
+import type { ModeloDashboard } from '../../api/dashboard'
 import { useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { X } from 'lucide-react'
@@ -21,6 +23,7 @@ const areas: { id: AreaPermissaoPerfil; nome: string }[] = [
 export function CriarPerfilAtuacao({ iniciais = [], criado }: {
   iniciais?: Servico[]; criado?: (id: string) => void
 }) {
+  const [dashboard, definirDashboard] = useState<ModeloDashboard>('padrao')
   const [nome, nomear] = useState('')
   const [escolha, escolher] = useState('')
   const [atribuicoes, definirAtribuicoes] = useState<OpcaoRequisito[]>([])
@@ -33,8 +36,9 @@ export function CriarPerfilAtuacao({ iniciais = [], criado }: {
   const opcoes = useQuery({ queryKey: ['autorizacao', ator?.igreja_id, ator?.sub, 'opcoes-perfis'], queryFn: autorizacaoApi.opcoesPerfisAtuacao })
   const salvar = useMutation({
     mutationFn: (selecionadas: Servico[]) =>
-      autorizacaoApi.salvarPerfilAtuacao(nome, atribuicoes.map(a => a.requisito), selecionadas),
+      autorizacaoApi.salvarPerfilAtuacao(nome, atribuicoes.map(a => a.requisito), selecionadas, dashboard),
     onSuccess: async modelo => {
+      definirDashboard('padrao')
       nomear('')
       escolher('')
       definirAtribuicoes([])
@@ -118,6 +122,7 @@ export function CriarPerfilAtuacao({ iniciais = [], criado }: {
           }}>Adicionar</Button>
         </div>
       </div>
+      <SeletorDashboard valor={dashboard} selecionar={definirDashboard}/>
       <div className="flex items-start gap-3 text-sm">
         <span className="shrink-0 font-medium">Atribuições:</span>
         <div className="min-w-0 flex-1" aria-live="polite">

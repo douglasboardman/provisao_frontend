@@ -2,7 +2,7 @@ import { ICONES } from '../../lib/icones'
 import './orgaos.css'
 import { BlocoOrgao, TabelaOrgao } from './apresentacao'
 import { usePermissions } from '../../hooks/use-permissions'
-import { ModelosReuniao } from './ModelosReuniao'
+import { ReunioesOrgao } from './ReunioesOrgao'
 import { Painel, SecaoPainel } from '../../components/shared/Painel'
 import { CriarMinisterio, GestaoSociedadeMinisterio } from './SociedadesMinisterios'
 import { ReferenciaAta } from '../../components/shared/ReferenciaAta'
@@ -13,6 +13,7 @@ import { UsersRound, ArrowRight, BriefcaseBusiness, History, Settings } from 'lu
 import { AlternarConteudo, CabecalhoPainel, DataReferencia, CabecalhoArea, Metric } from '../../components/shared/Workspace'
 import { ManutencaoOrgao } from './ManutencaoOrgao'
 import { useState } from 'react'
+import { useSearchParams } from 'react-router'
 import { useQuery } from '@tanstack/react-query'
 import { orgaosApi, type OrgaoResumo, type OcupacaoAtual, type VagaCargo } from '../../api/orgaos'
 import { Button } from '../../components/ui/button'
@@ -52,20 +53,31 @@ export function OrgaosPage() {
   const perfil = useAuthStore(s => s.user?.perfil)
   const [area, setArea] = useState('estrutura')
   const [dataSelecionada, setData] = useState<string | null>(null)
-  const [secao, setSecao] = useState<string | null>(null)
+  const [busca, setBusca] = useSearchParams()
+  const secao = busca.get('secao') === 'reunioes' ? 'Reuniões' : busca.get('secao')
+  function setSecao(id: string | null) {
+    setBusca(anterior => {
+      const parametros = new URLSearchParams(anterior)
+      if (id) parametros.set('secao', id === 'Reuniões' ? 'reunioes' : id)
+      else parametros.delete('secao')
+      if (id !== 'Reuniões') parametros.delete('reuniao')
+      return parametros
+    }, { replace: true })
+  }
   const [inativos, setInativos] = useState(false)
   const [filtro, filtrar] = useState('')
   const [cursor, setCursor] = useState<string | undefined>()
   const [anteriores, setAnteriores] = useState<(string | undefined)[]>([])
-  const [selecionado, selecionar] = useState<string | null>(() => new URLSearchParams(window.location.search).get('orgao'))
+  const selecionado = busca.get('orgao')
   function setSelecionado(id: string | null) {
-    setSecao(null)
-    selecionar(id)
-    if (window.location.pathname !== '/orgaos') return
-    const url = new URL(window.location.href)
-    if (id) url.searchParams.set('orgao', id)
-    else url.searchParams.delete('orgao')
-    window.history.replaceState(window.history.state, '', url)
+    setBusca(anterior => {
+      const parametros = new URLSearchParams(anterior)
+      parametros.delete('secao')
+      parametros.delete('reuniao')
+      if (id) parametros.set('orgao', id)
+      else parametros.delete('orgao')
+      return parametros
+    }, { replace: true })
   }
   const [incluirAnteriores, setIncluirAnteriores] = useState(false)
   const [paginasInativos, setPaginasInativos] = useState<string[]>([])
@@ -94,8 +106,9 @@ export function OrgaosPage() {
     { titulo: 'Composição e mandatos', icon: UsersRound, visivel: oficial || ficha?.composicao },
     { titulo: 'Cargos e titulares', icon: BriefcaseBusiness, visivel: ficha?.consulta_nominal !== false && (oficial || unidade || sociedade || ficha?.cargos_na_data?.length) },
     { titulo: 'Participação', icon: UsersRound, visivel: ficha?.consulta_nominal !== false && (unidade || sociedade) },
+    { titulo: 'Reuniões', icon: ICONES.reunioes, visivel: !!(ficha?.contexto_id || ficha?.contexto_modelos_reuniao_id) },
     { titulo: 'Histórico', icon: History, visivel: ficha?.consulta_nominal !== false },
-    { titulo: 'Configuração e cadastro', icon: Settings, visivel: !!ficha?.contexto_modelos_reuniao_id || ficha?.versao || ficha?.pode_configurar || podeManter || (sociedade && lista.data?.pode_gerir_sociedades) },
+    { titulo: 'Configuração e cadastro', icon: Settings, visivel: ficha?.versao || ficha?.pode_configurar || podeManter || (sociedade && lista.data?.pode_gerir_sociedades) },
   ]
   function limparHistoricos() { definirProvimento(null); setIncluirAnteriores(false); setPaginasInativos([]); setCursorOcupacao(undefined); setCursorParticipacao(undefined); setAnterioresOcupacao([]); setAnterioresParticipacao([]); setEncerrando(null) }
   function proxima() { if (!lista.data?.proximo_cursor) return; setAnteriores(a => [...a, cursor]); setCursor(lista.data.proximo_cursor); setSelecionado(null); limparHistoricos() }
@@ -143,7 +156,7 @@ export function OrgaosPage() {
               {ficha.composicao && <div className="rounded-xl bg-background p-4"><strong className="text-2xl">{ficha.composicao.membros.length}</strong><p className="text-sm text-muted-foreground">Integrantes em exercício</p></div>}
               {ficha.cargos_na_data && <div className="rounded-xl bg-background p-4"><strong className="text-2xl">{ficha.cargos_na_data.filter(c => !c.titulares.length).length}</strong><p className="text-sm text-muted-foreground">Cargos vagos</p></div>}
             </div>
-            {ficha.contexto_id && <Button asChild variant="outline"><a href={`/acervo?contexto=${ficha.contexto_id}${ficha.orgao.tipo === 'ASSEMBLEIA_GERAL' ? '&aba=reunioes' : ''}`}>{ficha.orgao.tipo === 'ASSEMBLEIA_GERAL' ? 'Abrir reuniões da Assembleia' : 'Abrir contexto documental'}<ArrowRight /></a></Button>}
+            {ficha.contexto_id && <Button asChild variant="outline"><a href={`/acervo?contexto=${ficha.contexto_id}`}>Abrir contexto documental<ArrowRight /></a></Button>}
           </BlocoOrgao>
         </div>}
         {secoes.some(s => s.titulo === secao && s.visivel) && <Painel key={secao} className="space-y-5">
@@ -224,8 +237,8 @@ export function OrgaosPage() {
             </BlocoOrgao>
             {ficha.consulta_nominal !== false && <HistoricoAtos key={`atos:${ficha.orgao.id}`} orgaoId={ficha.orgao.id} identidade={identidade} />}
           </>}
+          {secao === 'Reuniões' && (ficha.contexto_id || ficha.contexto_modelos_reuniao_id) && <ReunioesOrgao key={ficha.orgao.id} orgao={ficha.orgao.id} nome={ficha.orgao.nome} contextoId={(ficha.contexto_id ?? ficha.contexto_modelos_reuniao_id)!} identidade={identidade} administrar={perfil === Perfil.ADMINISTRADOR && ficha.orgao.ativo}/>}
           {secao === 'Configuração e cadastro' && <div className="grid items-start gap-4 xl:grid-cols-2">
-            {ficha.contexto_modelos_reuniao_id && <BlocoOrgao titulo="Reuniões" descricao="Modelos, periodicidade e critérios de quórum." className="xl:col-span-2"><ModelosReuniao key={ficha.contexto_modelos_reuniao_id} contexto={ficha.contexto_modelos_reuniao_id} orgao={ficha.orgao.id} identidade={identidade} editar={perfil===Perfil.ADMINISTRADOR}/></BlocoOrgao>}
             {(ficha.versao || ficha.pode_configurar || podeManter) && <BlocoOrgao titulo="Estrutura e regras" descricao="Configuração institucional, cargos e acumulação de funções.">
               {ficha.versao && <p className="rounded-lg bg-background p-3 text-sm">Configuração {ficha.versao.numero} · {ficha.versao.fonte}</p>}
               <div className="space-y-3">{ficha.pode_configurar && <ConfiguracaoInstitucional key={selecionado} orgao={selecionado} identidade={identidade} />}

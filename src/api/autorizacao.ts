@@ -1,3 +1,4 @@
+import type { ModeloDashboard } from './dashboard'
 import { apiClient } from './client'
 
 export const servicos = {
@@ -16,7 +17,7 @@ export type PreviaLiberacao = { acao: Servico; revisao: number; previa: string; 
   diferencas: { usuario_id: string; nome: string; perfil: string; rota: string; escopo?: string; antes: boolean; depois: boolean }[] }
 type AcaoPerfil = { acao: Servico; rotulo: string }
 export type AreaPermissaoPerfil = 'pessoas-membresia' | 'financeiro' | 'institucional' | 'administracao'
-export type PerfilAtuacao = { id: string; nome: string; requisito: string; requisitos?: string[]; acoes: AcaoPerfil[] }
+export type PerfilAtuacao = { id: string; nome: string; requisito: string; requisitos?: string[]; dashboard: ModeloDashboard; acoes: AcaoPerfil[] }
 type ContaElegivel = { id: string; nome_usuario: string; email_login: string }
 export type ConcessaoPerfil = {
   id: string; usuario_id: string; nome_usuario: string; email_login: string; inicio: string; fim: string | null; vigente: boolean
@@ -38,7 +39,7 @@ export interface EventoAutorizacao {
   recurso_id: string | null; fundamento: string; dados: { acao?: string }
 }
 export const autorizacaoApi = {
-  navegacao: () => apiClient.get<{ permissoes: PermissoesNavegacao; perfis_atuacao?: string[] }>('autorizacao/navegacao'),
+  navegacao: () => apiClient.get<{ permissoes: PermissoesNavegacao; perfis_atuacao?: string[]; dashboard?: ModeloDashboard }>('autorizacao/navegacao'),
   liberacoes: () => apiClient.get<Liberacao[]>('autorizacao/liberacoes'),
   previaLiberacao: (acao: Servico) =>
     apiClient.get<PreviaLiberacao>(`autorizacao/liberacoes/${encodeURIComponent(acao)}/previa`),
@@ -55,8 +56,10 @@ export const autorizacaoApi = {
   perfisAtuacao: () => apiClient.get<{ pode_criar: boolean; modelos: PerfilAtuacao[] }>('autorizacao/modelos-atuacao'),
   opcoesPerfisAtuacao: () => apiClient.get<{ cargos: { id: string; nome: string }[]; oficios: { oficio: string; nome: string }[];
     catalogo: (AcaoPerfil & { area: AreaPermissaoPerfil })[] }>('autorizacao/modelos-atuacao/opcoes'),
-  salvarPerfilAtuacao: (nome: string, requisitos: RequisitoPerfil[], acoes: Servico[]) =>
-    apiClient.post<{ id: string; nome: string }>('autorizacao/modelos-atuacao', { nome, requisitos, acoes }),
+  salvarPerfilAtuacao: (nome: string, requisitos: RequisitoPerfil[], acoes: Servico[], dashboard: ModeloDashboard = 'padrao') =>
+    apiClient.post<{ id: string; nome: string }>('autorizacao/modelos-atuacao', { nome, requisitos, acoes, dashboard }),
+  alterarDashboard: (id: string, dashboard: ModeloDashboard) =>
+    apiClient.patch<{ dashboard: ModeloDashboard }>(`autorizacao/modelos-atuacao/${id}/dashboard`, { dashboard }),
   concessoesPerfil: (id: string) => apiClient.get<{ contas: ContaElegivel[]; concessoes: ConcessaoPerfil[] }>(
     `autorizacao/modelos-atuacao/${id}/concessoes`),
   previaConcessaoPerfil: (id: string, usuario_id: string) =>

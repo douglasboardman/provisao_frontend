@@ -198,7 +198,7 @@ function DetalheLivro({ livro, contexto, abrirDocumento, novoTermo, identidade }
           ? `Publique um modelo de termo de ${nomeTermo} neste contexto para criar o documento.`
           : publicados.some(m => m.permissoes?.sem_pessoa_vinculada)
             ? 'Há modelo publicado. Para verificar seu cargo, é preciso vincular sua conta ao cadastro de pessoa em Usuários.'
-            : 'Há modelo publicado. A criação ou preparação do termo exige um dos cargos habilitados no modelo.'} {contexto.orgao_id && <a className="underline" href={contexto.registro_livro === false ? "/dashboard" : `/orgaos?orgao=${contexto.orgao_id}`}>{contexto.registro_livro === false ? "Consultar minha atuação" : "Conferir cargos do órgão"}</a>}</p>}
+            : 'Há modelo publicado. A criação ou preparação do termo exige um dos cargos habilitados no modelo.'} {contexto.orgao_id && <a className="underline" href={contexto.registro_livro === false ? "/minha-atuacao" : `/orgaos?orgao=${contexto.orgao_id}`}>{contexto.registro_livro === false ? "Consultar minha atuação" : "Conferir cargos do órgão"}</a>}</p>}
         {opcoes.length > 1 && <Escolha label={'Modelo do termo de ' + nomeTermo} value={escolhido} onChange={selecionar}>
           <option value="">Selecione um modelo</option>{opcoes.map(m => <option key={m.id} value={m.id}>{m.nome}</option>)}</Escolha>}
         {!!opcoes.length && <details><summary>Data do termo</summary><Campo required={false} label="Data do termo (padrão: hoje na igreja)" type="date" value={dataTermo} onChange={datar}/></details>}

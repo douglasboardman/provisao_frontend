@@ -99,7 +99,8 @@ function App() {
           <Route index element={<Navigate to="/dashboard" replace />} />
           <Route path="mfa-obrigatorio" element={<MfaPage />} />
           <Route path="perfil" element={<PerfilPage />} />
-          <Route path="dashboard" element={comum ? <MinhaContaComum /> : <DashboardPage />} />
+          <Route path="minha-atuacao" element={comum ? <MinhaContaComum /> : <Navigate to="/dashboard" replace />} />
+          <Route path="dashboard" element={<DashboardPage />} />
 
           {/* Membresia */}
           <Route path="oficiais" element={<OficiaisRoute />} />

@@ -5,26 +5,36 @@ import { createMemoryRouter, RouterProvider } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { OrgaosPage } from '../pages/orgaos/OrgaosPage'
+import { orgaosApi } from '../api/orgaos'
 import { SecretariaPage } from '../pages/secretaria/SecretariaPage'
-import { secretariaApi, type ContextoSecretaria, type DocumentoDetalhe, type ModeloDocumento } from '../api/secretaria'
+import { secretariaApi, type ContextoSecretaria, type DocumentoDetalhe, type ModeloDocumento, type ModeloReuniao } from '../api/secretaria'
 import { pessoasApi } from '../api/pessoas'
 import { useAuthStore } from '../stores/auth'
 import { Perfil } from '../types/enums'
 import { ApiRequestError } from '../api/client'
 
-const contexto: ContextoSecretaria = { id: 'ctx', nome: 'Assembleia Geral', sigla: 'AG', tipo: 'ASSEMBLEIA_GERAL', orgao_id: 'assembleia', orgao: { ativo: true, tipo: 'ASSEMBLEIA_GERAL', constituicao: 'OFICIAL' }, pode_gerir_modelos: true, pode_preparar: true, pode_aprovar: false, pode_deliberar: false, pode_consultar_restritos: false }
+const contexto: ContextoSecretaria = { id: 'ctx', nome: 'Assembleia Geral', sigla: 'AG', tipo: 'ASSEMBLEIA_GERAL', orgao_id: 'assembleia', orgao: { ativo: true, tipo: 'ASSEMBLEIA_GERAL', constituicao: 'OFICIAL' }, pode_gerir_modelos: true, pode_agendar: true, pode_preparar: true, pode_aprovar: false, pode_deliberar: false, pode_consultar_restritos: false }
 const modelo: ModeloDocumento = { id: 'm', nome: 'Carta', revisao: 1, versoes: [{ id: 'mv', numero: 1, tipo: 'OUTRO', finalidade: 'CARTA', configuracao: { perfil: 'CARTA', contexto: 'ASSEMBLEIA_GERAL', tipos_orgao: [], constituicoes: [], motivador: 'OPCIONAL', resolucoes: 'OPCIONAL', registro_livro: false, campos_obrigatorios: [], papeis_obrigatorios: [], cargos_obrigatorios: [] } }] }
 function documento(): DocumentoDetalhe { return { id: 'doc', contexto_id: 'ctx', revisao: 1, estado: 'EM_EDICAO', versao_atual: 1, restrito: false, tipo: 'OUTRO', numero: null, ano: null, sigla: null, encaminhado_em: null, versoes: [{ id: 'v1', numero: 1, revisao_conteudo: 1, assunto: 'Carta antiga', data_documento: '2026-01-10', modelo_versao_id: 'mv', reuniao_id: null, motivador_id: null, retifica_versao_id: null, modelo: modelo.versoes[0], congelado_em: null, fonte_congelada: null, conteudo: { teor: 'Conteúdo original', campos: {}, arrolados: [], anexos: [] }, arrolados: [], anexos: [], deliberacoes: [] }] } }
 function montar(perfil = Perfil.COMUM, entrada = '/acervo') {
   useAuthStore.setState({ status: 'ready', user: { sub: 'u', igreja_id: 'i', perfil, username: 'Pessoa', login: 'x' } })
   render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })}><RouterProvider router={createMemoryRouter([
     { path: '/acervo', element: <SecretariaPage/> },
+    { path: '/orgaos', element: <OrgaosPage/> },
     { path: '/acervo/:contextoId/documentos/:documentoId', element: <SecretariaPage/> },
     { path: '/acervo/:contextoId/editor/:entidade/:id', element: <EditorSecretariaPage/> },
   ], { initialEntries: [entrada] })}/></QueryClientProvider>)
 }
 async function selecionarContexto() { fireEvent.change(await screen.findByLabelText('Contexto documental'), { target: { value: 'ctx' } }); await screen.findByRole('button', { name: 'Novo documento' }) }
 beforeEach(() => {
+  vi.spyOn(orgaosApi, 'relogio').mockResolvedValue({ data_operacional: '2026-12-01', data_utc: '2026-12-01', fuso_iana: 'America/Sao_Paulo', data_no_fuso: '2026-12-01' })
+  vi.spyOn(orgaosApi, 'listar').mockImplementation(async () => ({ itens: (await secretariaApi.contextos()).map(c => ({ id: c.orgao_id!, nome: c.nome, sigla: c.sigla, tipo: c.orgao!.tipo, constituicao: c.orgao!.constituicao, ativo: true })), proximo_cursor: null }))
+  vi.spyOn(orgaosApi, 'detalhe').mockImplementation(async (id, data) => {
+    const c = (await secretariaApi.contextos()).find(c => c.orgao_id === id)!
+    return { orgao: { id, nome: c.nome, sigla: c.sigla, tipo: c.orgao!.tipo, constituicao: c.orgao!.constituicao, ativo: true, finalidade: '', data_criacao: null }, contexto_id: c.id, contexto_modelos_reuniao_id: c.id,
+      data_referencia: data, vigente_na_data: true, consulta_nominal: true, composicao: null, cargos_configurados: [], cargos_limitados: false, politicas: [], politicas_limitadas: false, ultima_ordem_designacao: null, ordem_designacao_indeterminada: false, ocupacoes: [], ocupacoes_limitadas: false, proximo_cursor_ocupacao: null, participacoes: [], participacoes_limitadas: false, proximo_cursor_participacao: null }
+  })
   vi.spyOn(secretariaApi, 'pessoasDoContexto').mockResolvedValue([{ id: 'p', nome_completo: 'Pessoa da igreja' }] as Awaited<ReturnType<typeof secretariaApi.pessoasDoContexto>>)
   vi.spyOn(secretariaApi, 'historico').mockResolvedValue([])
   vi.spyOn(secretariaApi, 'artefatos').mockResolvedValue([])
@@ -38,6 +48,67 @@ beforeEach(() => {
   vi.spyOn(pessoasApi, 'list').mockResolvedValue([{ id: 'p', nome_completo: 'Pessoa da igreja' }] as Awaited<ReturnType<typeof pessoasApi.list>>)
 })
 afterEach(() => { cleanup(); vi.restoreAllMocks() })
+describe('Reuniões na ficha do órgão', () => {
+  it('retira a navegação de reuniões do Acervo', async () => {
+    montar()
+    await screen.findByRole('tab', { name: 'Documentos' })
+    expect(screen.queryByRole('tab', { name: 'Reuniões' })).toBeNull()
+  })
+  it('redireciona o link anterior do Acervo para o órgão e preserva a reunião', async () => {
+    vi.spyOn(secretariaApi, 'reuniao').mockResolvedValue({ id: 'r-antiga', contexto_id: 'ctx', data: '2026-11-22', modalidade: 'AGO', revisao: 1, participantes: [],
+      dados: { data: '2026-11-22', modalidade: 'AGO', local: 'Salão', restrito: false, inicio: null, fim: null, pauta: 'Reunião do link anterior', competencia: '', universo_informado: 0, quorum_minimo: 0, quorum_conferido: false, fundamento_quorum: '', resultado: '', participantes: [] } })
+    montar(Perfil.AUDITOR, '/acervo?contexto=ctx&aba=reunioes&reuniao=r-antiga')
+    await screen.findByText('Reunião do link anterior')
+    expect(screen.getByRole('heading', { name: 'Órgãos internos' })).toBeTruthy()
+    expect(secretariaApi.reuniao).toHaveBeenCalledWith('r-antiga')
+  })
+  it('mostra documentos relacionados, abre a ficha e o documento e retorna à reunião sem switches internos', async () => {
+    const reuniao = { id: 'r-relacionada', contexto_id: 'ctx', data: '2026-11-22', modalidade: 'AGO' as const, revisao: 1, participantes: [],
+      dados: { data: '2026-11-22', modalidade: 'AGO' as const, local: 'Templo', restrito: false, inicio: null, fim: null, pauta: 'Pauta com documentos', competencia: '', universo_informado: 0, quorum_minimo: 0, quorum_conferido: false, fundamento_quorum: '', resultado: '', participantes: [] } }
+    vi.spyOn(secretariaApi, 'reuniao').mockResolvedValue(reuniao)
+    vi.mocked(secretariaApi.reunioes).mockResolvedValue([reuniao])
+    vi.mocked(secretariaApi.consultarDocumentos).mockResolvedValue({ itens: [documento()], tem_proxima: false })
+    montar(Perfil.AUDITOR, '/orgaos?orgao=assembleia&secao=reunioes&reuniao=r-relacionada')
+    const tabela = await screen.findByRole('table', { name: 'Documentos relacionados' })
+    expect(within(tabela).getByText('Carta antiga')).toBeTruthy()
+    expect(screen.queryByRole('tablist', { name: 'Reuniões do órgão' })).toBeNull()
+    expect(vi.mocked(secretariaApi.consultarDocumentos).mock.calls.some(([f]) => f.get('reuniao') === reuniao.id && f.get('contexto') === 'ctx' && !f.has('tipo'))).toBe(true)
+    fireEvent.click(within(tabela).getByRole('button', { name: 'Visualizar ficha' }))
+    const ficha = await screen.findByRole('dialog', { name: 'Ficha do documento' })
+    expect(await within(ficha).findByText('Carta antiga')).toBeTruthy()
+    fireEvent.click(within(ficha).getByRole('button', { name: 'Fechar' }))
+    fireEvent.click(within(tabela).getByRole('button', { name: 'Abrir documento' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Voltar à reunião' }))
+    await screen.findByText('Pauta com documentos')
+    fireEvent.click(screen.getByRole('button', { name: 'Voltar' }))
+    await screen.findByRole('table', { name: 'Reuniões cadastradas' })
+  })
+  it('abre os modelos no modal e permite ao administrador salvar no contexto do órgão', async () => {
+    vi.spyOn(secretariaApi, 'modelosReuniao').mockResolvedValue([])
+    const salvar = vi.spyOn(secretariaApi, 'salvarModeloReuniao').mockImplementation(async (_contexto, entrada) => ({ ...(entrada as Pick<ModeloReuniao, 'finalidade' | 'configuracao'>), id: 'novo-modelo', revisao: 1 }))
+    montar(Perfil.ADMINISTRADOR, '/orgaos?orgao=assembleia&secao=reunioes')
+    await screen.findByRole('button', { name: 'Gerenciar modelos de reunião' })
+    expect(screen.queryByRole('button', { name: 'Reuniões cadastradas' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Gerenciar modelos de reunião' }))
+    const modal = await screen.findByRole('dialog', { name: 'Modelos de reunião · Assembleia Geral' })
+    fireEvent.click(within(modal).getByRole('button', { name: 'Criar modelo de reunião' }))
+    fireEvent.change(within(modal).getByLabelText('Finalidade'), { target: { value: 'Reunião extraordinária' } })
+    fireEvent.change(within(modal).getByLabelText('Fundamentação referente ao quórum'), { target: { value: 'Regimento' } })
+    fireEvent.submit(within(modal).getByRole('button', { name: 'Salvar modelo' }).closest('form')!)
+    await waitFor(() => expect(salvar).toHaveBeenCalledWith('ctx', expect.objectContaining({ finalidade: 'Reunião extraordinária' })))
+    fireEvent.click(within(modal).getByRole('button', { name: 'Fechar' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  })
+  it('oculta Nova reunião sem autorização, mantendo a consulta de modelos', async () => {
+    vi.mocked(secretariaApi.contextos).mockResolvedValue([{ ...contexto, pode_agendar: false }])
+    vi.spyOn(secretariaApi, 'modelosReuniao').mockResolvedValue([])
+    montar(Perfil.COMUM, '/orgaos?orgao=assembleia&secao=reunioes')
+    fireEvent.click(await screen.findByRole('button', { name: 'Gerenciar modelos de reunião' }))
+    const modal = await screen.findByRole('dialog')
+    expect(within(modal).queryByRole('button', { name: 'Criar modelo de reunião' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Nova reunião' })).toBeNull()
+  })
+})
 describe('Edição de ata legada por atuação institucional', () => {
   function legada() {
     const d = documento()
@@ -179,8 +250,7 @@ describe('E04: interface da secretaria', () => {
       dados: { data: '2026-11-22', modalidade: 'AGO', local, restrito: false, inicio: null, fim: null, pauta: 'Pauta do ' + local,
         competencia: '', universo_informado: 0, quorum_minimo: 0, quorum_conferido: false, fundamento_quorum: '', resultado: '', participantes: [] },
     })))
-    montar(Perfil.AUDITOR)
-    fireEvent.click(await screen.findByRole('tab', { name: 'Reuniões' }))
+    montar(Perfil.AUDITOR, '/orgaos?orgao=assembleia&secao=reunioes')
     const tabela = await screen.findByRole('table', { name: 'Reuniões cadastradas' })
     const linha = within(tabela).getByRole('row', { name: /Salão/ })
     expect(within(linha).getByText('22/11/2026')).toBeTruthy()
@@ -199,9 +269,8 @@ describe('E04: interface da secretaria', () => {
     vi.mocked(secretariaApi.reunioes).mockResolvedValue([reuniao])
     vi.spyOn(secretariaApi, 'reuniao').mockResolvedValue(reuniao)
     const criar = vi.spyOn(secretariaApi, 'criarDocumento').mockResolvedValue({ id: 'doc', revisao: 1 })
-    montar()
+    montar(Perfil.COMUM, origem === 'ficha' ? '/orgaos?orgao=assembleia&secao=reunioes' : '/acervo')
     if (origem === 'ficha') {
-      fireEvent.click(await screen.findByRole('tab', { name: 'Reuniões' }))
       fireEvent.click(await screen.findByRole('button', { name: 'Consultar' }))
       fireEvent.click(await screen.findByRole('button', { name: 'Gerar convocação' }))
     } else {
@@ -216,7 +285,7 @@ describe('E04: interface da secretaria', () => {
   })
   it('muda de órgão na aba Reuniões e renumera os itens com seus proponentes', async () => {
     const conselho: ContextoSecretaria = { ...contexto, id: 'conselho', nome: 'Conselho', tipo: 'ORGAO', orgao_id: 'orgao', orgao: { tipo: 'CONSELHO', constituicao: 'OFICIAL' } }
-    const junta: ContextoSecretaria = { ...conselho, id: 'junta', nome: 'Junta Diaconal', orgao: { tipo: 'JUNTA', constituicao: 'OFICIAL' } }
+    const junta: ContextoSecretaria = { ...conselho, id: 'junta', orgao_id: 'orgao-junta', nome: 'Junta Diaconal', orgao: { tipo: 'JUNTA', constituicao: 'OFICIAL' } }
     vi.mocked(secretariaApi.contextos).mockResolvedValue([contexto, conselho, junta])
     vi.spyOn(secretariaApi,'modelosReuniao').mockImplementation(async id=>[{id:id+'-modelo',revisao:1,finalidade:'Ordinária da '+id,configuracao:{
       tipo:'Ordinária',natureza:'Administrativa',obrigatoria:true,periodicidade:'Trimestral',referencia:'Integrantes do órgão/unidade',
@@ -224,13 +293,15 @@ describe('E04: interface da secretaria', () => {
       antecedencia_dias:null,intervalo_minutos:null,minimo_anual:null}}])
     vi.spyOn(secretariaApi, 'locais').mockResolvedValue([{ id: 'templo', descritivo: 'Templo', endereco_extenso: 'Rua Central, 100' }] as Awaited<ReturnType<typeof secretariaApi.locais>>)
     const salvar = vi.spyOn(secretariaApi, 'criarReuniao').mockResolvedValue({ id: 'r', revisao: 1 })
-    montar()
-    fireEvent.click(await screen.findByRole('tab', { name: 'Reuniões' }))
+    montar(Perfil.COMUM, '/orgaos')
     for (const id of ['conselho','junta']) {
-      fireEvent.change(screen.getByLabelText('Contexto documental'), { target: { value: id } })
-      fireEvent.click(await screen.findByRole('button', { name: 'Agendar reunião' }))
+      const card = (await screen.findByRole('heading', { name: id === 'conselho' ? 'Conselho (AG)' : 'Junta Diaconal (AG)' })).closest('article')!
+      fireEvent.click(within(card).getByRole('button', { name: 'Consultar' }))
+      fireEvent.click(await screen.findByRole('button', { name: 'Reuniões' }))
+      fireEvent.click(await screen.findByRole('button', { name: 'Nova reunião' }))
       await screen.findByRole('option',{name:'Ordinária da '+id+' · Ordinária'})
       fireEvent.change(screen.getByLabelText('Modelo de reunião'),{target:{value:id+'-modelo'}})
+      if (id === 'conselho') fireEvent.click(screen.getByRole('button', { name: 'Todos os órgãos' }))
     }
     await screen.findByRole('option', { name: 'Templo' })
     fireEvent.change(screen.getByLabelText('Local da reunião'), { target: { value: 'templo' } })

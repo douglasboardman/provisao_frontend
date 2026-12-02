@@ -1,3 +1,4 @@
+import { percentualMandato } from '../../lib/mandatos'
 import { ICONES } from '../../lib/icones'
 import { Pastores } from './Pastores'
 import './oficiais.css'
@@ -81,9 +82,7 @@ export function OficiaisPage() {
       </CabecalhoPainel>
     {!data ? <p>Selecione a data de referência.</p> : vigentes.isPending ? <p>Consultando mandatos…</p> : vigentes.isError ? <p role="alert">Não foi possível consultar os mandatos.</p> : !mandatosTipo.length ? <p className="text-sm text-muted-foreground">Nenhum mandato no período selecionado.</p> :
     <div className="overflow-x-auto"><table className="record-table"><thead><tr><th>Oficial</th><th>Posse</th><th>Término</th><th>Período cumprido</th></tr></thead><tbody>{mandatosTipo.map(m => {
-      const inicio = Date.parse(m.data_posse.slice(0,10))
-      const fim = Date.parse((m.termino_efetivo ?? m.termino_previsto).slice(0,10))
-      const percentual = fim <= inicio ? 100 : Math.max(0, Math.min(100, Math.round(100 * (Date.parse(data) - inicio) / (fim - inicio))))
+      const percentual = percentualMandato(m.data_posse, m.termino_efetivo ?? m.termino_previsto, data)
       return <tr key={m.id}><td data-label="Oficial"><strong>{m.oficial.pessoa.nome_completo}</strong><p className="text-xs text-muted-foreground">{tipos[m.oficial.tipo]}</p></td><td data-label="Posse">{dataCivil(m.data_posse)}</td><td data-label="Término">{dataCivil(m.termino_efetivo ?? m.termino_previsto)}</td><td data-label="Período cumprido"><div className="flex items-center gap-2"><progress aria-label={'Mandato de ' + m.oficial.pessoa.nome_completo} value={percentual} max={100} className="w-24 accent-purple" /><span>{percentual}%</span></div></td></tr>
     })}</tbody></table></div>}</section>}
     {visaoQuadro === 'oficios' && <section className="surface"><Painel>
