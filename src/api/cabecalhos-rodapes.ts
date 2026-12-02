@@ -7,6 +7,7 @@ export interface ConteudoConjunto {
   versao_formato: 2
   fonte: PaginaTexto['pagina']['fonte']
   tamanho_pt: number
+  margem_inferior_cm?: number
   altura_minima_cm: { cabecalho: number; rodape: number }
   espacamento_cm: Pick<PaginaTexto['pagina']['espacamento_cm'], 'cabecalho' | 'rodape'>
   cabecalho: PaginaTexto['cabecalho']
@@ -44,18 +45,20 @@ export function paginaConjunto(c?: ConteudoConjunto): PaginaTexto {
   const p = novaPagina()
   return { ...p, versao_formato: 2, cabecalho: c?.cabecalho ?? [], rodape: c?.rodape ?? [], pagina: {
     ...p.pagina, fonte: c?.fonte ?? p.pagina.fonte, tamanho_pt: c?.tamanho_pt ?? 12,
+    margens_cm: { ...p.pagina.margens_cm, inferior: c?.margem_inferior_cm ?? p.pagina.margens_cm.inferior },
     altura_minima_cm: c?.altura_minima_cm ?? { cabecalho: 2.5, rodape: 0 },
     espacamento_cm: { ...p.pagina.espacamento_cm, ...c?.espacamento_cm },
   } }
 }
-/** Lista explícita: corpo demonstrativo, notas e configurações globais nunca são enviados. */
+/** O conjunto guarda as medidas das regiões e pode definir a margem inferior. */
 export function conteudoConjunto(p: PaginaTexto): ConteudoConjunto {
   return { versao_formato: 2, fonte: p.pagina.fonte, tamanho_pt: p.pagina.tamanho_pt,
+    ...(p.pagina.margens_cm.inferior !== 2 && { margem_inferior_cm: p.pagina.margens_cm.inferior }),
     altura_minima_cm: p.pagina.altura_minima_cm ?? { cabecalho: 0, rodape: 0 },
     espacamento_cm: { cabecalho: p.pagina.espacamento_cm.cabecalho, rodape: p.pagina.espacamento_cm.rodape },
     cabecalho: p.cabecalho, rodape: p.rodape }
 }
 export function conjuntoPreenchido(p: PaginaTexto) {
   const blocos = [...p.cabecalho, ...p.rodape]
-  return blocos.some(b => b.tipo === 'imagem') || paragrafosPagina(blocos).some(b => b.trechos.some(t => t.tipo === 'campo' || t.tipo === 'imagem' || t.tipo === 'texto' && t.texto.trim()))
+  return blocos.some(b => b.tipo === 'imagem' || b.tipo === 'separador') || paragrafosPagina(blocos).some(b => b.trechos.some(t => t.tipo === 'campo' || t.tipo === 'imagem' || t.tipo === 'texto' && t.texto.trim()))
 }

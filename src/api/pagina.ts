@@ -32,7 +32,7 @@ export type BlocoPagina = Paragrafo
   | { tipo: 'lista'; ordenada: boolean; itens: Paragrafo[][] }
   | { tipo: 'tabela'; primeira_linha_cabecalho: boolean; linhas: Paragrafo[][][] }
   | { tipo: 'imagem'; arquivo_id: string; descricao: string }
-  | { tipo: 'quebra' } | { tipo: 'assinaturas' }
+  | { tipo: 'quebra' } | { tipo: 'separador' } | { tipo: 'assinaturas' }
 
 export function paragrafosPagina(blocos: BlocoPagina[]): Paragrafo[] {
   return blocos.flatMap(b => b.tipo === 'paragrafo' ? [b] : b.tipo === 'lista' ? b.itens.flat() : b.tipo === 'tabela' ? b.linhas.flat(2) : [])

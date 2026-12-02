@@ -12,6 +12,7 @@ export interface ContextoSecretaria {
   id: string; nome: string; sigla: string; tipo: 'ORGAO' | 'ASSEMBLEIA_GERAL'; orgao_id: string | null
   orgao: { ativo?: boolean; tipo: 'ASSEMBLEIA_GERAL' | 'SOCIEDADE_INTERNA' | 'CONSELHO' | 'JUNTA' | 'UNIDADE_MINISTERIAL'; constituicao: 'OFICIAL' | 'ELEICAO' | 'DESIGNACAO' } | null
   pode_gerir_modelos?: boolean; pode_editar_ata_legada?: boolean; pode_classificar_ata?: boolean; somente_atas?: boolean
+  somente_consulta_documental?: boolean
   pode_agendar?: boolean; pode_preparar: boolean; pode_aprovar: boolean; pode_deliberar: boolean; pode_consultar_restritos: boolean
 }
 export interface RegraAntecedente { modelo_id: string; campos: Record<string,string> }
@@ -195,6 +196,11 @@ export interface CompetenciaSecretaria { pode_instalar_mesa?: boolean; id: strin
 export type EstadoLivro = 'EM_PREPARACAO' | 'ABERTO' | 'SUSPENSO' | 'EM_ENCERRAMENTO' | 'ENCERRADO'
 export type AcaoLivro = 'suspender' | 'retomar' | 'preparar-encerramento' | 'desistir-encerramento'
 export type FinalidadeTermo = 'TERMO_ABERTURA' | 'TERMO_ENCERRAMENTO'
+export type NaturezaTermoLegado = 'ABERTURA' | 'ENCERRAMENTO'
+export interface TermoLegado {
+  natureza: NaturezaTermoLegado; data_original: string | null; teor: string; assinante: string
+  cargo_assinante: string | null; observacoes: string | null
+}
 export interface LivroResumo {
   id: string; titular: string; serie: string; numero: number; estado: EstadoLivro; revisao: number; restrito: boolean
   capacidade_folhas: number; faces_por_folha: number; modalidade: 'PARA_ENCADERNACAO' | 'ELETRONICO' | 'FISICO_DIGITALIZADO'
@@ -216,6 +222,7 @@ export interface LivroDetalhe extends LivroResumo {
   numeros_cancelados?: { numero: number; cancelada_em: string; motivo: string }[]
   atas_pendentes?: { documento_id: string; numero: number; assunto: string }[]
   termos: { id: string; assunto: string; numero: number; modelo: { finalidade: FinalidadeTermo }; documento: { id: string; estado: DocumentoResumo['estado']; versao_atual: number } }[]
+  termos_legados?: TermoLegado[]
   eventos: { id: string; tipo: string; motivo: string; autoridade: string; evidencia: string; retrato: { nome: string }; criado_em: string }[]
   complementos: { versao_id: string; versao: { documento_id: string; numero: number; assunto: string; documento: { estado: DocumentoResumo['estado'] } } }[]
   atas_legadas?: { documento_id: string; numero_original: string | null; assunto: string; data_documento: string; folhas_legadas: string | null }[]
@@ -264,6 +271,8 @@ export const secretariaApi = {
     apiClient.post<{ versao: VersaoInput }>(`${base}/livros/${livro}/previa-encerramento`, { modelo_versao_id: modelo, acao, data }),
   criarLivro: (d: unknown) => apiClient.post<ResultadoSecretaria>(`${base}/livros`, d),
   importarLivro: (d: unknown) => apiClient.post<ResultadoSecretaria>(`${base}/livros/importar`, d),
+  importarTermoLegado: (id: string, d: unknown) => apiClient.post<ResultadoSecretaria>(`${base}/livros/${id}/termos-legados`, d),
+  arquivoTermoLegadoUrl: (id: string, natureza: NaturezaTermoLegado) => `${import.meta.env.VITE_API_URL || 'http://localhost:3000'}/${base}/livros/${id}/termos-legados/${natureza}/arquivo`,
   acaoLivro: (id: string, acao: AcaoLivro, d: unknown) => apiClient.post<ResultadoSecretaria>(`${base}/livros/${id}/acoes/${acao}`, d),
   selecaoComplementos: (livro: string, filtros: Record<string, string>) =>
     apiClient.get<PaginaSelecao>(`${base}/livros/${livro}/complementos/selecao?${new URLSearchParams(filtros)}`),

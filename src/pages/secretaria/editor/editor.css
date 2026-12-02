@@ -61,6 +61,7 @@
 [data-editor] img{max-width:100%;max-height:15cm}
 [data-editor] ol{list-style:decimal;padding-inline-start:2em}[data-editor] ul{list-style:disc;padding-inline-start:2em}
 [data-editor] .quebra{break-after:column;border-bottom:1px dashed #777;font-size:.8em}
+[data-editor] hr.separador{width:100%;margin:0 0 .16cm;border:0;border-top:1px solid #797680}
 [data-editor] .assinaturas{font-style:italic;text-align:center}
 
 .em-edicao .campo-com-origem {background:#e0f1ed;color:#184c42;border-bottom:1px dotted currentColor}

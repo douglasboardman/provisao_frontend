@@ -21,13 +21,18 @@ export function ConjuntoEditor({ contexto, contextos, id, identidade, sessao }: 
   const [busca, setBusca] = useSearchParams()
   const versaoId = busca.get('versao')
   const navegar = useNavigate(), local = useLocation()
-  const permitido = contexto.orgao?.ativo !== false && contexto.pode_gerir_modelos === true
+  const gerencia = contexto.orgao?.ativo !== false && contexto.pode_gerir_modelos === true
+  const permitido = gerencia || (!!versaoId && contexto.somente_consulta_documental === true)
   const detalhe = useQuery({ queryKey: ['secretaria', identidade, contexto.id, 'conjunto', id],
     queryFn: () => conjuntosApi.consultar(id, contexto.id), enabled: permitido && !novo, gcTime: 0 })
   const versao = useQuery({ queryKey: ['secretaria', identidade, contexto.id, 'conjunto-versao', versaoId],
     queryFn: () => conjuntosApi.versao(versaoId!, contexto.id), enabled: permitido && !!versaoId && !!detalhe.data?.versoes.some(v => v.id === versaoId), gcTime: 0 })
+  const origemId = detalhe.data?.contexto_id ?? contexto.id
+  const podeEditar = gerencia && contextos.some(c => c.id === origemId && c.orgao?.ativo !== false && c.pode_gerir_modelos === true)
+  const abrirEdicao = () => navegar(caminhoEditor(origemId, 'cabecalhos-rodapes', id), { replace: true, state: local.state })
   const iniciar = useComando<{ revisao: number }>(d => conjuntosApi.editar(id, d), () => {
-    setBusca({}, { replace: true, state: local.state }); void detalhe.refetch()
+    abrirEdicao()
+    if (origemId === contexto.id) void detalhe.refetch()
   })
   const aviso = (mensagem: string, tentar?: () => void) => <section className="surface space-y-3"><p role="status">{mensagem}</p>
     {tentar && <Button onClick={tentar}>Tentar novamente</Button>}<Button variant="outline" onClick={sessao.voltar}>Voltar ao Acervo Documental</Button></section>
@@ -43,9 +48,10 @@ export function ConjuntoEditor({ contexto, contextos, id, identidade, sessao }: 
     return <EspacoEditor sessao={sessao} nome={v.nome} funcao="Consultando cabeçalho e rodapé" situacao={(conjunto.arquivado ? 'Arquivado · ' : '') + 'Versão ' + v.numero}
       painel={<div className="space-y-3"><p>{v.descricao}</p><p className="text-sm">Os valores dos campos são exemplos. O texto demonstrativo não faz parte do modelo.</p>
         <label className="grid gap-1">Versão publicada<select value={versaoId} onChange={e => setBusca({ versao: e.target.value }, { replace: true, state: local.state })}>{conjunto.versoes.map(v => <option key={v.id} value={v.id}>Versão {v.numero}</option>)}</select></label></div>}
-      acoes={!conjunto.arquivado && <><Button disabled={iniciar.isPending} onClick={() => conjunto.rascunho ? navegar(caminhoEditor(contexto.id, 'cabecalhos-rodapes', id), { replace: true, state: local.state }) : iniciar.mutate({ revisao: conjunto.revisao })}>Editar conjunto</Button>{iniciar.error && <p role="alert">{iniciar.error.message}</p>}</>}
+      acoes={!conjunto.arquivado && podeEditar && <><Button disabled={iniciar.isPending} onClick={() => conjunto.rascunho ? abrirEdicao() : iniciar.mutate({ revisao: conjunto.revisao })}>Editar conjunto</Button>{iniciar.error && <p role="alert">{iniciar.error.message}</p>}</>}
       previa={<EditorPagina corpoDemonstrativo valor={paginaConjunto(v.conteudo)} definicoes={v.definicoes} valores={valores} imagemUrl={arquivo => conjuntosApi.imagem(v.id, arquivo, contexto.id)}/>}/>
   }
+  if (conjunto && conjunto.contexto_id !== contexto.id) return aviso('Este conjunto é compartilhado. Consulte a versão publicada pela biblioteca.')
   if (conjunto?.arquivado) return aviso('Este conjunto está arquivado. Consulte uma de suas versões publicadas pela biblioteca.')
   if (conjunto && !conjunto.rascunho) return <section className="surface space-y-3"><h1>{conjunto.nome}</h1><p>Abra um rascunho para personalizar o conjunto. A versão publicada continuará disponível.</p><Button disabled={iniciar.isPending} onClick={() => iniciar.mutate({ revisao: conjunto.revisao })}>Iniciar edição</Button><Button variant="outline" onClick={sessao.voltar}>Voltar ao Acervo Documental</Button>{iniciar.error && <p role="alert">{iniciar.error.message}</p>}</section>
   return <ConjuntoForm key={id} contexto={contexto} contextos={contextos} conjunto={conjunto} sessao={sessao}/>

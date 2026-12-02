@@ -15,8 +15,8 @@ function registroModelo(v: Pick<ModeloDocumento['versoes'][number], 'finalidade'
   return { OBRIGATORIO: 'Obrigatório', OPCIONAL: 'Opcional', NAO_PERMITE: 'Sem registro' }[politicaLivro(v.configuracao)]
 }
 
-export function ModelosContexto({ contexto, gerencia, modelos, carregando = !modelos, erro, recarregar }: {
-  contexto: ContextoSecretaria; gerencia: boolean; modelos?: ModeloDocumento[]
+export function ModelosContexto({ contexto, contextos = [contexto], gerencia, modelos, carregando = !modelos, erro, recarregar }: {
+  contexto: ContextoSecretaria; contextos?: ContextoSecretaria[]; gerencia: boolean; modelos?: ModeloDocumento[]
   carregando?: boolean; erro?: Error | null; recarregar?: () => void
 }) {
   const [busca, setBusca] = useSearchParams()
@@ -67,8 +67,8 @@ export function ModelosContexto({ contexto, gerencia, modelos, carregando = !mod
         })}
       </TabelaSecretaria>}
     </section> },
-    ...(gerencia ? [{ id: 'cabecalhos-rodapes', nome: 'Cabeçalhos e rodapés', conteudo: <CabecalhosRodapes key={contexto.id} contexto={contexto}/> }] : []),
-    ...(!contextual ? [{ id: 'campos', nome: 'Campos da igreja', conteudo: <BibliotecaCampos/> }] : []),
+    ...(gerencia || contexto.somente_consulta_documental ? [{ id: 'cabecalhos-rodapes', nome: 'Cabeçalhos e rodapés', conteudo: <CabecalhosRodapes key={contexto.id} contexto={contexto} contextos={contextos}/> }] : []),
+    ...(!contextual && !contexto.somente_consulta_documental ? [{ id: 'campos', nome: 'Campos da igreja', conteudo: <BibliotecaCampos/> }] : []),
   ]
   return <PaineisSecretaria titulo="Modelos do contexto" abas={abas} ativa={abas.some(a => a.id === aba) ? aba : 'lista'} selecionar={selecionar}/>
 }

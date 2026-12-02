@@ -93,7 +93,7 @@ function Conteudo({ contexto, identidade, id, entidade, sessao }: {
   const deModelo = entidade === 'modelos'
   const [busca, setBusca] = useSearchParams()
   const versao = busca.get('versao')
-  const conferencia = busca.get('painel') === 'tramitacao' && !novo && !deModelo && versao === null
+  const conferencia = !contexto.somente_consulta_documental && busca.get('painel') === 'tramitacao' && !novo && !deModelo && versao === null
   const ler = versao !== null || conferencia
   const reuniaoId = novo && !deModelo ? busca.get('reuniao') : null
   const livroId = busca.get('livro')
@@ -193,7 +193,7 @@ function Conteudo({ contexto, identidade, id, entidade, sessao }: {
       </>}
       acoes={conferencia
         ? contexto.pode_preparar && (!d.atuacao || d.atuacao.criar || d.atuacao.preparar) && d.estado === 'EM_EDICAO' && <Button onClick={() => trocar(caminhoEditor(contexto.id, entidade, id))}>Retomar edição</Button>
-        : v.numero === d.versao_atual && d.estado !== 'LEGADA_CONFERIDA' && <Button onClick={() => trocar(caminhoEditor(contexto.id, entidade, id, { painel: 'tramitacao' }))}>Conferir tramitação</Button>}
+        : !contexto.somente_consulta_documental && v.numero === d.versao_atual && d.estado !== 'LEGADA_CONFERIDA' && <Button onClick={() => trocar(caminhoEditor(contexto.id, entidade, id, { painel: 'tramitacao' }))}>Conferir tramitação</Button>}
       previa={d.estado === 'LEGADA_CONFERIDA' ? <article className="doc-sheet"><AtaLegadaLeitura documento={d} versaoId={v.id}/></article> :
         <DocumentoLeitura documento={d} versaoAberta={v.id} mudarVersao={versao => setBusca({ versao }, { replace: true, state: local.state })} menuAtivo={false}/>}/>
   }

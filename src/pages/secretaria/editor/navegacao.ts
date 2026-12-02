@@ -8,8 +8,8 @@ export function caminhoEditor(contexto: string, entidade: 'modelos' | 'documento
 export function useAbrirEditor(contexto: string) {
   const navegar = useNavigate()
   const origem = useLocation()
-  return (entidade: 'modelos' | 'documentos' | 'cabecalhos-rodapes', id?: string, parametros?: Record<string, string>) =>
-    navegar(caminhoEditor(contexto, entidade, id, parametros), {
+  return (entidade: 'modelos' | 'documentos' | 'cabecalhos-rodapes', id?: string, parametros?: Record<string, string>, destino = contexto) =>
+    navegar(caminhoEditor(destino, entidade, id, parametros), {
       state: { origem: origem.pathname + origem.search, estadoOrigem: origem.state },
     })
 }

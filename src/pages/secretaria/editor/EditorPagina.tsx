@@ -20,8 +20,8 @@ import { Decoration, DecorationSet, EditorView } from 'prosemirror-view'
 import { keymap } from 'prosemirror-keymap'
 import { baseKeymap, toggleMark } from 'prosemirror-commands'
 import { closeHistory, history, undo, redo } from 'prosemirror-history'
-import { AlignLeft, AlignCenter, AlignRight, AlignJustify, Bold, Italic, Underline, Undo2, Redo2, Settings2, Save, ImagePlus } from 'lucide-react'
-import { fontes, paragrafosPagina, type PaginaTexto, type Regiao, type Alinhamento, type BlocoPagina } from '../../../api/pagina'
+import { AlignLeft, AlignCenter, AlignRight, AlignJustify, Bold, Italic, Underline, Undo2, Redo2, Settings2, Save, ImagePlus, Minus } from 'lucide-react'
+import { fontes, paragrafosPagina, preencherPagina, type PaginaTexto, type Regiao, type Alinhamento, type BlocoPagina } from '../../../api/pagina'
 import { carregar, schemaTexto, serializar } from './texto'
 import { sincronizarRegiao } from './sincronizarRegiao'
 import { Margens, rotulos } from './Margens'
@@ -187,6 +187,7 @@ function PaginaInterativa({ revisaoRegioes = 0, corpoDemonstrativo = false, envi
   const [marcas, setMarcas] = useState<Record<string,string | boolean>>({})
   const [sujo, setSujo] = useState(false)
   const editavel = !!alterar
+  const paginacaoDemonstrativa = corpoDemonstrativo && !editavel ? `Pág. ${pag} de ${total}` : null
   const config = valor.pagina, m = margensConcilio ? { superior: 3, direita: 3, inferior: 3, esquerda: 3 } : config.margens_cm
   function atualizar(r: Regiao, blocos: BlocoPagina[]) {
     if (corpoDemonstrativo && r === 'corpo') return
@@ -333,11 +334,14 @@ function PaginaInterativa({ revisaoRegioes = 0, corpoDemonstrativo = false, envi
     for (const r of regioes) {
       const view = vistas.current[r]
       if (!view || corpoDemonstrativo && r === 'corpo') continue
-      const doc = carregar(valor[r], definicoes, valores, !editavel, valor.notas, imagemUrl)
+      const blocos = r === 'rodape' && paginacaoDemonstrativa
+        ? preencherPagina({ ...valor, cabecalho: [], corpo: [] }, { PAGINACAO: paginacaoDemonstrativa }).rodape
+        : valor[r]
+      const doc = carregar(blocos, definicoes, valores, !editavel, valor.notas, imagemUrl)
       const proximo = reiniciar && r !== 'corpo' ? EditorState.create({ doc, plugins: view.state.plugins }) : sincronizarRegiao(view.state, doc)
       if (proximo !== view.state) view.updateState(proximo)
     }
-  }, [valor, definicoes, valores, editavel, imagemUrl, corpoDemonstrativo, revisaoRegioes])
+  }, [valor, definicoes, valores, editavel, imagemUrl, corpoDemonstrativo, revisaoRegioes, paginacaoDemonstrativa])
 
   useEffect(() => {
     const root = raiz.current!, corpo = visor.current!, pagina = folha.current!
@@ -457,6 +461,7 @@ function PaginaInterativa({ revisaoRegioes = 0, corpoDemonstrativo = false, envi
     {editavel && <div role="toolbar" aria-label="Edição da página" className="pagina-tools">
       {modelo && botao('Inserir campo', '{}', () => comando(v => { abrirCampo(v, v.state.selection.from, v.state.selection.to) }))}
       {enviarImagem && botao('Inserir imagem', <ImagePlus/>, () => comando(v => escolherImagem(v)))}
+      {botao('Inserir linha separadora', <Minus/>, () => comando(v => v.dispatch(v.state.tr.replaceSelectionWith(schemaTexto.nodes.separador.create(), false).scrollIntoView())))}
       {botao('Salvar', <Save/>, salvar)}
       {acoesDocumento}
       {botao('Notas de rodapé', 'N¹', () => { setSujo(true); alterar?.({ ...valor, notas_ativas: !notasAtivas }); avisar('') }, notasAtivas, corpoDemonstrativo)}

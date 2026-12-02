@@ -60,7 +60,7 @@ function SecretariaConteudo({ identidade, admin }: { identidade: string; admin: 
     { id: 'documentos', nome: 'Documentos', icone: ICONES.documentos },
     { id: 'modelos', nome: 'Modelos', icone: ICONES.modelos },
     { id: 'livros', nome: 'Livros', icone: ICONES.livros },
-  ].filter(a => a.id === 'documentos' || (!contexto?.somente_atas && (a.id !== 'livros' || livrosHabilitados())))
+  ].filter(a => a.id === 'documentos' || (!contexto?.somente_atas && (a.id !== 'livros' || !contexto?.somente_consulta_documental && livrosHabilitados())))
   const abasExtras = [
     ...(acessoGeral ? ['atuacao', 'pendencias'] : []),
     ...(admin && contextos.data ? ['admin'] : []),
@@ -73,7 +73,7 @@ function SecretariaConteudo({ identidade, admin }: { identidade: string; admin: 
   const abas: Aba[] = []
   if (contexto) {
     for (const aba of abasContexto) abas.push({ ...aba, conteudo: <ContextoConteudo key={contexto.id}
-      identidade={identidade} contexto={contexto} admin={admin} abrir={(id, editar) => abrir(contexto.id, id, undefined, editar)} /> })
+      identidade={identidade} contexto={contexto} contextos={contextos.data} admin={admin} abrir={(id, editar) => abrir(contexto.id, id, undefined, editar)} /> })
   }
   if (acessoGeral && contextos.data) abas.push(
     { id: 'atuacao', nome: 'Consultar atuação', icone: ICONES.atuacao, conteudo: <ConsultaAtuacao contextos={contextos.data} identidade={identidade} abrir={abrirVersao} /> },
@@ -111,13 +111,13 @@ function SecretariaConteudo({ identidade, admin }: { identidade: string; admin: 
     {ativa && <Abas titulo="Seções do Acervo Documental" abas={abas} ativa={ativa} selecionar={selecionarAba} ocultarSeUnica={ativa === 'documentos'} />}
   </div>
 }
-function ContextoConteudo({ identidade, contexto, admin, documentoId, versaoAberta, abrir }: { identidade: string; contexto: ContextoSecretaria; admin: boolean; documentoId?: string; versaoAberta?: string; abrir: (id: string, editar?: boolean) => void }) {
+function ContextoConteudo({ identidade, contexto, contextos = [contexto], admin, documentoId, versaoAberta, abrir }: { identidade: string; contexto: ContextoSecretaria; contextos?: ContextoSecretaria[]; admin: boolean; documentoId?: string; versaoAberta?: string; abrir: (id: string, editar?: boolean) => void }) {
   const [correcaoSalva, setCorrecaoSalva] = useState(false)
   const vinculos = usePermissions('vinculos-documentais')
   const podeEditarLegada = contexto.pode_editar_ata_legada === true
   const [filtros, definirFiltros] = useSearchParams()
   const abaPedida = contexto.somente_atas ? 'documentos' : filtros.get('aba')
-  const aba = abaPedida === 'modelos' || (abaPedida === 'livros' && livrosHabilitados())
+  const aba = abaPedida === 'modelos' || (abaPedida === 'livros' && !contexto.somente_consulta_documental && livrosHabilitados())
     ? abaPedida : 'documentos'
   const setAba = (valor: string) => definirFiltros(anterior => { const p = new URLSearchParams(anterior); p.set('contexto', contexto.id); p.set('aba', valor); p.delete('livro'); return p })
   const abrirEditor = useAbrirEditor(contexto.id)
@@ -145,7 +145,8 @@ function ContextoConteudo({ identidade, contexto, admin, documentoId, versaoAber
   }
   const editando = modo === 'institucional' && !!d && (d.estado === 'LEGADA_CONFERIDA'
     ? podeEditarLegada : contexto.pode_aprovar && ['APROVADO', 'EXPEDIDO', 'ANULADO'].includes(d.estado) && !finalidadeTermo(atual?.modelo?.finalidade))
-  const reunioes = useQuery({ queryKey: ['secretaria', identidade, contexto.id, 'reunioes', 0], queryFn: () => secretariaApi.reunioes(contexto.id, 0), enabled: !contexto.somente_atas && (d?.tipo === 'ATA' || form === 'ata-legada'), gcTime: 0 })
+  const operacoesDocumentais = !contexto.somente_atas && !contexto.somente_consulta_documental
+  const reunioes = useQuery({ queryKey: ['secretaria', identidade, contexto.id, 'reunioes', 0], queryFn: () => secretariaApi.reunioes(contexto.id, 0), enabled: operacoesDocumentais && (d?.tipo === 'ATA' || form === 'ata-legada'), gcTime: 0 })
   const corrigindoMesa = !!docId && form === 'reuniao'
   const mesa = useQuery({ queryKey: ['secretaria', identidade, contexto.id, 'reuniao-vinculada', atual?.reuniao_id],
     enabled: corrigindoMesa && !!atual?.reuniao_id && !!d && contexto.pode_preparar, queryFn: () => secretariaApi.reuniao(atual!.reuniao_id!), gcTime: 0 })
@@ -158,7 +159,7 @@ function ContextoConteudo({ identidade, contexto, admin, documentoId, versaoAber
   return <section className="space-y-4">{!docId && <>
     {[modelos, reunioes, documentos, cargos].some(q => q.isError) && <p role="alert">Não foi possível carregar todos os dados do contexto. Recarregue a página para continuar.</p>}
     {pessoas.isError && <p role="alert">Não foi possível carregar as pessoas para os formulários.</p>}
-    {aba === 'modelos' && <ModelosContexto contexto={contexto} gerencia={contexto.orgao?.ativo !== false && contexto.pode_gerir_modelos === true}
+    {aba === 'modelos' && <ModelosContexto contexto={contexto} contextos={contextos} gerencia={contexto.orgao?.ativo !== false && contexto.pode_gerir_modelos === true}
       modelos={modelos.data} carregando={modelos.isPending} erro={modelos.error} recarregar={() => void modelos.refetch()}/>}
     {aba === 'livros' && <LivrosContexto contexto={contexto} identidade={identidade} abrirDocumento={selecionar} novoTermo={criarTermo} />}
     {aba === 'documentos' && !form && <ListaDocumentos contexto={contexto} identidade={identidade} modelos={modelos.data ?? []}
@@ -194,17 +195,17 @@ function ContextoConteudo({ identidade, contexto, admin, documentoId, versaoAber
           : <p role="status">{pessoas.isError || reunioes.isError ? 'Falha ao carregar pessoas ou reuniões.' : 'Carregando formulário…'}</p>)}
       </>}
       {d && local.state?.revisaoSalva > d.revisao && <p role="status">Carregando a revisão salva para conferência…</p>}
-      {!contexto.somente_atas && d && !(local.state?.revisaoSalva > d.revisao) && atual && lendoAtual && !editando && d.estado !== 'LEGADA_CONFERIDA' && <TramitacaoDocumento key={d.id+':'+d.revisao} documento={d} contexto={contexto} identidade={identidade} corrigir={editar} retificar={() => setModo('institucional')}/>}
+      {operacoesDocumentais && d && !(local.state?.revisaoSalva > d.revisao) && atual && lendoAtual && !editando && d.estado !== 'LEGADA_CONFERIDA' && <TramitacaoDocumento key={d.id+':'+d.revisao} documento={d} contexto={contexto} identidade={identidade} corrigir={editar} retificar={() => setModo('institucional')}/>}
       {!editando && <><div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_18rem]"><div className="min-w-0">
       {detalhe.data.estado === 'LEGADA_CONFERIDA'
         ? <article className="doc-sheet"><AtaLegadaLeitura documento={detalhe.data} versaoId={versaoLida} /></article>
-        : <DocumentoLeitura documento={detalhe.data} versaoAberta={versaoLida} mudarVersao={mudarVersao} menuAtivo={!contexto.somente_atas && lendoAtual && !editando} />}</div><aside className="doc-aside"><h2 className="flex items-center gap-2 font-semibold"><ICONES.documento size={18} />Dados do documento</h2><Metadados documento={detalhe.data} identidade={identidade} versaoId={versaoLida} contexto={contexto} camposAdicionais /></aside></div>
+        : <DocumentoLeitura documento={detalhe.data} versaoAberta={versaoLida} mudarVersao={mudarVersao} menuAtivo={operacoesDocumentais && lendoAtual && !editando} />}</div><aside className="doc-aside"><h2 className="flex items-center gap-2 font-semibold"><ICONES.documento size={18} />Dados do documento</h2><Metadados documento={detalhe.data} identidade={identidade} versaoId={versaoLida} contexto={contexto} camposAdicionais /></aside></div>
       {detalhe.data.estado === 'LEGADA_CONFERIDA' && livrosHabilitados() && contexto.pode_aprovar
         && <VinculoLivroLegado key={`VinculoLivroLegado:${detalhe.data.id}`} documento={detalhe.data} identidade={identidade} />}
-      {!contexto.somente_atas && vinculos.canView && detalhe.data.tipo === 'ATA' && <RegistrosVinculados key={`RegistrosVinculados:${detalhe.data.id}`} id={detalhe.data.id} identidade={identidade} />}
+      {operacoesDocumentais && vinculos.canView && detalhe.data.tipo === 'ATA' && <RegistrosVinculados key={`RegistrosVinculados:${detalhe.data.id}`} id={detalhe.data.id} identidade={identidade} />}
       {selecionada && !editando && detalhe.data.estado !== 'LEGADA_CONFERIDA' && <ArtefatosDocumento key={`artefatos:${detalhe.data.id}`} documento={detalhe.data} contexto={contexto} identidade={identidade} versaoId={selecionada.id} />}
-      {!contexto.somente_atas && selecionada?.congelado_em && detalhe.data.tramitacao?.assinaturas !== false && detalhe.data.estado !== 'LEGADA_CONFERIDA' && assinaturasHabilitadas() && !editando && <AssinaturasDocumento versaoId={selecionada.id} key={`AssinaturasDocumento:${selecionada.id}:${detalhe.data.revisao}`} documento={detalhe.data} contexto={contexto} identidade={identidade} />}
-      <HistoricoDocumento key={`HistoricoDocumento:${detalhe.data.id}`} id={detalhe.data.id} identidade={identidade} revisao={detalhe.data.revisao} />
+      {operacoesDocumentais && selecionada?.congelado_em && detalhe.data.tramitacao?.assinaturas !== false && detalhe.data.estado !== 'LEGADA_CONFERIDA' && assinaturasHabilitadas() && !editando && <AssinaturasDocumento versaoId={selecionada.id} key={`AssinaturasDocumento:${selecionada.id}:${detalhe.data.revisao}`} documento={detalhe.data} contexto={contexto} identidade={identidade} />}
+      {!contexto.somente_consulta_documental && <HistoricoDocumento key={`HistoricoDocumento:${detalhe.data.id}`} id={detalhe.data.id} identidade={identidade} revisao={detalhe.data.revisao} />}
       </>}
       {lendoAtual && detalhe.data.estado === 'EM_EDICAO' && contexto.pode_preparar && (!detalhe.data.atuacao || detalhe.data.atuacao.criar || detalhe.data.atuacao.preparar) && <Button variant="outline" onClick={() => editando ? setModo(null) : editar()}>{editando ? 'Sair da edição' : 'Editar conteúdo'}</Button>}
       {editando && modo === 'institucional' && <Button variant="outline" onClick={() => setModo(null)}>Sair da correção</Button>}

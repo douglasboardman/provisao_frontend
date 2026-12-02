@@ -49,6 +49,7 @@ export const schemaTexto = new Schema({
       },
     },
     quebra: { group: 'block', atom: true, toDOM: () => ['div', { class: 'quebra' }, 'Quebra de página'] },
+    separador: { group: 'block', atom: true, parseDOM: [{ tag: 'hr' }], toDOM: () => ['hr', { class: 'separador' }] },
     assinaturas: { group: 'block', atom: true, toDOM: () => ['div', { class: 'assinaturas' }, 'Assinaturas'] },
     nota: {
       group: 'inline', inline: true, atom: true,
@@ -123,6 +124,7 @@ export function serializar(doc: PMNode): BlocoPagina[] {
       case 'imagem': return { tipo: 'imagem', arquivo_id: n.attrs.arquivo_id, descricao: n.attrs.descricao }
       case 'assinaturas': return { tipo: 'assinaturas' }
       case 'quebra': return { tipo: 'quebra' }
+      case 'separador': return { tipo: 'separador' }
       default: throw new Error('Bloco de página desconhecido.')
     }
   })

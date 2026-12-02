@@ -624,11 +624,12 @@ describe('E06: livros da secretaria', () => {
     fireEvent.click(screen.getByRole('tab', { name: 'Livros' }))
     fireEvent.click(await screen.findByRole('button', { name: 'Consultar livro' }))
     await screen.findByText(/capacidade declarada de 50 folhas e 100 faces/i)
+    fireEvent.click(screen.getByRole('tab', { name: 'Termos' }))
     fireEvent.click(screen.getByRole('button', { name: 'Criar termo de abertura' }))
     await screen.findByLabelText('Modelo e versão')
     fireEvent.click(screen.getByRole('button', { name: 'Voltar ao Acervo Documental' }))
-    await screen.findByText(/capacidade declarada de 50 folhas e 100 faces/i)
-    fireEvent.click(screen.getByRole('button', { name: 'Criar termo de abertura' }))
+    const painelTermos = await screen.findByRole('tabpanel', { name: 'Termos' })
+    fireEvent.click(within(painelTermos).getByRole('button', { name: 'Criar termo de abertura' }))
     const modelos = await screen.findByLabelText('Modelo e versão')
     expect(within(modelos).queryByRole('option', { name: /carta/i })).toBeNull()
     expect((modelos as HTMLSelectElement).value).toBe('mv-termo')
@@ -646,7 +647,7 @@ describe('E06: livros da secretaria', () => {
     vi.mocked(secretariaApi.modelos).mockResolvedValue([{ ...termo, estado: 'PUBLICADO', permissoes: { criar: false, preparar: false, sem_pessoa_vinculada: true } }])
     vi.spyOn(secretariaApi, 'livros').mockResolvedValue([livro])
     vi.spyOn(secretariaApi, 'livro').mockResolvedValue(livro)
-    montar(Perfil.COMUM, '/acervo?contexto=ctx&aba=livros&livro=livro-1')
+    montar(Perfil.COMUM, '/acervo?contexto=ctx&aba=livros&livro=livro-1&secaoLivro=termos')
     expect(await screen.findByText(/vincular sua conta ao cadastro de pessoa/)).toBeTruthy()
     for (const nome of ['Criar termo de abertura', 'Criar termo de encerramento']) {
       expect((screen.getByRole('button', { name: nome }) as HTMLButtonElement).disabled).toBe(true)
@@ -670,6 +671,7 @@ describe('E06: livros da secretaria', () => {
     await selecionarContexto()
     fireEvent.click(screen.getByRole('tab', { name: 'Livros' }))
     fireEvent.click(await screen.findByRole('button', { name: 'Consultar livro' }))
+    fireEvent.click(await screen.findByRole('tab', { name: 'Termos' }))
     fireEvent.click(await screen.findByRole('button', { name: 'Criar termo de encerramento' }))
     await waitFor(() => expect(previa).toHaveBeenCalledWith(fechando.id, 'mv-termo', 'criar', undefined))
     expect(await screen.findByDisplayValue('Encerramento do livro de atas')).toBeTruthy()
@@ -680,6 +682,47 @@ describe('E06: livros da secretaria', () => {
     }) })))
   })
 
+  it('pagina as atas e o histórico no próprio livro e restaura a página ao voltar de uma ata', async () => {
+    vi.stubEnv('VITE_FEATURE_SECRETARIA_LIVROS', 'true')
+    const legado = { ...livro, estado: 'ENCERRADO' as const, modalidade: 'FISICO_DIGITALIZADO' as const,
+      perfil: 'ACERVO_HISTORICO' as const, totais: null,
+      termos_legados: [{ natureza: 'ABERTURA' as const, assinante: 'Assinante original', teor: 'Teor do termo legado.',
+        data_original: '2010-01-17', cargo_assinante: null, observacoes: null }],
+      atas_legadas: Array.from({ length: 13 }, (_, i) => ({
+        documento_id: 'ata-' + (i + 1), numero_original: String(i + 1), assunto: 'Ata histórica ' + (i + 1),
+        data_documento: '2010-01-20', folhas_legadas: null,
+      })),
+      eventos: Array.from({ length: 7 }, (_, i) => ({ id: 'evento-' + i, tipo: 'IMPORTAR_ACERVO',
+        motivo: 'Evento histórico ' + (i + 1), autoridade: 'Secretaria', evidencia: 'PDF do original',
+        criado_em: '2026-12-02T04:56:39Z', retrato: { nome: 'Operador' } })),
+    }
+    vi.spyOn(secretariaApi, 'livros').mockResolvedValue([legado])
+    vi.spyOn(secretariaApi, 'livro').mockResolvedValue(legado)
+    montar(Perfil.COMUM, '/acervo?contexto=ctx&aba=livros&livro=livro-1')
+    expect(await screen.findByRole('tabpanel', { name: 'Visão geral' })).toBeTruthy()
+    expect(screen.queryByText('Ata nº 1 · Ata histórica 1')).toBeNull()
+    fireEvent.click(screen.getByRole('tab', { name: 'Termos' }))
+    expect(within(screen.getByRole('tabpanel', { name: 'Termos' })).getByRole('link', { name: 'Baixar PDF original' })).toBeTruthy()
+    fireEvent.keyDown(screen.getByRole('tab', { name: 'Termos' }), { key: 'ArrowRight' })
+    const atas = () => within(screen.getByRole('tabpanel', { name: 'Atas' }))
+    expect(atas().getAllByRole('button', { name: 'Abrir ata' })).toHaveLength(6)
+    expect(atas().getByText('1–6 de 13')).toBeTruthy()
+    fireEvent.click(atas().getByRole('button', { name: 'Próxima' }))
+    expect(atas().getByText('7–12 de 13')).toBeTruthy()
+    fireEvent.click(atas().getAllByRole('button', { name: 'Abrir ata' })[0])
+    fireEvent.click(await screen.findByRole('button', { name: 'Voltar ao contexto' }))
+    expect(await screen.findByText('7–12 de 13')).toBeTruthy()
+    fireEvent.click(atas().getByRole('button', { name: 'Próxima' }))
+    expect(atas().getByText('13–13 de 13')).toBeTruthy()
+    expect(atas().getAllByRole('button', { name: 'Abrir ata' })).toHaveLength(1)
+    expect((atas().getByRole('button', { name: 'Próxima' }) as HTMLButtonElement).disabled).toBe(true)
+    fireEvent.click(screen.getByRole('tab', { name: 'Histórico' }))
+    const historico = () => within(screen.getByRole('tabpanel', { name: 'Histórico' }))
+    expect(historico().getByText('Evento histórico 1')).toBeTruthy()
+    expect(historico().queryByText('Evento histórico 7')).toBeNull()
+    fireEvent.click(historico().getByRole('button', { name: 'Próxima' }))
+    expect(historico().getByText('Evento histórico 7')).toBeTruthy()
+  })
 })
 
 describe('E08: resoluções e atuação', () => {

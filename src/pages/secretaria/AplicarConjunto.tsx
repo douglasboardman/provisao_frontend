@@ -47,6 +47,7 @@ export function AplicarConjunto({ contexto, modelo, configuracao, assinatura, ap
   return <Dialog open onOpenChange={aberto => { if (!aberto) { vivo.current = false; fechar() } }}><DialogContent className="max-h-[90vh] max-w-5xl overflow-y-auto" aria-describedby={undefined}>
     <DialogTitle>Escolher cabeçalho e rodapé</DialogTitle>
     <p className="text-sm">O conteúdo e as dimensões das duas regiões serão copiados. Depois, você poderá personalizar esta cópia.</p>
+    {detalhe.data?.conteudo.margem_inferior_cm != null && <p className="text-sm">O conjunto define a margem inferior em {detalhe.data.conteudo.margem_inferior_cm.toLocaleString('pt-BR')} cm.</p>}
     {lista.isPending && <p role="status">Carregando modelos…</p>}
     {lista.isError && <p role="alert">Não foi possível carregar os modelos. <Button variant="outline" onClick={() => void lista.refetch()}>Tentar novamente</Button></p>}
     {lista.data && <><label className="grid gap-1">Modelo publicado<select className="rounded border bg-background p-2" value={versao} disabled={ocupado} onChange={e => { selecionar(e.target.value); pedirConfirmacao(false); informar('') }}>

@@ -11,16 +11,16 @@ export function Margens({ atual, fechar, aplicar, concilio, somenteRegioes }: { 
   const valores = [...Object.values(m), ...Object.values(e).flatMap(r => Object.values(r)), ...Object.values(v.altura_minima_cm ?? {})]
   const valida = valores.every(n => Number.isFinite(n) && n >= 0) && m.esquerda + m.direita < 21 &&
     m.superior + m.inferior + valores.slice(4).reduce((a,b) => a+b, 0) < 29.7
-  function numero(label: string, valor: number, definir: (n: number) => void) {
+  function numero(label: string, valor: number, definir: (n: number) => void, desabilitado = false) {
     return <label key={label}>{label}<input type="number" min="0" max="29.7" step="any" value={Number.isFinite(valor) ? valor : ''}
-      onChange={ev => definir(ev.currentTarget.valueAsNumber)} /></label>
+      disabled={desabilitado} onChange={ev => definir(ev.currentTarget.valueAsNumber)} /></label>
   }
   return <Dialog open onOpenChange={aberto => { if (!aberto) fechar() }}><DialogContent className="margens-editor">
     <DialogTitle>Configuração da página</DialogTitle><DialogDescription>Página A4 em retrato. Medidas em centímetros.</DialogDescription>
-    {somenteRegioes && <p className="text-sm">Margens e corpo pertencem apenas à demonstração. Edite as medidas do cabeçalho e do rodapé.</p>}
+    {somenteRegioes && <p className="text-sm">Edite as medidas das regiões e a margem inferior. Uma margem inferior diferente de 2 cm será aplicada ao documento junto com o conjunto.</p>}
     <div className="margens-painel"><div>
-      <fieldset disabled={concilio || somenteRegioes}><legend>Margens da página</legend>{concilio && <p>O perfil do livro fixa as quatro margens em 3 cm.</p>}{(['superior','inferior','esquerda','direita'] as const).map(k =>
-        numero(k, m[k], n => set({ ...v, margens_cm: { ...m, [k]: n } })))}</fieldset>
+      <fieldset disabled={concilio}><legend>Margens da página</legend>{concilio && <p>O perfil do livro fixa as quatro margens em 3 cm.</p>}{(['superior','inferior','esquerda','direita'] as const).map(k =>
+        numero(k, m[k], n => set({ ...v, margens_cm: { ...m, [k]: n } }), somenteRegioes && k !== 'inferior'))}</fieldset>
       {(Object.keys(rotulos) as Regiao[]).map(r => <fieldset key={r} disabled={somenteRegioes && r === 'corpo'}><legend>{rotulos[r]}</legend>{(['superior','inferior'] as const).map(k =>
         numero(k, e[r][k], n => set({ ...v, espacamento_cm: { ...e, [r]: { ...e[r], [k]: n } } })))}
         {r !== 'corpo' && numero('Altura mínima (cm)', v.altura_minima_cm?.[r] ?? 0, n => set({ ...v, altura_minima_cm: { cabecalho: 0, rodape: 0, ...v.altura_minima_cm, [r]: n } }))}</fieldset>)}
