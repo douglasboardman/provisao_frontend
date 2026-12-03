@@ -19,6 +19,7 @@ test('confere o PDF pelo teclado, revê a aprovação em conflito e abre a via a
   }
   let pedido = 0
   let arquivada = false
+  const acessosAosArquivos: string[] = []
   await page.context().route('http://localhost:3000/**', async route => {
     const req = route.request()
     const caminho = new URL(req.url()).pathname
@@ -33,13 +34,26 @@ test('confere o PDF pelo teclado, revê a aprovação em conflito e abre a via a
       if (pedido === 1) return route.fulfill({ headers, status: 409, json: { statusCode: 409, message: 'A apresentação mudou.' } })
       return route.fulfill({ headers, status: 201, json: { id: d.id, revisao: 3 } })
     }
-    if (caminho.endsWith('/arquivos/final')) return route.fulfill({ headers, contentType: 'application/pdf', body: pdf })
+    if (caminho.endsWith('/arquivos/final')) {
+      const busca = new URL(req.url()).search
+      acessosAosArquivos.push(`final${busca}`)
+      return route.fulfill({ headers: { ...headers, 'Content-Disposition': 'inline; filename="documento.pdf"' },
+        contentType: 'application/pdf', body: pdf })
+    }
+    if (caminho.endsWith('/arquivos/manifesto')) {
+      acessosAosArquivos.push('manifesto')
+      return route.fulfill({ headers: { ...headers, 'Content-Disposition': 'attachment; filename="manifesto.json"' }, json: {} })
+    }
+    if (caminho.endsWith('/doc/assinaturas')) return route.fulfill({ headers, json: [{
+      versao_id: v.id, modalidade: 'FISICA', estado: 'CONCLUIDA', fuso_iana: 'America/Sao_Paulo',
+      codigo: 'd'.repeat(32), final_sha256: hash('e'), matriz_sha256: hash('f'), signatarios: [],
+    }] })
     if (caminho === '/secretaria/documentos/doc') return route.fulfill({ headers, json: arquivada ? {
-      ...d, estado: 'ANULADO', versoes: [{
+      ...d, estado: 'ANULADO', tramitacao: { ...d.tramitacao, assinaturas: true }, versoes: [{
         ...v, congelado_em: '2026-01-10', fonte_congelada: {
           numero: '001/2026/CS', contexto: { nome: 'Conselho na data do ato' }, fuso_iana: 'America/Sao_Paulo',
           reuniao: { dados: { inicio: '2026-01-11T01:30:00Z', data: '2026-01-10', pauta: 'Teor preservado' } },
-        }, evidencias: { via_final: true, manifesto: false, digitalizacao: false, fuso_iana: 'America/Sao_Paulo' },
+        }, evidencias: { via_final: true, manifesto: true, digitalizacao: false, fuso_iana: 'America/Sao_Paulo' },
       }],
     } : d })
     if (caminho === '/auth/profile') return route.fulfill({ headers, json: { sub: 's', igreja_id: 'i', perfil: 'ADMINISTRADOR', username: 'Aprovador' } })
@@ -74,11 +88,38 @@ test('confere o PDF pelo teclado, revê a aprovação em conflito e abre a via a
   arquivada = true
   await page.reload()
   await expect(page.getByText(/10\/01\/2026.*22:30.*America\/Sao_Paulo/)).toBeVisible()
-  const expedido = page.getByRole('link', { name: 'Abrir PDF expedido' })
+  const assinaturas = page.getByRole('region', { name: 'Assinaturas e expedição' })
+  const tramitacao = page.getByRole('region', { name: 'Tramitação da versão salva' })
+  await expect(assinaturas).toBeVisible()
+  await expect(tramitacao).toBeVisible()
+  expect(await assinaturas.evaluate(el => Boolean(el.compareDocumentPosition(document.getElementById('tramitacao-documento')!) & Node.DOCUMENT_POSITION_FOLLOWING))).toBe(true)
+  await expect(page.getByText('SHA-256 da via expedida')).toBeHidden()
+  const detalhes = assinaturas.getByRole('button', { name: 'Detalhes de autenticação' })
+  await detalhes.press('Enter')
+  const autenticacao = page.getByRole('dialog', { name: 'Detalhes de autenticação' })
+  await expect(autenticacao).toContainText(hash('e'))
+  await expect(autenticacao).toContainText(hash('f'))
+  await page.keyboard.press('Escape')
+  await expect(detalhes).toBeFocused()
+
+  const acoes = page.getByRole('group', { name: 'Ações do documento' })
+  const expedido = acoes.getByRole('link', { name: 'Abrir PDF expedido' })
   await expect(expedido).toBeVisible()
   await expect(expedido).toHaveAttribute('href', /\/assinaturas\/v1\/arquivos\/final\?visualizacao=pdf$/)
   const [resposta] = await Promise.all([page.context().waitForEvent('response', {
     predicate: r => r.url().includes('/arquivos/final') && r.ok(),
   }), expedido.press('Enter')])
   expect(resposta.headers()['content-type']).toContain('application/pdf')
+  const seta = acoes.getByRole('button', { name: 'Escolher ação de arquivo' })
+  await seta.press('Enter')
+  const menu = page.getByRole('menu')
+  await expect(menu.getByRole('menuitemradio', { name: 'Abrir PDF expedido', checked: true })).toBeVisible()
+  await expect(menu.getByRole('menuitemradio', { name: 'Baixar PDF', exact: true })).toHaveCount(0)
+  await expect(menu.getByText('SHA-256', { exact: false })).toHaveCount(0)
+  await menu.getByRole('menuitemradio', { name: 'Baixar manifesto de expedição' }).press('Enter')
+  await expect(seta).toBeFocused()
+  const baixarManifesto = acoes.getByRole('link', { name: 'Baixar manifesto de expedição' })
+  const [download] = await Promise.all([page.waitForEvent('download'), baixarManifesto.press('Enter')])
+  expect(download.suggestedFilename()).toBe('manifesto.json')
+  expect(acessosAosArquivos).toEqual(['final?visualizacao=pdf', 'manifesto'])
 })

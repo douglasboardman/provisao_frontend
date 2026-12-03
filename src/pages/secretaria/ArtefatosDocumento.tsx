@@ -53,7 +53,6 @@ export function ArtefatosDocumento({ documento, contexto, identidade, versaoId, 
       <p role="status">{estados[artefato.estado]}</p>
       {artefato.estado === 'CONCLUIDO' && <>
         <a className="underline" target="_blank" rel="noopener noreferrer" href={secretariaApi.artefatoUrl(documento.id, artefato.id)}>Abrir {nome} em PDF</a>
-        <p className="break-all text-xs">SHA-256: {artefato.sha256}</p>
       </>}
     </>
   }

@@ -51,8 +51,8 @@ export function OrgaosPage() {
   const identidade = useAuthStore(s => `${s.user?.igreja_id ?? ''}:${s.user?.sub ?? ''}`)
   const permissaoOrgaos = usePermissions('orgaos')
   const permissaoUnidades = usePermissions('unidades')
-  const podeCadastrarLocal = usePermissions('campos-secretaria').canCreate
-  const podeConsultarLocais = usePermissions('secretaria').canView || podeCadastrarLocal
+  const permissaoLocais = usePermissions('locais-reuniao')
+  const podeConsultarLocais = usePermissions('secretaria').canView || permissaoLocais.canView
   const perfil = useAuthStore(s => s.user?.perfil)
   const [area, setArea] = useState('estrutura')
   const [dataSelecionada, setData] = useState<string | null>(null)
@@ -248,7 +248,8 @@ export function OrgaosPage() {
               {podeManter && <GestaoCargos key={`GestaoCargos:${ficha.orgao.id}`} orgaoId={ficha.orgao.id} identidade={identidade} cargos={ficha.cargos_configurados} />}
               {podeManter && ficha.orgao.constituicao === 'ELEICAO' && <PoliticaUnidade key={`PoliticaUnidade:${ficha.orgao.id}`} orgaoId={ficha.orgao.id} identidade={identidade} politicas={ficha.politicas} limitadas={ficha.politicas_limitadas} />}</div>
             </BlocoOrgao>}
-            {podeConsultarLocais && <LocaisReuniao key={identidade} podeCadastrar={podeCadastrarLocal}/>}
+            {podeConsultarLocais && <LocaisReuniao key={identidade} podeCadastrar={permissaoLocais.canCreate}
+              podeEditar={permissaoLocais.canEdit} podeExcluir={permissaoLocais.canDelete}/>}
             {(podeManter || (sociedade && ficha.consulta_nominal !== false)) && <BlocoOrgao titulo="Cadastro e administração" descricao="Dados do órgão e registros administrativos excepcionais.">
               {sociedade && ficha.consulta_nominal !== false && <GestaoSociedadeMinisterio area="cadastro" key={ficha.orgao.id} ficha={ficha} identidade={identidade} />}
               {podeManter && <ManutencaoOrgao key={`manutencao:${ficha.orgao.id}`} orgao={ficha.orgao} identidade={identidade} />}
@@ -260,7 +261,7 @@ export function OrgaosPage() {
       </>}
     </SecaoPainel>}
     </Painel></section>
-    {gestaoHabilitada && lista.data?.pode_gerir_sociedades && <CriarMinisterio identidade={identidade} aoCriar={id => {
+    {!selecionado && gestaoHabilitada && lista.data?.pode_gerir_sociedades && <CriarMinisterio identidade={identidade} aoCriar={id => {
       setData(null); setSelecionado(id); limparHistoricos()
     }} />}
   </div>

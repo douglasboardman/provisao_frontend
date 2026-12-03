@@ -10,11 +10,14 @@ import { colunaDetalhe, TabelaSecretaria } from './TabelaSecretaria'
 import { dataCivil } from '../../components/shared/Workspace'
 import { Eye, Pencil } from 'lucide-react'
 import { Button } from '../../components/ui/button'
+import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogTitle, DialogTrigger } from '../../components/ui/dialog'
 import type { AbaSecretaria } from './PaineisSecretaria'
 import { PautaReuniao } from './PautaReuniao'
 import { ReuniaoForm } from './ReuniaoForm'
 import { ICONES } from '../../lib/icones'
 import { DocumentosReuniao } from './DocumentosReuniao'
+import { Escolha } from './formulario'
+import { modelosDeAtaParaReuniao } from './modelos-ata'
 
 export function ReunioesContexto({ contexto, identidade, modelos = [], acoes }: { contexto: ContextoSecretaria; identidade: string; modelos?: ModeloDocumento[]; acoes?: ReactNode }) {
   const abrirEditor = useAbrirEditor(contexto.id)
@@ -29,6 +32,11 @@ export function ReunioesContexto({ contexto, identidade, modelos = [], acoes }: 
   const pessoas = useQuery({ queryKey: ['secretaria', identidade, 'pessoas-opcoes'], queryFn: pessoasApi.list, enabled: !!edicao && contexto.pode_preparar, gcTime: 0 })
   const ficha = useQuery({ queryKey: ['secretaria', identidade, contexto.id, 'reuniao', consulta], queryFn: () => secretariaApi.reuniao(consulta!), enabled: ['consulta','assembleia'].includes(aba) && !!consulta, gcTime: 0 })
   const detalhe = ficha.data?.contexto_id === contexto.id ? ficha.data : lista.data?.find(r => r.id === consulta)
+  const redacaoComMesa = contexto.registro_livro === false && !!detalhe?.mesa_atual_id
+  const podeCriarAta = contexto.pode_preparar && !redacaoComMesa
+  const podeEditarReuniao = contexto.pode_preparar && contexto.registro_livro !== false
+  const podeConvocar = !!ficha.data && !detalhe?.convocacao_em_curso && modelosConvocatorios(modelos).length > 0 &&
+    (!detalhe?.dados.situacao || detalhe.dados.situacao === 'AGENDADA')
   function abrirPresenca() {
     if (!consulta) return
     setBusca(anterior => {
@@ -84,22 +92,26 @@ export function ReunioesContexto({ contexto, identidade, modelos = [], acoes }: 
     {detalhe.dados.modelo_reuniao && <p>{detalhe.dados.modelo_reuniao.finalidade} · {detalhe.dados.formato} · {detalhe.dados.carater} · {detalhe.dados.convocacao} convocação</p>}
     <p>Local previsto: {detalhe.local_previsto?.nome ?? detalhe.dados.local}</p>
     <p>Horário previsto: {detalhe.dados.horario_previsto ?? 'Não informado'}</p>
-    {contexto.registro_livro === false && detalhe.mesa_atual_id && <p>A redação está com a mesa. Consulte a presença e a mesa desta sessão.</p>}
-    {contexto.pode_preparar && !(contexto.registro_livro === false && detalhe.mesa_atual_id) && modelos.some(m => m.estado !== 'EM_EDICAO' && m.versoes[0]?.tipo === 'ATA' && (!m.permissoes || m.permissoes.criar || m.permissoes.preparar)) &&
-      <Button onClick={() => abrirEditor('documentos', 'novo', { reuniao: detalhe.id })}>Preparar ata</Button>}
+    {redacaoComMesa && <p>A redação está com a mesa. Consulte a presença e a mesa desta sessão.</p>}
     {ficha.data?.convocacoes?.length === 0 && <p>Nenhuma convocação expedida vinculada.</p>}
     {ficha.isError && <p role="alert">Falha ao consultar a ficha. <button onClick={() => void ficha.refetch()}>Tentar novamente</button></p>}
     {detalhe.convocacoes?.[0]?.agendamento_alterado && <p role="status">O planejamento atual difere do edital expedido.</p>}
-    {detalhe.convocacao_em_curso && <ConvocacaoEmCurso contexto={contexto.id} edital={detalhe.convocacao_em_curso}/>}
-    {ficha.data && !detalhe.convocacao_em_curso && !!modelosConvocatorios(modelos).length && (!detalhe.dados.situacao || detalhe.dados.situacao === 'AGENDADA') &&
-      <Button onClick={() => selecionar('convocar')}>{detalhe.convocacoes?.length ? 'Gerar reconvocação' : 'Gerar convocação'}</Button>}
     <h4>Pauta</h4><PautaReuniao itens={detalhe.itens_pauta} texto={detalhe.dados.pauta}/>
     <h4>Realização</h4>
     <p>{detalhe.dados.situacao ? situacoesReuniao[detalhe.dados.situacao] : 'Situação não registrada'} · Abertura: {detalhe.horario_inicio_reuniao ?? '—'} · Encerramento: {detalhe.horario_encerramento_reuniao ?? '—'}</p>
     <p>Local efetivo: {detalhe.local_da_sessao?.nome ?? detalhe.dados.local_efetivo ?? detalhe.local_efetivo_retrato?.descritivo ?? 'Não informado'}</p>
     <p>Competência: {detalhe.dados.competencia}</p><p>Quórum: {detalhe.dados.quorum_minimo || 'Não informado'}</p><p>Total de presentes: {detalhe.dados.total_presentes ?? 'Não informado'}</p>
     <p>Resultado: {detalhe.dados.resultado || 'Não informado'}</p>{detalhe.participantes.map(p => <p key={p.pessoa_id}>{p.retrato.nome} · {p.presente ? 'Presente' : 'Ausente'} · {p.papeis.join(', ')}</p>)}
-    {contexto.pode_preparar && contexto.registro_livro !== false && <Button variant="outline" onClick={() => abrir(detalhe)}>Editar reunião</Button>}
+    {(podeEditarReuniao || podeCriarAta || podeConvocar || detalhe.convocacao_em_curso) && <section className="space-y-2 border-t pt-3" aria-label="Ações">
+      <h4 className="font-medium">Ações</h4>
+      <div className="flex flex-wrap items-center gap-2">
+        {podeEditarReuniao && <Button variant="outline" onClick={() => abrir(detalhe)}>Editar reunião</Button>}
+        {detalhe.convocacao_em_curso && <ConvocacaoEmCurso contexto={contexto.id} edital={detalhe.convocacao_em_curso}/>}
+        {podeConvocar && <Button onClick={() => selecionar('convocar')}>{detalhe.convocacoes?.length ? 'Gerar reconvocação' : 'Gerar convocação'}</Button>}
+        {podeCriarAta && <EscolherModeloAta key={detalhe.id} opcoes={modelosDeAtaParaReuniao(modelos, contexto)}
+          aoConfirmar={modelo => abrirEditor('documentos', 'novo', { reuniao: detalhe.id, modelo })}/>}
+      </div>
+    </section>}
   </section><DocumentosReuniao key={detalhe.id} reuniao={detalhe.id} contexto={contexto} identidade={identidade}/></div> })
   if (detalhe && contexto.tipo === 'ASSEMBLEIA_GERAL' && aba === 'assembleia') abas.push({ id: 'assembleia', nome: 'Presença e mesa',
     conteudo: <PreparacaoAssembleia key={detalhe.id} reuniao={detalhe} identidade={identidade}/> })
@@ -118,4 +130,28 @@ export function ReunioesContexto({ contexto, identidade, modelos = [], acoes }: 
   return <>{!['lista', 'consulta'].includes(tela.id) && <header className="flex flex-wrap items-center justify-between gap-3">
     <h3 className="font-semibold">{tela.nome}</h3><Button type="button" variant="outline" onClick={() => detalhe ? selecionar('consulta') : fechar()}><ICONES.voltar aria-hidden="true"/>Voltar</Button>
   </header>}{tela.conteudo}</>
+}
+
+function EscolherModeloAta({ opcoes, aoConfirmar }: { opcoes: ReturnType<typeof modelosDeAtaParaReuniao>; aoConfirmar: (modelo: string) => void }) {
+  const [modelo, escolher] = useState('')
+  return <Dialog onOpenChange={aberto => { if (aberto) escolher(opcoes.length === 1 ? opcoes[0].id : '') }}>
+    <DialogTrigger asChild><Button type="button" variant="outline">Criar ata da reunião</Button></DialogTrigger>
+    <DialogContent>
+      <DialogTitle>Criar ata da reunião</DialogTitle>
+      <DialogDescription>{opcoes.length ? 'Escolha o modelo para abrir o editor com os dados da reunião.' : 'Nenhum modelo de ata publicado está disponível para sua conta neste contexto.'}</DialogDescription>
+      {opcoes.length > 0 && <form className="space-y-4" onSubmit={e => {
+        e.preventDefault()
+        if (opcoes.some(opcao => opcao.id === modelo)) aoConfirmar(modelo)
+      }}>
+        <Escolha label="Modelo de ata" value={modelo} onChange={escolher}>
+          <option value="">Selecione um modelo</option>
+          {opcoes.map(opcao => <option key={opcao.id} value={opcao.id}>{opcao.nome} — v{opcao.numero}</option>)}
+        </Escolha>
+        <DialogFooter>
+          <DialogClose asChild><Button type="button" variant="outline">Cancelar</Button></DialogClose>
+          <Button type="submit" disabled={!modelo}>Abrir editor</Button>
+        </DialogFooter>
+      </form>}
+    </DialogContent>
+  </Dialog>
 }

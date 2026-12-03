@@ -1,4 +1,4 @@
-vi.mock('../hooks/use-navegacao', () => ({ useNavegacao: () => ({ data: { permissoes: {secretaria:['view'], 'campos-secretaria':['view','create','edit'], 'vinculos-documentais':['view','edit'], pessoas:['view']} }, isPending: false }) }))
+vi.mock('../hooks/use-navegacao', () => ({ useNavegacao: () => ({ data: { permissoes: {secretaria:['view'], 'campos-secretaria':['view','create','edit'], 'locais-reuniao':['view','create','edit','delete'], 'vinculos-documentais':['view','edit'], pessoas:['view']} }, isPending: false }) }))
 import { novaPagina } from '../api/pagina'
 import EditorSecretariaPage from '../pages/secretaria/editor/EditorSecretariaPage'
 import { createMemoryRouter, RouterProvider } from 'react-router'
@@ -112,6 +112,38 @@ describe('Reuniões na ficha do órgão', () => {
     montar()
     await screen.findByRole('tab', { name: 'Documentos' })
     expect(screen.queryByRole('tab', { name: 'Reuniões' })).toBeNull()
+  })
+  it('edita e exclui um local pela lista e mostra quando uma minuta impede a exclusão', async () => {
+    let local = { id: 'sala', revisao: 1, descritivo: 'Sala do Conselho',
+      endereco_logradouro: 'Rua Central', endereco_numero: '100', endereco_complemento: '', endereco_bairro: '',
+      endereco_cidade: '', endereco_uf: '', endereco_cep: '', endereco_extenso: 'Rua Central, 100',
+      endereco_declarativo: '', declarativo_personalizado: '', extenso_personalizado: '' }
+    const locais = vi.spyOn(secretariaApi, 'locais').mockResolvedValue([local])
+    const editar = vi.spyOn(secretariaApi, 'editarLocal').mockImplementation(async () => {
+      local = { ...local, revisao: 2, endereco_numero: '120', endereco_extenso: 'Rua Central, 120' }
+      locais.mockResolvedValue([local])
+      return { id: local.id, revisao: local.revisao }
+    })
+    const excluir = vi.spyOn(secretariaApi, 'excluirLocal')
+      .mockRejectedValueOnce(new Error('Este local é usado como campo em um documento em edição.'))
+      .mockImplementation(async () => { locais.mockResolvedValue([]); return { id: local.id, revisao: 3 } })
+    montar(Perfil.COMUM, '/orgaos?orgao=assembleia')
+    fireEvent.click(await screen.findByRole('button', { name: 'Configuração e cadastro' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Editar local Sala do Conselho' }))
+    const edicao = await screen.findByRole('dialog', { name: 'Editar local de reunião' })
+    fireEvent.change(within(edicao).getByLabelText('Número'), { target: { value: '120' } })
+    fireEvent.click(within(edicao).getByRole('button', { name: 'Salvar local' }))
+    await screen.findByText('Rua Central, 120')
+    expect(editar).toHaveBeenCalledWith('sala', expect.objectContaining({ revisao: 1, local: expect.objectContaining({ endereco_numero: '120' }) }))
+    fireEvent.click(screen.getByRole('button', { name: 'Excluir local Sala do Conselho' }))
+    const confirmacao = await screen.findByRole('dialog', { name: 'Excluir local de reunião' })
+    const confirmar = within(confirmacao).getByRole('button', { name: 'Excluir local' })
+    expect(excluir).not.toHaveBeenCalled()
+    fireEvent.click(confirmar)
+    expect((await within(confirmacao).findByRole('alert')).textContent).toContain('documento em edição')
+    expect(excluir).toHaveBeenLastCalledWith('sala', { revisao: 2, idempotencia: expect.any(String) })
+    fireEvent.click(confirmar)
+    await screen.findByText('Nenhum local cadastrado.')
   })
   it('redireciona o link anterior do Acervo para o órgão e preserva a reunião', async () => {
     vi.spyOn(secretariaApi, 'reuniao').mockResolvedValue({ id: 'r-antiga', contexto_id: 'ctx', data: '2026-11-22', modalidade: 'AGO', revisao: 1, participantes: [],
@@ -331,7 +363,8 @@ describe('E04: interface da secretaria', () => {
     montar(Perfil.COMUM, origem === 'ficha' ? '/orgaos?orgao=assembleia&secao=reunioes' : '/acervo')
     if (origem === 'ficha') {
       fireEvent.click(await screen.findByRole('button', { name: 'Consultar' }))
-      fireEvent.click(await screen.findByRole('button', { name: 'Gerar convocação' }))
+      const acoes = await screen.findByRole('region', { name: /^Ações$/ })
+      fireEvent.click(await within(acoes).findByRole('button', { name: 'Gerar convocação' }))
     } else {
       fireEvent.click(await screen.findByRole('button', { name: 'Criar edital' }))
       await screen.findByRole('option', { name: /Salão/ })
@@ -341,6 +374,47 @@ describe('E04: interface da secretaria', () => {
     await screen.findByRole('button', { name: 'Voltar ao Acervo Documental' })
     expect(criar).toHaveBeenCalledWith(expect.objectContaining({ contexto_id: contexto.id, retomar_convocacao: true,
       versao: expect.objectContaining({ reuniao_id: reuniao.id, modelo_versao_id: edital.versoes[0].id }) }))
+  })
+  it('reúne as ações e abre a ata no editor com o modelo escolhido e os campos da reunião', async () => {
+    const reuniao = { id: 'reuniao-ata', contexto_id: 'ctx', data: '2027-01-10', modalidade: 'AGO' as const, revisao: 1, participantes: [],
+      dados: { data: '2027-01-10', modalidade: 'AGO' as const, situacao: 'AGENDADA' as const, local: 'Salão', restrito: false, inicio: null, fim: null,
+        pauta: 'Visitas', competencia: '', universo_informado: 0, quorum_minimo: 0, quorum_conferido: false, fundamento_quorum: '', resultado: '', participantes: [] } }
+    vi.spyOn(secretariaApi, 'reuniao').mockResolvedValue(reuniao)
+    vi.mocked(secretariaApi.reunioes).mockResolvedValue([reuniao])
+    const pagina = novaPagina()
+    pagina.corpo = [{ tipo: 'paragrafo', alinhamento: 'esquerda', trechos: [{ tipo: 'campo', campo_id: 'data-reuniao', apresentacao: 'individual' }] }]
+    const ata = { ...modelo.versoes[0], numero: 2, id: 'ata-v2', tipo: 'ATA' as const, finalidade: 'ATA_AGO',
+      configuracao: { ...modelo.versoes[0].configuracao, composicao_padrao: pagina,
+        definicoes: { 'data-reuniao': { nome: 'Data prevista da reunião', origem: 'data_prevista_reuniao' as const, tipo: 'data' as const, multiplo: false } } } }
+    vi.mocked(secretariaApi.modelos).mockResolvedValue([
+      modelo,
+      { ...modelo, id: 'ata', nome: 'Ata da assembleia', estado: 'PUBLICADO', versoes: [{ ...ata, id: 'ata-v1', numero: 1 }, ata] },
+      { ...modelo, id: 'rascunho', nome: 'Ata em edição', estado: 'EM_EDICAO', versoes: [{ ...ata, id: 'ata-rascunho' }] },
+      { ...modelo, id: 'restrita', nome: 'Ata sem permissão', permissoes: { criar: false, preparar: false }, versoes: [{ ...ata, id: 'ata-restrita' }] },
+    ])
+    vi.mocked(secretariaApi.previaPreparacao).mockImplementation(async (_, versao) => ({ ...respostaFontes(versao), valores: {
+      'data-reuniao': { tipo: 'data', multiplo: false, valor: reuniao.data, origem: { tipo: 'sistema', chave: 'data_prevista_reuniao', cadastro: 'reuniao', registro_id: reuniao.id }, ajustado_manualmente: false },
+    } }))
+    const criar = vi.spyOn(secretariaApi, 'criarDocumento').mockResolvedValue({ id: 'doc' })
+    montar(Perfil.COMUM, '/orgaos?orgao=assembleia&secao=reunioes&reuniao=' + reuniao.id)
+    const acoes = await screen.findByRole('region', { name: /^Ações$/ })
+    expect(screen.getByText('Realização').compareDocumentPosition(acoes) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(within(acoes).getByRole('button', { name: 'Editar reunião' })).toBeTruthy()
+    fireEvent.click(within(acoes).getByRole('button', { name: 'Criar ata da reunião' }))
+    const modal = await screen.findByRole('dialog', { name: 'Criar ata da reunião' })
+    const selecionar = within(modal).getByLabelText('Modelo de ata') as HTMLSelectElement
+    expect([...selecionar.options].map(opcao => opcao.value)).toEqual(['', ata.id])
+    fireEvent.click(within(modal).getByRole('button', { name: 'Abrir editor' }))
+    const folha = await screen.findByRole('region', { name: 'Página de trabalho' })
+    await within(folha).findByText('10/01/2027')
+    expect((screen.getByLabelText('Modelo e versão') as HTMLSelectElement).value).toBe(ata.id)
+    expect((screen.getByLabelText('Reunião da ata') as HTMLSelectElement).value).toBe(reuniao.id)
+    expect(secretariaApi.previaPreparacao).toHaveBeenCalledWith(contexto.id, expect.objectContaining({
+      modelo_versao_id: ata.id, reuniao_id: reuniao.id, conteudo: expect.objectContaining({ composicao: pagina }),
+    }), false, 'criar', false)
+    expect(criar).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'Preparar ata' }))
+    await waitFor(() => expect(criar).toHaveBeenCalledWith(expect.objectContaining({ versao: expect.objectContaining({ reuniao_id: reuniao.id, modelo_versao_id: ata.id }) })))
   })
   it('muda de órgão na aba Reuniões e renumera os itens com seus proponentes', async () => {
     const conselho: ContextoSecretaria = { ...contexto, id: 'conselho', nome: 'Conselho', tipo: 'ORGAO', orgao_id: 'orgao', orgao: { tipo: 'CONSELHO', constituicao: 'OFICIAL' } }
@@ -473,10 +547,15 @@ describe('E04: interface da secretaria', () => {
     vi.mocked(secretariaApi.documento).mockResolvedValue(d)
     const carregarReuniao = vi.spyOn(secretariaApi, 'reuniao')
     montar(Perfil.ADMINISTRADOR, '/acervo/ctx/documentos/doc')
-    const arquivo = await screen.findByRole('link', { name: 'Abrir PDF expedido' })
-    expect(arquivo.getAttribute('href')).toContain('/assinaturas/v1/arquivos/final')
-    expect(screen.getByRole('link', { name: 'Baixar manifesto de expedição' })).toBeDefined()
-    expect(screen.getByRole('link', { name: 'Baixar digitalização original' })).toBeDefined()
+    const acoes = await screen.findByRole('group', { name: 'Ações do documento' })
+    const arquivo = await within(acoes).findByRole('link', { name: 'Abrir PDF expedido' })
+    expect(arquivo.getAttribute('href')).toMatch(/\/assinaturas\/v1\/arquivos\/final\?visualizacao=pdf$/)
+    fireEvent.keyDown(within(acoes).getByRole('button', { name: 'Escolher ação de arquivo' }), { key: 'Enter' })
+    const menu = await screen.findByRole('menu')
+    expect(within(menu).getByRole('menuitemradio', { name: 'Baixar digitalização original' })).toBeDefined()
+    fireEvent.click(within(menu).getByRole('menuitemradio', { name: 'Baixar manifesto de expedição' }))
+    expect((await within(acoes).findByRole('link', { name: 'Baixar manifesto de expedição' })).getAttribute('href'))
+      .toMatch(/\/assinaturas\/v1\/arquivos\/manifesto$/)
     expect(screen.getByText(/10\/01\/2026.*22:30.*America\/Sao_Paulo/)).toBeDefined()
     expect(screen.getByText('Templo antigo')).toBeDefined()
     expect(screen.getByText('004/2026/ANT · v1')).toBeDefined()

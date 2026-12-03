@@ -13,6 +13,7 @@ import { Button } from '../../../components/ui/button'
 import { Dialog, DialogContent, DialogTitle } from '../../../components/ui/dialog'
 import { ModeloForm } from '../ModeloForm'
 import { DocumentoForm } from '../DocumentoForm'
+import { modelosDeAtaParaReuniao } from '../modelos-ata'
 import { LeituraEstrutura } from '../Compositor'
 import { AtaLegadaLeitura } from '../AtaLegadaForm'
 import { TramitacaoDocumento } from '../TramitacaoDocumento'
@@ -216,7 +217,12 @@ function Conteudo({ contexto, identidade, id, entidade, sessao }: {
   if (preparandoTermo && previaTermo.isError && !previaTermo.data) return <section className="surface space-y-3"><p role="alert">{previaTermo.error.message}</p><Button onClick={() => void previaTermo.refetch()}>Tentar novamente</Button><Button variant="outline" onClick={sessao.voltar}>Voltar ao Acervo Documental</Button></section>
   if (preparandoTermo && !previaTermo.data) return aviso('Carregando os dados do livro e os responsáveis pelo termo…')
   if (reuniaoId && reuniao.data?.contexto_id !== contexto.id) return aviso('Reunião indisponível neste contexto.')
-  return <DocumentoForm recuperarAcesso={recuperarAcesso} reuniaoInicial={reuniao.data} key={id + ':' + salvandoRevisao} contexto={contexto} identidade={identidade} modelos={modelos.data ?? []} documento={d}
+  const ataDaReuniao = !!reuniaoId && !!candidato
+  const modeloAta = ataDaReuniao ? modelosDeAtaParaReuniao(modelos.data ?? [], contexto).find(m => m.id === candidato) : undefined
+  if (ataDaReuniao && contexto.registro_livro === false && reuniao.data?.mesa_atual_id) return aviso('A redação desta ata está com a mesa da reunião.')
+  if (ataDaReuniao && !modeloAta) return aviso('O modelo de ata selecionado está indisponível para esta conta.')
+  return <DocumentoForm recuperarAcesso={recuperarAcesso} reuniaoInicial={reuniao.data} modeloInicial={modeloAta}
+    key={[id, salvandoRevisao, reuniaoId, modeloAta?.id].join(':')} contexto={contexto} identidade={identidade} modelos={modelos.data ?? []} documento={d}
     novoTermo={l && finalidade ? { livro: l, finalidade, ...previaTermo.data } : undefined} atualizarModelos={() => void modelos.refetch()} sessao={sessao}
     destino={busca.get('campo') ?? undefined} documentos={documentos.data ?? []} pessoas={pessoas.data ?? []} cargos={cargos.data ?? []}
     conferir={d ? revisao => navegar(caminhoEditor(contexto.id, entidade, id, { painel: 'tramitacao' }), { replace: true, state: { ...local.state, revisaoSalva: revisao } }) : undefined}

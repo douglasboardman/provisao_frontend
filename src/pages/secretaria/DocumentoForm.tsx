@@ -20,7 +20,7 @@ import { SeletorPessoa } from '../../components/shared/SeletorPessoa'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Button } from '../../components/ui/button'
-import { nomeModalidade, secretariaApi, numeroDocumento, finalidadeTermo, livrosHabilitados, nomeLivro, politicaLivro, type EstadoLivro, type ReuniaoSecretaria, type ContextoSecretaria, type ModeloDocumento, type DocumentoResumo, type DocumentoDetalhe, type VersaoInput } from '../../api/secretaria'
+import { nomeModalidade, secretariaApi, numeroDocumento, finalidadeTermo, livrosHabilitados, nomeLivro, politicaLivro, type EstadoLivro, type ReuniaoSecretaria, type ContextoSecretaria, type ModeloDocumento, type ModeloVersao, type DocumentoResumo, type DocumentoDetalhe, type VersaoInput } from '../../api/secretaria'
 import { Area, Campo, CampoPapeis, Escolha, Check, Salvar, hoje, useComando } from './formulario'
 import { Compositor, LeituraEstrutura, textoComCampos } from './Compositor'
 import type { NovoTermo } from './LivrosContexto'
@@ -28,15 +28,33 @@ import { EditarResolucoes, prepararResolucoes } from './ResolucoesDocumento'
 
 const camposLivro = new Set(['NUMERO_LIVRO', 'CAPACIDADE_FOLHAS', 'TITULAR', 'SERIE_LIVRO', 'MODALIDADE_LIVRO'])
 const camposEncerramento = new Set(['FOLHAS_UTILIZADAS', 'PAGINAS_UTILIZADAS', 'TOTAL_ATAS', 'SALDO_FOLHAS', 'SALDO_FACES', 'INTERVALO_REGISTROS', 'MOTIVO_ENCERRAMENTO'])
-export function DocumentoForm({ contexto, documento, reuniaoInicial, retificar = false, modelos, atualizarModelos, documentos, pessoas, cargos, pronto, identidade, novoTermo, conferir, destino, sessao, recuperarAcesso }: {
-  recuperarAcesso?: () => void; sessao?: SessaoEditor; reuniaoInicial?: ReuniaoSecretaria;
+function incluirAnexosDaEstrutura(estrutura: VersaoInput['conteudo']['estrutura'], anexos: VersaoInput['conteudo']['anexos'] = []) {
+  for (const bloco of Object.values(estrutura ?? {}).flat()) {
+    if (bloco.tipo === 'IMAGEM' && !anexos.some(a => a.arquivo_id === bloco.arquivo_id)) anexos.push({ arquivo_id: bloco.arquivo_id, nome: bloco.descricao || 'Imagem do modelo' })
+  }
+  return anexos
+}
+
+export function DocumentoForm({ contexto, documento, reuniaoInicial, modeloInicial, retificar = false, modelos, atualizarModelos, documentos, pessoas, cargos, pronto, identidade, novoTermo, conferir, destino, sessao, recuperarAcesso }: {
+  recuperarAcesso?: () => void; sessao?: SessaoEditor; reuniaoInicial?: ReuniaoSecretaria; modeloInicial?: ModeloVersao;
   conferir?: (revisao: number) => void; destino?: string; contexto: ContextoSecretaria; documento?: DocumentoDetalhe; identidade?: string; novoTermo?: NovoTermo; retificar?: boolean; modelos: ModeloDocumento[]; atualizarModelos: () => void; documentos: DocumentoResumo[]; pessoas: { id: string; nome_completo: string }[]; cargos: { id: string; nome: string }[]; pronto: (id: string) => void
 }) {
   const preparando = !documento && !novoTermo && contexto.editor_pagina !== false
   const [editarPreparacao, abrirPagina] = useState(false)
   const [revisaoInicial] = useState(documento?.revisao)
   const atual = documento?.versoes.find(v => v.numero === documento.versao_atual)
-  const [v, set] = useState<VersaoInput>(atual ? { modelo_versao_id: atual.modelo_versao_id ?? '', livro_id: atual.livro_id, reuniao_id: atual.reuniao_id, motivador_id: atual.motivador_id, assunto: atual.assunto, data_documento: atual.data_documento.slice(0, 10), conteudo: atual.conteudo, resolucoes: prepararResolucoes(atual.resolucoes) } : novoTermo?.previa?.versao ?? novoTermo?.versaoEncerramento ?? { modelo_versao_id: '', ...(novoTermo ? { livro_id: novoTermo.livro.id } : {}), reuniao_id: reuniaoInicial?.id ?? null, motivador_id: null, assunto: novoTermo?.finalidade === 'TERMO_ABERTURA' ? 'Abertura do livro de atas' : novoTermo ? 'Encerramento do livro de atas' : reuniaoInicial ? 'Ata de ' + nomeModalidade(contexto, reuniaoInicial.modalidade) : '', data_documento: reuniaoInicial?.data.slice(0,10) ?? hoje(), conteudo: { teor: '', campos: {}, arrolados: [], anexos: [] } })
+  const [v, set] = useState<VersaoInput>(() => {
+    if (atual) return { modelo_versao_id: atual.modelo_versao_id ?? '', livro_id: atual.livro_id, reuniao_id: atual.reuniao_id, motivador_id: atual.motivador_id, assunto: atual.assunto, data_documento: atual.data_documento.slice(0, 10), conteudo: atual.conteudo, resolucoes: prepararResolucoes(atual.resolucoes) }
+    const estrutura = modeloInicial?.configuracao.estrutura_padrao
+    const composicao = modeloInicial?.configuracao.composicao_padrao ?? (modeloInicial && preparando && !estrutura ? novaPagina() : undefined)
+    return novoTermo?.previa?.versao ?? novoTermo?.versaoEncerramento ?? {
+      modelo_versao_id: modeloInicial?.id ?? '', ...(novoTermo ? { livro_id: novoTermo.livro.id } : {}),
+      reuniao_id: reuniaoInicial?.id ?? null, motivador_id: null,
+      assunto: novoTermo?.finalidade === 'TERMO_ABERTURA' ? 'Abertura do livro de atas' : novoTermo ? 'Encerramento do livro de atas' : reuniaoInicial ? 'Ata de ' + nomeModalidade(contexto, reuniaoInicial.modalidade) : '',
+      data_documento: reuniaoInicial?.data.slice(0, 10) ?? hoje(),
+      conteudo: { teor: '', campos: {}, arrolados: [], anexos: incluirAnexosDaEstrutura(estrutura), estrutura, composicao },
+    }
+  })
   const [inicial] = useState(v)
   const form = useRef<HTMLFormElement>(null)
   const aposSalvar = useRef(false)
@@ -77,6 +95,7 @@ export function DocumentoForm({ contexto, documento, reuniaoInicial, retificar =
   const [paginaLivros, setPaginaLivros] = useState(0)
   const modelo = todasVersoes.find(m => m.id === v.modelo_versao_id)
   const prepararAta = !documento && !novoTermo && (!!reuniaoInicial || modelo?.tipo === 'ATA')
+  const ataNoEditor = prepararAta && !!modeloInicial && !!modelo
   const politicaReuniao = modelo?.tipo === 'ATA' ? 'OBRIGATORIO' : modelo?.configuracao.vinculo_reuniao ?? (modelo?.finalidade === 'CONVOCACAO' ? 'OPCIONAL' : 'NAO_PERMITE')
   const usaReuniao = !!modelo && politicaReuniao !== 'NAO_PERMITE'
   const soMinuta = modelo?.permissoes?.criar === false && modelo.permissoes.preparar
@@ -89,7 +108,7 @@ export function DocumentoForm({ contexto, documento, reuniaoInicial, retificar =
   const naPagina = reunioes.find(r => r.id === v.reuniao_id)
   const vinculada = useQuery({ queryKey: ['secretaria', identidade, contexto.id, 'reuniao-vinculada', v.reuniao_id],
     queryFn: () => secretariaApi.reuniao(v.reuniao_id!), enabled: !!v.reuniao_id && !naPagina && usaReuniao, gcTime: 0 })
-  const reuniao = naPagina ?? vinculada.data
+  const reuniao = reuniaoInicial ?? naPagina ?? vinculada.data
   const termo = finalidadeTermo(modelo?.finalidade) ? modelo?.finalidade : undefined
   const campoAutomatico = (k: string) => !!termo && (camposLivro.has(k) || (termo === 'TERMO_ABERTURA' && ['NOME_PREPARADOR','NOME_SECRETARIO_LIVRO','TITULAR_LIVRO','CAPACIDADE_FOLHAS_LIVRO'].includes(k)) || (termo === 'TERMO_ENCERRAMENTO' && camposEncerramento.has(k)))
   const politica = modelo ? politicaLivro(modelo.configuracao) : 'NAO_PERMITE'
@@ -230,7 +249,7 @@ export function DocumentoForm({ contexto, documento, reuniaoInicial, retificar =
       if (botao) form.current?.requestSubmit(botao)
     }
   }}>{exigeGravacao ? 'Salvar e conferir tramitação' : 'Conferir tramitação'}</button>
-  const folha = (!preparando || editarPreparacao) && pagina && <div id="teor" tabIndex={-1}><EditorPagina enviarImagem={imagensPagina.enviar} mostrarEstadoLocal={!sessao} imagemUrl={imagemUrl} definicoes={modelo?.configuracao.definicoes} procedencias={procedencias}
+  const folha = (!preparando || editarPreparacao || ataNoEditor) && pagina && <div id="teor" tabIndex={-1}><EditorPagina enviarImagem={imagensPagina.enviar} mostrarEstadoLocal={!sessao} imagemUrl={imagemUrl} definicoes={modelo?.configuracao.definicoes} procedencias={procedencias}
     acoesDocumento={sessao && menu ? <button type="button" onClick={() => {
       const alvo = document.getElementById('conferir-minuta')
       if (alvo) { flushSync(() => revelarCampo(alvo)); alvo.focus() }
@@ -256,7 +275,7 @@ export function DocumentoForm({ contexto, documento, reuniaoInicial, retificar =
       : fontes.conferida && resolvida && <ArtefatosDocumento contexto={contexto} identidade={identidade ?? ''}
           documento={documento} versaoId={atual.id} impressaoEsperada={resolvida.impressao.sha256}/>)}
   </>
-  const editorClassico = !preparando && !pagina && <div className="doc-sheet space-y-4">
+  const editorClassico = (!preparando || ataNoEditor) && !pagina && <div className="doc-sheet space-y-4">
     {contexto.editor_pagina !== false && !pagina && !v.conteudo.estrutura && <Button type="button" variant="outline" onClick={() => set(s => ({ ...s, conteudo: { ...s.conteudo, composicao: novaPagina(s.conteudo.teor), teor: '' } }))}>Usar editor de página</Button>}
     {!pagina && <div id="teor"><Area label="Teor" value={v.conteudo.teor} onChange={s => conteudo('teor', s)} required={false} /></div>}
     {!pagina && !v.conteudo.estrutura && <Button type="button" variant="outline" onClick={() => conteudo('estrutura', { cabecalho: [], corpo: [], rodape: [] })}>Adicionar compositor estruturado</Button>}
@@ -289,11 +308,7 @@ export function DocumentoForm({ contexto, documento, reuniaoInicial, retificar =
         const estrutura = substituirModelo ? escolhido?.configuracao.estrutura_padrao : atual.conteudo.estrutura
         const arquivosAnteriores = Object.values(inicial ?? {}).flat().filter(b => b.tipo === 'IMAGEM').map(b => b.arquivo_id)
         const anexos = atual.conteudo.anexos.filter(a => !substituirModelo || !arquivosAnteriores.includes(a.arquivo_id))
-        if (substituirModelo) {
-          for (const bloco of Object.values(estrutura ?? {}).flat()) {
-            if (bloco.tipo === 'IMAGEM' && !anexos.some(a => a.arquivo_id === bloco.arquivo_id)) anexos.push({ arquivo_id: bloco.arquivo_id, nome: bloco.descricao || 'Imagem do modelo' })
-          }
-        }
+        if (substituirModelo) incluirAnexosDaEstrutura(estrutura, anexos)
         return {
           ...atual, modelo_versao_id: s,
           livro_id: novoTermo || termo || escolhido?.configuracao.perfil === modelo?.configuracao.perfil ? atual.livro_id : null,
@@ -306,7 +321,7 @@ export function DocumentoForm({ contexto, documento, reuniaoInicial, retificar =
           })) },
         }
       })
-    }}><option value="">Selecione um modelo</option>{todasVersoes.map(m => <option key={m.id} value={m.id}>{m.nome} — v{m.numero}{m.permissoes && !m.permissoes.criar && m.permissoes.preparar ? ' · Preparar minuta' : ''}</option>)}</Escolha>
+    }}><option value="" disabled={!!modeloInicial}>Selecione um modelo</option>{todasVersoes.map(m => <option key={m.id} value={m.id}>{m.nome} — v{m.numero}{m.permissoes && !m.permissoes.criar && m.permissoes.preparar ? ' · Preparar minuta' : ''}</option>)}</Escolha>
     {!documento && contexto.editor_pagina === false && <p>Novos documentos usam o formulário anterior neste contexto. Selecione uma versão de modelo nesse formato.</p>}
     {preparando && !todasVersoes.length && <p>Nenhum modelo disponível para criar documentos neste contexto.</p>}
   </div>
@@ -446,7 +461,7 @@ export function DocumentoForm({ contexto, documento, reuniaoInicial, retificar =
       <Button type="button" variant="outline" onClick={() => window.location.reload()}>Recarregar documento</Button>}
     {preparando && enviar.error instanceof ApiRequestError && enviar.error.statusCode === 409 && <Button type="button" variant="outline" onClick={atualizarModelos}>Atualizar modelos</Button>}
   </>
-  const preparacaoAta = prepararAta ? <div className="surface mx-auto my-6 max-w-2xl space-y-4">
+  const preparacaoAta = prepararAta && !ataNoEditor ? <div className="surface mx-auto my-6 max-w-2xl space-y-4">
     {selecionarModelo}
     {modelo && <>{seletorReuniao}
       {contexto.pode_classificar_ata && !reuniaoInicial?.dados.restrito && <Check label="Ata restrita" checked={restrito} onChange={classificarMinuta}/>}

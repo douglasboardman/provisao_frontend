@@ -3,6 +3,7 @@ import { useMutation, useQuery } from '@tanstack/react-query'
 import { Link, useSearchParams } from 'react-router'
 import { ApiRequestError } from '../../api/client'
 import { assinaturasApi, dataAssinatura, modalidadeLabel, verificacaoUrl, type ConviteAssinatura } from '../../api/assinaturas'
+import { DetalhesAutenticacao } from '../../components/shared/DetalhesAutenticacao'
 import { Button } from '../../components/ui/button'
 import { Input } from '../../components/ui/input'
 import { Area, Check } from '../secretaria/formulario'
@@ -70,9 +71,12 @@ function LeituraConvite({ convite: c, token, atualizar }: { convite: ConviteAssi
     <div><p className="font-medium">{c.assunto}</p><p>Documento {c.numero} · Versão {c.versao}</p><p>Convite de {c.nome}</p></div>
     {estado === 'ASSINADO' && <section className="space-y-2" aria-label="Comprovante de assinatura">
       <p role="status">Assinatura eletrônica registrada{c.assinatura_em && ` em ${dataAssinatura(c.assinatura_em, c.fuso_iana)} (${c.fuso_iana})`}.</p>
-      <p className="break-all text-xs">SHA-256 do manifesto aceito {c.manifesto_sha256}</p>
       {c.codigo ? <Link className="underline" to={verificacaoUrl(c.codigo)}>Verificar documento expedido</Link>
         : <Button variant="outline" onClick={atualizar}>Consultar situação da expedição</Button>}
+      <div><DetalhesAutenticacao campos={[
+        { rotulo: 'SHA-256 do manifesto aceito', valor: c.manifesto_sha256 },
+        { rotulo: 'SHA-256 da matriz aprovada', valor: c.matriz_sha256 },
+      ]} /></div>
     </section>}
     {estado === 'RECUSADO' && <p role="status">Recusa registrada.</p>}
     {estado === 'PENDENTE' && <>
@@ -80,7 +84,6 @@ function LeituraConvite({ convite: c, token, atualizar }: { convite: ConviteAssi
       {c.anexos.length > 0 && <ul className="space-y-2" aria-label="Anexos da versão">{c.anexos.map(a => <li key={a.id}>
         <Button type="button" variant="outline" disabled={baixar.isPending} onClick={() => baixar.mutate(a)}>Baixar {a.nome}</Button>
       </li>)}</ul>}
-      <p className="break-all text-xs">SHA-256 da matriz {c.matriz_sha256}</p>
       {baixar.error && <p role="alert" className="text-destructive">{baixar.error.message}</p>}
       {decidir.error && <p role="alert" className="text-destructive">{decidir.error.message}</p>}
       {recusa ? <form className="space-y-2" onSubmit={ev => { ev.preventDefault(); decidir.mutate('RECUSAR') }}>
@@ -116,11 +119,13 @@ export function VerificacaoAssinaturaPage() {
     </form>
     {valido && consulta.isPending && <p role="status">Verificando original arquivado…</p>}
     {consulta.isError && <p role="alert">{consulta.error.message}</p>}
-    {consulta.data && <div className="space-y-1" role="status">
-      <p className="font-semibold">{consulta.data.estado === 'ANULADO' ? 'Documento anulado' : 'Original arquivado íntegro'}</p>
-      <p>Modalidade {modalidadeLabel[consulta.data.modalidade].toLowerCase()}</p>
-      <p>Expedição em {dataAssinatura(consulta.data.expedido_em, 'UTC')} UTC</p>
-      <p className="break-all text-xs">SHA-256 da via expedida {consulta.data.sha256}</p>
+    {consulta.data && <div className="space-y-2">
+      <div className="space-y-1" role="status">
+        <p className="font-semibold">{consulta.data.estado === 'ANULADO' ? 'Documento anulado' : 'Original arquivado íntegro'}</p>
+        <p>Modalidade {modalidadeLabel[consulta.data.modalidade].toLowerCase()}</p>
+        <p>Expedição em {dataAssinatura(consulta.data.expedido_em, 'UTC')} UTC</p>
+      </div>
+      <DetalhesAutenticacao campos={[{ rotulo: 'SHA-256 da via expedida', valor: consulta.data.sha256 }]} />
     </div>}
   </Portal>
 }

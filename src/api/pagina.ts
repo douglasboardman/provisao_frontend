@@ -19,8 +19,10 @@ export interface Paragrafo {
   estilo?: 'normal' | 'titulo' | 'subtitulo'
   trechos: Trecho[]
 }
+export type NumeracaoLinhas = 'continua' | 'por_pagina'
 export interface ConfigPagina {
   altura_minima_cm?: { cabecalho: number; rodape: number }
+  numeracao_linhas?: NumeracaoLinhas
   papel: 'A4'
   orientacao: 'retrato'
   fonte: Fonte
@@ -28,6 +30,7 @@ export interface ConfigPagina {
   margens_cm: { superior: number; inferior: number; esquerda: number; direita: number }
   espacamento_cm: Record<Regiao, { superior: number; inferior: number }>
 }
+export const margemMinimaParaNumerarLinhas = 1.5
 export type BlocoPagina = Paragrafo
   | { tipo: 'lista'; ordenada: boolean; itens: Paragrafo[][] }
   | { tipo: 'tabela'; primeira_linha_cabecalho: boolean; linhas: Paragrafo[][][] }

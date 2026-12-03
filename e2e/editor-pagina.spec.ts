@@ -74,6 +74,21 @@ test('edita a página do modelo, pagina o corpo, reabre e conserva o texto após
   await body.fill('Conteúdo do ofício')
   await page.getByRole('button', { name: 'Prévia', exact: true }).click()
   await expect(page.getByRole('button', { name: 'Negrito', exact: true })).toHaveCount(0)
+  const estiloSobra = await page.addStyleTag({ content: `
+    .pagina-regiao.corpo .ProseMirror[data-sobra]::after {
+      content: ''; position: absolute; left: 100%; top: 0; width: 6px; height: 1px;
+    }
+  ` })
+  // Reproduz a sobra horizontal observada no Firefox, mesmo em uma só coluna.
+  const previaInicial = page.locator('.pagina-regiao.corpo .ProseMirror:visible')
+  const sobra = await previaInicial.evaluate(async (corpo: HTMLElement) => {
+    corpo.dataset.sobra = ''
+    await new Promise<void>(pronto => requestAnimationFrame(() => requestAnimationFrame(() => pronto())))
+    return corpo.scrollWidth - corpo.parentElement!.clientWidth
+  })
+  expect(sobra).toBeGreaterThan(1)
+  await expect(page.locator('.pagina-navegacao:visible').getByRole('button', { name: 'Próxima' })).toBeDisabled()
+  await estiloSobra.evaluate(el => el.remove())
   await page.getByRole('button', { name: 'Editar', exact: true }).click()
   await expect(body).toHaveText('Conteúdo do ofício')
   await body.focus()
@@ -214,5 +229,36 @@ test('edita a página do modelo, pagina o corpo, reabre e conserva o texto após
   await expect(page.locator('.pagina-navegacao:visible').getByText('Página 2 de 2')).toBeVisible()
   await expect(notas).toContainText('3. Fonte final.')
   expect(Object.keys(edicao!.conteudo.composicao!.notas)).toHaveLength(3)
+  await page.getByRole('button', { name: 'Editar', exact: true }).click()
+  const numeracao = page.getByRole('button', { name: 'Numeração de linhas' })
+  const numeros = page.locator('.numeros-da-folha span:visible')
+  const navegacao = page.locator('.pagina-navegacao:visible')
+  await numeracao.click()
+  await page.getByRole('menuitemradio', { name: 'Sequência contínua' }).click()
+  await expect(numeros.first()).toHaveText('1')
+  await navegacao.getByRole('button', { name: 'Próxima' }).click()
+  await expect(navegacao.getByText('Página 2 de 2')).toBeVisible()
+  await expect.poll(async () => Number(await numeros.first().textContent())).toBeGreaterThan(1)
+  const distancia = await numeros.first().evaluate(numero => {
+    const corpo = numero.closest('.corpo')!
+    const folha = numero.closest('.pagina-folha')!
+    const zoom = folha.getBoundingClientRect().width / parseFloat(getComputedStyle(folha).width)
+    return (corpo.getBoundingClientRect().left - numero.getBoundingClientRect().right) / zoom * 2.54 / 96
+  })
+  expect(distancia).toBeCloseTo(.5, 2)
+  await numeracao.click()
+  await page.getByRole('menuitemradio', { name: 'Reiniciar a cada página' }).click()
+  await expect(numeros.first()).toHaveText('1')
+  await page.getByRole('button', { name: 'Salvar documento' }).click()
+  await expect(page.getByText('Minuta salva')).toBeVisible()
+  expect(edicao!.conteudo.composicao!.pagina.numeracao_linhas).toBe('por_pagina')
+  await page.getByRole('button', { name: 'Prévia', exact: true }).click()
+  await expect(numeros.first()).toHaveText('1')
+  await navegacao.getByRole('button', { name: 'Próxima' }).click()
+  await expect(numeros.first()).toHaveText('1')
+  await page.getByRole('button', { name: 'Editar', exact: true }).click()
+  await numeracao.click()
+  await page.getByRole('menuitemradio', { name: 'Sem numeração' }).click()
+  await expect(numeros).toHaveCount(0)
   expect(erros).toEqual([])
 })

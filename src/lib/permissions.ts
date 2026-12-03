@@ -4,6 +4,6 @@ export type Module =
   | "cat-receita" | "despesas" | "receitas" | "lancamentos" | "logs"
   | "regras-relacao-enum" | "secretaria" | "profissoes"
   | "tratamentos" | "solicitacoes-acesso" | "autorizacoes-financeiras" | "balanco-mensal" | "oficiais" | "orgaos"
-  | "perfis-atuacao" | "campos-secretaria" | "unidades" | "notificacoes-oficiais" | "vinculos-documentais"
+  | "perfis-atuacao" | "campos-secretaria" | "locais-reuniao" | "unidades" | "notificacoes-oficiais" | "vinculos-documentais"
 
 export type Action = "view" | "create" | "edit" | "delete"

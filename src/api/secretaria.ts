@@ -334,6 +334,7 @@ export const secretariaApi = {
   locais: () => apiClient.get<LocalReuniao[]>(`${base}/locais`),
   criarLocal: (d: unknown) => apiClient.post<ResultadoSecretaria>(`${base}/locais`, d),
   editarLocal: (id: string, d: unknown) => apiClient.patch<ResultadoSecretaria>(`${base}/locais/${encodeURIComponent(id)}`, d),
+  excluirLocal: (id: string, d: { revisao: number; idempotencia: string }) => apiClient.post<ResultadoSecretaria>(`${base}/locais/${encodeURIComponent(id)}/excluir`, d),
   criarReuniao: (d: unknown) => apiClient.post<ResultadoSecretaria>(`${base}/reunioes`, d),
   editarReuniao: (id: string, d: unknown) => apiClient.patch<ResultadoSecretaria>(`${base}/reunioes/${id}`, d),
   previaPreparacao: (contexto: string, versao: VersaoInput, restrito: boolean, acao: 'criar' | 'preparar', incluir_html = false) =>

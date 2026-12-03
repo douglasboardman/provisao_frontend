@@ -40,7 +40,7 @@ export function ConferirDecisao({ dados }: { dados: ReturnType<typeof useConfere
       <object className="h-96 w-full" aria-label="Documento para conferência" data={url} type="application/pdf"/>
       <a className="underline" href={url} target="_blank" rel="noreferrer">Abrir PDF para conferência</a>
       {!!previa.anexos.length && <details><summary>Anexos da revisão ({previa.anexos.length})</summary>
-        <ul>{previa.anexos.map(a => <li key={a.nome + a.sha256} className="break-all">{a.nome} · SHA-256 {a.sha256}</li>)}</ul></details>}
+        <ul>{previa.anexos.map(a => <li key={a.nome + a.sha256} className="break-words">{a.nome}</li>)}</ul></details>}
       <label className="flex items-center gap-2"><input type="checkbox" checked={!!dados.aceita}
         onChange={e => dados.aceitar(e.target.checked)}/>Conferi esta revisão do documento</label>
     </>}

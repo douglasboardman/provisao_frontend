@@ -4,6 +4,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from '../../com
 import { Button } from '../../components/ui/button'
 import { EstadoBrasil } from '../../types/enums'
 import { useLocaisReuniao } from '../../hooks/use-locais-reuniao'
+import { usePermissions } from '../../hooks/use-permissions'
 import { Area, Campo, Escolha, Salvar, useComando } from './formulario'
 
 const campos = {
@@ -41,11 +42,12 @@ function CadastroLocal({ local, concluir }: { local?: LocalReuniao; concluir: (i
 
 export function LocalDaReuniao({ reuniao, valor, alterar, efetivo = false }: { efetivo?: boolean; reuniao?: ReuniaoSecretaria; valor: string; alterar: (id: string) => void }) {
   const consulta = useLocaisReuniao()
+  const permissoes = usePermissions('locais-reuniao')
   const [modal, setModal] = useState<'novo' | 'editar' | null>(null)
   const locais = consulta.data ?? []
   const local = locais.find(l => l.id === valor)
   const idRegistrado = efetivo ? reuniao?.local_efetivo_id : reuniao?.local_id
-  const registrado = idRegistrado === valor ? (efetivo ? reuniao?.local_efetivo_retrato : reuniao?.local_retrato) : null
+  const registrado = idRegistrado === valor ? (efetivo ? reuniao?.local_efetivo_retrato : reuniao?.local_previsto?.endereco ?? reuniao?.local_retrato) : null
   const endereco = efetivo ? registrado ?? local : local ?? registrado
   return <div className="space-y-2">
     <Escolha label={efetivo ? "Local efetivo" : "Local previsto"} required={!efetivo} value={valor} onChange={alterar}>
@@ -58,8 +60,10 @@ export function LocalDaReuniao({ reuniao, valor, alterar, efetivo = false }: { e
     {endereco?.endereco_extenso && <p className="text-sm">{endereco.endereco_extenso}</p>}
     {endereco?.endereco_declarativo && <details className="text-sm"><summary>Redação declarativa</summary>{endereco.endereco_declarativo}</details>}
     {consulta.isError && <p role="alert">Falha ao carregar os locais. <button type="button" onClick={() => void consulta.refetch()}>Tentar novamente</button></p>}
-    <div className="flex gap-2"><Button type="button" variant="outline" onClick={() => setModal('novo')}>Cadastrar local</Button>
-      {local && <Button type="button" variant="outline" onClick={() => setModal('editar')}>Editar cadastro do local</Button>}</div>
+    {(permissoes.canCreate || (permissoes.canEdit && local)) && <div className="flex flex-wrap gap-2">
+      {permissoes.canCreate && <Button type="button" variant="outline" onClick={() => setModal('novo')}>Cadastrar local</Button>}
+      {permissoes.canEdit && local && <Button type="button" variant="outline" onClick={() => setModal('editar')}>Editar cadastro do local</Button>}
+    </div>}
     <Dialog open={modal !== null} onOpenChange={aberto => { if (!aberto) setModal(null) }}>
       {modal && <ConteudoCadastroLocal local={modal === 'editar' ? local : undefined} concluir={id => { alterar(id); setModal(null) }}/>}
     </Dialog>

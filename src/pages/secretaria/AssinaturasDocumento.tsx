@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { assinaturasApi, dataAssinatura, modalidadeLabel, verificacaoUrl, type Expedicao, type Signatario } from '../../api/assinaturas'
 import type { ContextoSecretaria, DocumentoDetalhe } from '../../api/secretaria'
+import { DetalhesAutenticacao } from '../../components/shared/DetalhesAutenticacao'
 import { useArtefatosDocumento } from './ArtefatosDocumento'
 import { Button } from '../../components/ui/button'
 import { Input } from '../../components/ui/input'
@@ -102,7 +103,13 @@ function ExpedicaoVersao({ e, d, numero, competente, matrizPronta }: { e: Expedi
         <a className={link} href={arquivo('manifesto')}>Baixar manifesto</a>
         <a className={link} href={verificacaoUrl(e.codigo)} target="_blank" rel="noopener noreferrer">Verificar expedição</a>
       </div>
-      <p className="break-all text-xs">SHA-256 da via expedida {e.final_sha256}</p>
+      <DetalhesAutenticacao campos={[
+        { rotulo: 'Código de verificação', valor: e.codigo },
+        { rotulo: 'SHA-256 da via expedida', valor: e.final_sha256 },
+        { rotulo: 'SHA-256 da matriz aprovada', valor: e.matriz_sha256 },
+        { rotulo: 'SHA-256 do manifesto de aceite', valor: e.aceite_sha256 },
+        { rotulo: 'SHA-256 da digitalização original', valor: e.conferencia?.sha256 },
+      ]} />
     </div>}
   </details>
 }

@@ -355,7 +355,6 @@ function ResumoLivro({ livro, contexto, identidade }: { livro: LivroDetalhe; con
     {livro.manifesto_sha256 && <div className="flex flex-wrap gap-3">
       <a className="underline" href={secretariaApi.arquivoLivroUrl(livro.id, 'manifesto')}>Baixar manifesto de fechamento</a>
       <a className="underline" href={secretariaApi.arquivoLivroUrl(livro.id, 'compilacao')}>Baixar compilação para leitura</a>
-      <span className="break-all text-xs">SHA-256 do manifesto · {livro.manifesto_sha256}</span>
     </div>}
     {contexto.pode_aprovar && <ComandosLivro key={livro.revisao} livro={livro} identidade={identidade} />}
   </div>

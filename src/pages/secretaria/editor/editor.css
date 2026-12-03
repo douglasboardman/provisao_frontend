@@ -30,7 +30,7 @@
 .corpo>.pagina-aba { background:#d3e6f5;color:#39516e }
 .pagina-tools,.pagina-navegacao { display:flex;flex-wrap:wrap;align-items:center;gap:4px;background:#fafafa;padding:6px;border:1px solid #dedce2 }
 .pagina-tools button,.pagina-tools select,.pagina-navegacao button { padding:5px;border-radius:4px;color:#332c38;cursor:pointer }
-.pagina-tools button:hover,.pagina-tools button[aria-pressed=true] { background:#e5dff0 }
+.pagina-tools button:hover,.pagina-tools button[aria-pressed=true],.pagina-tools button[data-numeracao-ativa=true] { background:#e5dff0 }
 .pagina-tools svg { width:17px;height:17px }
 .pagina-tools select,.margens-editor input { background:white;border:1px solid #d6d1da }
 .pagina-navegacao { font-size:.8rem;justify-content:center }
@@ -53,6 +53,8 @@
 .medidor-notas,.notas-da-folha {position:absolute;left:0;right:0}
 .medidor-notas {visibility:hidden;pointer-events:none;top:0}
 .notas-da-folha {bottom:0;background:white}
+.pagina-folha:not(.leitura-paginada) .numeros-da-folha {position:absolute;right:calc(100% + .5cm);pointer-events:none;user-select:none}
+.pagina-folha:not(.leitura-paginada) .numeros-da-folha span {position:absolute;right:0;transform:translateY(-50%);font-size:8pt;line-height:1;white-space:nowrap}
 .pagina-regiao.com-notas.sem-espaco .pagina-visor {overflow:auto;clip-path:none}
 
 [data-editor] :is(h2,h3){white-space:pre-wrap;font-weight:bold}

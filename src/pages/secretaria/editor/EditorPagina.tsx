@@ -11,6 +11,7 @@ import { ImagemPagina, type EnviarImagem, type SelecaoImagem } from './ImagemPag
 import { paginarNotas, estiloParteNota, type FolhaNotas } from './paginar-notas'
 import { fimDaPalavra, notasDoCorpo, referenciasNoCorpo } from './notas'
 import { Dialog, DialogContent, DialogTitle } from '../../../components/ui/dialog'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '../../../components/ui/dropdown-menu'
 import { Button } from '../../../components/ui/button'
 import { InserirCampo } from './InserirCampo'
 import type { DefinicaoCampo, ReferenciaCampo, Valores } from '../../../api/campos'
@@ -20,8 +21,8 @@ import { Decoration, DecorationSet, EditorView } from 'prosemirror-view'
 import { keymap } from 'prosemirror-keymap'
 import { baseKeymap, toggleMark } from 'prosemirror-commands'
 import { closeHistory, history, undo, redo } from 'prosemirror-history'
-import { AlignLeft, AlignCenter, AlignRight, AlignJustify, Bold, Italic, Underline, Undo2, Redo2, Settings2, Save, ImagePlus, Minus } from 'lucide-react'
-import { fontes, paragrafosPagina, preencherPagina, type PaginaTexto, type Regiao, type Alinhamento, type BlocoPagina } from '../../../api/pagina'
+import { AlignLeft, AlignCenter, AlignRight, AlignJustify, Bold, Check, Italic, Underline, Undo2, Redo2, Settings2, Save, ImagePlus, ListOrdered, Minus } from 'lucide-react'
+import { fontes, margemMinimaParaNumerarLinhas, paragrafosPagina, preencherPagina, type PaginaTexto, type Regiao, type Alinhamento, type BlocoPagina, type NumeracaoLinhas } from '../../../api/pagina'
 import { carregar, schemaTexto, serializar } from './texto'
 import { sincronizarRegiao } from './sincronizarRegiao'
 import { Margens, rotulos } from './Margens'
@@ -30,6 +31,11 @@ import './editor.css'
 
 interface Props { revisaoRegioes?: number; corpoDemonstrativo?: boolean; dadosLeitura?: DadosLeitura; enviarImagem?: EnviarImagem; procedencias?: Procedencias; mostrarEstadoLocal?: boolean; imagemUrl?: (id: string) => string | undefined; acoesDocumento?: React.ReactNode; margensConcilio?: boolean; modelo?: boolean; definicoes?: Record<string, DefinicaoCampo>; valores?: Valores; editarValor?: (id: string) => void; valor: PaginaTexto; alterar?: (p: PaginaTexto) => void }
 const regioes: Regiao[] = ['cabecalho', 'corpo', 'rodape']
+const opcoesNumeracao = [
+  { rotulo: 'Sem numeração', modo: undefined },
+  { rotulo: 'Sequência contínua', modo: 'continua' },
+  { rotulo: 'Reiniciar a cada página', modo: 'por_pagina' },
+] as const
 type Vistas = Partial<Record<Regiao, EditorView>>
 export function EditorPagina(props: Props) {
   if (!props.corpoDemonstrativo && !props.alterar && props.valor.versao_formato === 2) return <PreviaPaginada {...props}/>
@@ -144,6 +150,8 @@ function PaginaInterativa({ revisaoRegioes = 0, corpoDemonstrativo = false, envi
     editarImagem({ view, from, to, atual, colada })
   }
   const temNotas = corpoDemonstrativo || Object.keys(valor.notas).length > 0
+  const numeracaoLinhas = corpoDemonstrativo ? undefined : valor.pagina.numeracao_linhas
+  const paginacaoVertical = temNotas || !!numeracaoLinhas
   const notasAtivas = !corpoDemonstrativo && (valor.notas_ativas ?? temNotas)
   const medidor = useRef<HTMLParagraphElement>(null)
   const seguirCursor = useRef(false)
@@ -346,6 +354,7 @@ function PaginaInterativa({ revisaoRegioes = 0, corpoDemonstrativo = false, envi
   useEffect(() => {
     const root = raiz.current!, corpo = visor.current!, pagina = folha.current!
     const pm = vistas.current.corpo!.dom
+    if (paginacaoVertical) corpo.scrollLeft = 0
     let frame = 0, vivo = true, medicaoDemo = ''
     function medir() {
       if (!vivo) return
@@ -355,9 +364,11 @@ function PaginaInterativa({ revisaoRegioes = 0, corpoDemonstrativo = false, envi
       const escalaPagina = pagina.getBoundingClientRect().width / parseFloat(getComputedStyle(pagina).width)
       setEscala(Math.min(1, palco.current!.clientWidth / parseFloat(getComputedStyle(pagina).width)))
       setExcesso(corpo.clientHeight < valor.pagina.tamanho_pt * 96/72 * 1.45 - 1)
-      if (!temNotas) {
-        setTotal(Math.max(1, Math.ceil((pm.scrollWidth - 1) / w)))
-        setPag(Math.round(corpo.scrollLeft / w) + 1)
+      if (!paginacaoVertical) {
+        // O Firefox pode incluir na largura medida a sobra de espaços no fim das linhas.
+        const paginas = Math.max(1, Math.round(pm.scrollWidth / w))
+        setTotal(paginas)
+        setPag(Math.min(paginas, Math.round(corpo.scrollLeft / w) + 1))
         setErroNotas('')
         return
       }
@@ -374,7 +385,8 @@ function PaginaInterativa({ revisaoRegioes = 0, corpoDemonstrativo = false, envi
             medicaoDemo = chave
           }
         }
-        const paginas = paginarNotas({ corpo: pm, medidor: medidor.current!, altura: corpo.getBoundingClientRect().height / escalaPagina, notas: ultimo.current.valor.notas })
+        const paginas = paginarNotas({ corpo: pm, medidor: medidor.current!, altura, notas: ultimo.current.valor.notas,
+          numeracaoLinhas, fluxoImagens: !!numeracaoLinhas })
         setFolhasNotas(paginas)
         setTotal(paginas.length)
         const view = vistas.current.corpo!
@@ -403,7 +415,7 @@ function PaginaInterativa({ revisaoRegioes = 0, corpoDemonstrativo = false, envi
     void document.fonts?.ready.then(agendar)
     agendar()
     return () => { vivo = false; root.removeEventListener('load', agendar, true); cancelAnimationFrame(frame); resize?.disconnect(); observer.disconnect(); corpo.removeEventListener('scroll', agendar); corpo.removeEventListener('cursor-nota', agendar) }
-  }, [valor.pagina, temNotas, editavel, margensConcilio, corpoDemonstrativo])
+  }, [valor.pagina, paginacaoVertical, numeracaoLinhas, editavel, margensConcilio, corpoDemonstrativo])
 
   useLayoutEffect(() => { if (folha.current) medirImagens(folha.current) }, [valor, pag, escala, ajustar, folhasNotas])
   useLayoutEffect(() => {
@@ -438,7 +450,7 @@ function PaginaInterativa({ revisaoRegioes = 0, corpoDemonstrativo = false, envi
   }
   function mudarPagina(n: number) {
     const el = visor.current!
-    if (!temNotas) el.scrollLeft = (n - 1) * el.clientWidth
+    if (!paginacaoVertical) el.scrollLeft = (n - 1) * el.clientWidth
     setPag(n)
   }
   function salvar() {
@@ -446,11 +458,27 @@ function PaginaInterativa({ revisaoRegioes = 0, corpoDemonstrativo = false, envi
     const submit = form?.querySelector<HTMLButtonElement>('button[type=submit]')
     if (form && submit && !submit.disabled) form.requestSubmit(submit)
   }
+  function mudarNumeracao(modo?: NumeracaoLinhas) {
+    if (modo === numeracaoLinhas) return
+    if (modo && m.esquerda < margemMinimaParaNumerarLinhas) {
+      avisar('Ajuste a margem esquerda para pelo menos 1,5 cm para numerar as linhas.')
+      return
+    }
+    avisar('')
+    setSujo(true)
+    alterar?.({ ...valor, versao_formato: 2, pagina: {
+      ...config,
+      altura_minima_cm: config.altura_minima_cm ?? { cabecalho: 0, rodape: 0 },
+      margens_cm: modo && margensConcilio && config.margens_cm.esquerda < margemMinimaParaNumerarLinhas
+        ? { ...config.margens_cm, esquerda: margemMinimaParaNumerarLinhas } : config.margens_cm,
+      numeracao_linhas: modo,
+    } })
+  }
   const botao = (nome: string, icone: React.ReactNode, acao: () => void, ativo?: boolean, disabled = false) =>
     <button key={nome} type="button" title={nome} aria-label={nome} aria-pressed={ativo} disabled={disabled || corpoSelecionado && !['Salvar', 'Configuração da página'].includes(nome)}
       onMouseDown={e => e.preventDefault()} onClick={acao}>{icone}</button>
   const espaco = (r: Regiao) => ({ paddingBlock: config.espacamento_cm[r].superior+'cm '+config.espacamento_cm[r].inferior+'cm' })
-  const exibida = temNotas && !erroNotas ? folhasNotas[pag - 1] : undefined
+  const exibida = paginacaoVertical && !erroNotas ? folhasNotas[pag - 1] : undefined
   const fator = ajustar ? escala : 1
   return <div className="editor-pagina"  ref={raiz} onKeyDown={e => {
     if (editavel && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
@@ -466,6 +494,16 @@ function PaginaInterativa({ revisaoRegioes = 0, corpoDemonstrativo = false, envi
       {acoesDocumento}
       {botao('Notas de rodapé', 'N¹', () => { setSujo(true); alterar?.({ ...valor, notas_ativas: !notasAtivas }); avisar('') }, notasAtivas, corpoDemonstrativo)}
       {notasAtivas && !corpoDemonstrativo && botao('Inserir nota', 'Inserir nota', inserirNota)}
+      {!corpoDemonstrativo && <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <button type="button" title="Numeração de linhas" aria-label="Numeração de linhas" data-numeracao-ativa={!!numeracaoLinhas}><ListOrdered aria-hidden="true"/></button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="start">
+          {opcoesNumeracao.map(({ rotulo, modo }) => <DropdownMenuItem key={rotulo} role="menuitemradio" aria-checked={modo === numeracaoLinhas} onSelect={() => mudarNumeracao(modo)}>
+            <Check aria-hidden="true" className={'mr-2 size-4 ' + (modo === numeracaoLinhas ? '' : 'invisible')}/>{rotulo}
+          </DropdownMenuItem>)}
+        </DropdownMenuContent>
+      </DropdownMenu>}
       {botao('Configuração da página', <Settings2/>, () => setMargens(true))}
       {botao('Desfazer', <Undo2/>, () => comando(v => undo(v.state,v.dispatch)))}
       {botao('Refazer', <Redo2/>, () => comando(v => redo(v.state,v.dispatch)))}
@@ -489,7 +527,7 @@ function PaginaInterativa({ revisaoRegioes = 0, corpoDemonstrativo = false, envi
           if (arraste.current) { arraste.current.caixa.style.transform = ''; arraste.current = null }
         }} style={{ transform: 'scale('+fator+')', fontFamily: config.fonte, fontSize: config.tamanho_pt+'pt',
         padding: [m.superior,m.direita,m.inferior,m.esquerda].map(n => n+'cm').join(' ') }}>
-        {regioes.map(r => <div key={r} className={'pagina-regiao '+r + (temNotas && r === 'corpo' ? (erroNotas ? ' com-notas sem-espaco' : ' com-notas') : '')} style={{ ...espaco(r),
+        {regioes.map(r => <div key={r} className={'pagina-regiao '+r + (paginacaoVertical && r === 'corpo' ? (erroNotas ? ' com-notas sem-espaco' : ' com-notas') : '')} style={{ ...espaco(r),
           ...(exibida && r === 'corpo' && { '--inicio-folha': -exibida.inicio+'px', '--altura-folha': (exibida.fim-exibida.inicio)+'px' }) } as React.CSSProperties}>
           <div className="imagem-area">
             <div className="imagens-fundo"/>
@@ -497,7 +535,10 @@ function PaginaInterativa({ revisaoRegioes = 0, corpoDemonstrativo = false, envi
               style={r !== 'corpo' && config.altura_minima_cm ? { minHeight: config.altura_minima_cm[r]+'cm' } : undefined}/>
             <div className="imagens-frente"/>
           </div>
-          {r === 'corpo' && temNotas && <>
+          {r === 'corpo' && numeracaoLinhas && !!exibida?.numeros?.length && <div className="numeros-da-folha" aria-hidden="true" style={{ top: config.espacamento_cm.corpo.superior+'cm' }}>
+            {exibida.numeros.map(n => <span key={n.numero} style={{ top: n.centro }}>{n.numero}</span>)}
+          </div>}
+          {r === 'corpo' && paginacaoVertical && <>
             <p ref={el => { medidor.current = el; if (el) el.style.cssText = estiloParteNota }} className="medidor-notas" aria-hidden="true"/>
             {!!exibida?.notas.length && <aside className="notas-da-folha" aria-label="Notas desta página">{exibida.notas.map(n =>
               <p key={n.id} ref={el => { if (el) el.style.cssText = estiloParteNota }}>{n.legenda}{n.texto}</p>)}</aside>}

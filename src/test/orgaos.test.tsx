@@ -1,7 +1,7 @@
 import { MemoryRouter } from 'react-router'
 vi.mock('../hooks/use-navegacao', () => ({ useNavegacao: () => ({ data: { permissoes: {orgaos: useAuthStore.getState().user?.perfil === Perfil.ADMINISTRADOR ? ['view','create','edit'] : ['view']} }, isPending: false }) }))
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { OrgaosPage } from '../pages/orgaos/OrgaosPage'
 import { useAuthStore } from '../stores/auth'
@@ -19,6 +19,31 @@ vi.mock('../api/orgaos', () => ({ orgaosApi: {
 describe('consulta de órgãos', () => {
   afterEach(() => { cleanup(); vi.unstubAllEnvs() })
   beforeEach(() => useAuthStore.setState({ status: 'ready', user: { sub: 'user', igreja_id: 'igreja', perfil: Perfil.AUDITOR, login: 'x', username: 'x' } }))
+  it('mostra a criação de ministério só na lista de órgãos', async () => {
+    vi.stubEnv('VITE_FEATURE_ORGAOS_GESTAO', 'true')
+    useAuthStore.setState({ user: { sub: 'presidente', igreja_id: 'igreja', perfil: Perfil.COMUM, login: 'x', username: 'Presidente' } })
+    const ficha = await orgaosApi.detalhe('orgao', '2026-11-16')
+    const orgaos = [
+      { ...ficha.orgao, id: 'conselho' },
+      { ...ficha.orgao, id: 'assembleia', nome: 'Assembleia Geral', tipo: 'ASSEMBLEIA_GERAL' as const },
+      { ...ficha.orgao, id: 'junta', nome: 'Junta Diaconal', tipo: 'JUNTA' as const },
+    ]
+    vi.mocked(orgaosApi.listar).mockResolvedValueOnce({ itens: orgaos, proximo_cursor: null, pode_gerir_sociedades: true })
+    for (const orgao of orgaos) vi.mocked(orgaosApi.detalhe).mockResolvedValueOnce({ ...ficha, orgao })
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    render(<QueryClientProvider client={client}><MemoryRouter><OrgaosPage /></MemoryRouter></QueryClientProvider>)
+
+    const botao = { name: 'Criar ministério' }
+    await screen.findByRole('button', botao)
+    for (const orgao of orgaos) {
+      const card = screen.getByRole('heading', { name: orgao.nome }).closest('article')!
+      fireEvent.click(within(card).getByRole('button', { name: 'Consultar' }))
+      await screen.findByRole('button', { name: 'Visão geral' })
+      expect(screen.queryByRole('button', botao)).toBeNull()
+      fireEvent.click(screen.getByRole('button', { name: 'Todos os órgãos' }))
+      await screen.findByRole('button', botao)
+    }
+  })
   it('mostra composição, revisão e histórico sem afirmar competência pelo cargo', async () => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
     render(<QueryClientProvider client={client}><MemoryRouter><OrgaosPage /></MemoryRouter></QueryClientProvider>)

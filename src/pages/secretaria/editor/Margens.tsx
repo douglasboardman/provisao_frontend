@@ -1,13 +1,14 @@
 import { useState } from 'react'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '../../../components/ui/dialog'
 import { Button } from '../../../components/ui/button'
-import type { ConfigPagina, Regiao } from '../../../api/pagina'
+import { margemMinimaParaNumerarLinhas, type ConfigPagina, type Regiao } from '../../../api/pagina'
 
 export const rotulos = { cabecalho: 'Cabeçalho', corpo: 'Corpo', rodape: 'Rodapé' }
 export function Margens({ atual, fechar, aplicar, concilio, somenteRegioes }: { somenteRegioes?: boolean; concilio?: boolean; atual: ConfigPagina; fechar: () => void; aplicar: (valor: ConfigPagina) => void }) {
   const [v, set] = useState(() => structuredClone(atual))
   const m = v.margens_cm
   const e = v.espacamento_cm
+  const margemInsuficiente = !!v.numeracao_linhas && m.esquerda < margemMinimaParaNumerarLinhas
   const valores = [...Object.values(m), ...Object.values(e).flatMap(r => Object.values(r)), ...Object.values(v.altura_minima_cm ?? {})]
   const valida = valores.every(n => Number.isFinite(n) && n >= 0) && m.esquerda + m.direita < 21 &&
     m.superior + m.inferior + valores.slice(4).reduce((a,b) => a+b, 0) < 29.7
@@ -27,8 +28,9 @@ export function Margens({ atual, fechar, aplicar, concilio, somenteRegioes }: { 
     </div><div aria-label="Miniatura da página" className="margens-mini" style={{ padding: [m.superior,m.direita,m.inferior,m.esquerda].map(n => (n || 0)*5 + 'px').join(' ') }}>
       {(Object.keys(rotulos) as Regiao[]).map(r => <span key={r} className={r} style={{ paddingBlock: (e[r].superior || 0)*5+'px '+(e[r].inferior || 0)*5+'px' }}>{rotulos[r]}</span>)}
     </div></div>
+    {margemInsuficiente && <p role="alert">A numeração de linhas requer margem esquerda de pelo menos 1,5 cm.</p>}
     {!valida && <p role="alert">Ajuste as medidas para deixar espaço útil na página.</p>}
     <div className="flex justify-end gap-2"><Button type="button" variant="outline" onClick={fechar}>Cancelar</Button>
-      <Button type="button" disabled={!valida} onClick={() => { aplicar(v); fechar() }}>Aplicar</Button></div>
+      <Button type="button" disabled={!valida || margemInsuficiente} onClick={() => { aplicar(v); fechar() }}>Aplicar</Button></div>
   </DialogContent></Dialog>
 }
