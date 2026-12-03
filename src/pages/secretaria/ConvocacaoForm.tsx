@@ -46,7 +46,7 @@ export function ConvocacaoForm({ contexto, modelos, identidade, reuniao }: { con
     {!reuniao && contexto.pode_agendar && <Button variant="outline" onClick={() => agendar(!nova)}>{nova ? 'Usar reunião cadastrada' : 'Agendar nova reunião'}</Button>}
     {!nova && !reuniao && <>
       <Escolha label="Reunião a convocar" value={escolhida} onChange={selecionar}><option value="">Selecione a reunião</option>
-        {lista.data?.filter(item => !item.dados.situacao || item.dados.situacao === 'AGENDADA').map(item => <option key={item.id} value={item.id}>{item.data.slice(0,10).split('-').reverse().join('/')} · {nomeModalidade(contexto,item.modalidade)} · {item.dados.local}</option>)}
+        {lista.data?.filter(item => !item.dados.situacao || item.dados.situacao === 'AGENDADA').map(item => <option key={item.id} value={item.id}>{item.data.slice(0,10).split('-').reverse().join('/')} · {nomeModalidade(contexto,item.modalidade)} · {item.local_previsto?.nome ?? item.dados.local}</option>)}
       </Escolha>
       {(pagina > 0 || lista.data?.length === 30) && <div className="flex gap-2"><Button variant="outline" disabled={!pagina} onClick={() => { selecionar(''); paginar(pagina-1) }}>Anterior</Button><Button variant="outline" disabled={lista.data?.length !== 30} onClick={() => { selecionar(''); paginar(pagina+1) }}>Próxima</Button></div>}
       {lista.isError && <p role="alert">Falha ao carregar as reuniões. <button onClick={() => void lista.refetch()}>Tentar novamente</button></p>}

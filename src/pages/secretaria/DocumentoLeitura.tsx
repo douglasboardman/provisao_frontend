@@ -5,7 +5,7 @@ import { preencherPagina } from '../../api/pagina'
 import { EditorPagina } from './editor/EditorPagina'
 import { dataCivil } from '../../components/shared/Workspace'
 import { TeorDocumento } from './FichaDocumento'
-import { secretariaApi, numeroDocumento, type DocumentoDetalhe } from '../../api/secretaria'
+import { secretariaApi, numeroDaVersao, type DocumentoDetalhe } from '../../api/secretaria'
 import { LeituraEstrutura } from './Compositor'
 
 export function DocumentoLeitura({ documento: d, versaoAberta, mudarVersao, menuAtivo }: { menuAtivo: boolean; documento: DocumentoDetalhe; versaoAberta?: string; mudarVersao: (id: string) => void }) {
@@ -18,8 +18,8 @@ export function DocumentoLeitura({ documento: d, versaoAberta, mudarVersao, menu
   return <div className="space-y-3">{d.versoes.map(v => <details key={v.id} open={v.id === selecionada?.id} className="doc-version">
     <summary onClick={e => { e.preventDefault(); mudarVersao(v.id) }} className="rounded-xl border bg-white px-4 py-3 text-sm font-semibold">Versão {v.numero}: {v.assunto}{v.congelado_em ? ' · Conteúdo congelado' : ''}</summary>
     {v.id === selecionada?.id && <article className="doc-sheet mt-3">
-      <header className="doc-heading"><div className="mx-auto mb-3 h-1 w-10 bg-purple" />{v.fonte_congelada?.igreja?.nome && <p className="font-semibold">{v.fonte_congelada.igreja.nome}</p>}
-        <p className="text-sm">{v.fonte_congelada?.contexto?.nome}</p><p className="mt-3 text-sm">{v.fonte_congelada?.numero || numeroDocumento(d)}</p>
+      <header className="doc-heading">{v.congelado_em && <p className="text-sm">Leitura do conteúdo preservado</p>}<div className="mx-auto mb-3 h-1 w-10 bg-purple" />{v.fonte_congelada?.igreja?.nome && <p className="font-semibold">{v.fonte_congelada.igreja.nome}</p>}
+        <p className="text-sm">{v.fonte_congelada?.contexto?.nome}</p><p className="mt-3 text-sm">{numeroDaVersao(d, v)}</p>
         <h3 className="my-2 text-2xl font-bold">{v.assunto}</h3><time className="text-sm">{dataCivil(v.data_documento)}</time>
       </header>
       {v.conteudo.estrutura && <LeituraEstrutura documentoId={d.id} versao={v} secaoUnica="cabecalho" valor={v.conteudo.estrutura} campos={v.conteudo.campos} tipos={v.modelo?.configuracao.tipos_campos} />}

@@ -1,3 +1,4 @@
+import { ApiRequestError } from '../../api/client'
 import { useBiblioteca } from './BibliotecaCampos'
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
@@ -28,12 +29,13 @@ export function DocumentoAnterior({ v, modelo, contexto, identidade, documento, 
     queryFn: () => secretariaApi.selecaoMotivadores({ modelo_destino: modelo.id, reuniao_id: reuniao!, restrito: String(restrito) }),
     enabled: !!reuniao && !v.motivador_id, gcTime: 0,
   })
-  const unica = !sugestoes.data?.tem_proxima && sugestoes.data?.itens.length === 1 ? sugestoes.data.itens[0] : undefined
+  const unica = sugestoes.isSuccess && !sugestoes.data?.tem_proxima && sugestoes.data?.itens.length === 1 ? sugestoes.data.itens[0] : undefined
   const previa = useQuery({
     queryKey: ['secretaria',identidade,'previa-antecedente',modelo.id,restrito,documento,id,reuniao],
     queryFn: () => secretariaApi.previaOrigem({ modelo_versao_id: modelo.id, origem_id: id, restrito, reuniao_id: reuniao, excluir: documento }),
     enabled: !!id, retry: false, gcTime: 0,
   })
+  const origemNegada = previa.error instanceof ApiRequestError && [401, 403, 404].includes(previa.error.statusCode)
   const salvos = v.conteudo.valores ?? {}
   const novos = previa.data?.valores ?? {}
   const afetados = [...new Set([...Object.keys(novos), ...Object.keys(salvos).filter(k => salvos[k].origem.tipo === 'documento_anterior')])]
@@ -51,7 +53,7 @@ export function DocumentoAnterior({ v, modelo, contexto, identidade, documento, 
     {modelo.configuracao.motivador === 'OBRIGATORIO' && !v.motivador_id && <p>Selecione um documento expedido para criar o vínculo obrigatório.</p>}
     {selecao && <Dialog open onOpenChange={aberto => { if (!aberto) escolher(null) }}><DialogContent className="max-w-2xl">
       <DialogTitle>{selecao === 'limpar' ? 'Remover documento anterior' : 'Conferir documento anterior'}</DialogTitle>
-      <DialogDescription>{selecao === 'limpar' ? v.conteudo.antecedente?.identificacao : descreverAta(selecao)}</DialogDescription>
+      <DialogDescription>{selecao === 'limpar' ? v.conteudo.antecedente?.identificacao : origemNegada ? 'Documento indisponível.' : descreverAta(selecao)}</DialogDescription>
       {id && previa.isFetching && <p role="status">Consultando os campos da versão expedida…</p>}
       {id && previa.error && <p role="alert">{previa.error.message}</p>}
       {pronto && afetados.length > 0 && <table className="record-table"><thead><tr><th>Campo</th><th>Valor atual</th><th>Após a alteração</th></tr></thead>
@@ -66,11 +68,12 @@ export function DocumentoAnterior({ v, modelo, contexto, identidade, documento, 
   </section>
 }
 
-export function ConferirDataConvocada({ valores, dataReuniao }: { valores: Valores; dataReuniao: string }) {
+export function ConferirDataConvocada({ valores, dataPrevista, dataEfetiva }: { valores: Valores; dataPrevista: string; dataEfetiva?: string }) {
   const biblioteca = useBiblioteca()
   const campos = biblioteca.data?.filter(c => c.codigo === 'DATA_REUNIAO' || c.origem === 'data_prevista_reuniao').map(c => c.id) ?? []
   const datas = Object.values(valores).filter(v => v.origem.tipo === 'documento_anterior' && campos.includes(v.origem.campo_id) && v.tipo === 'data' && !v.multiplo)
-  const prevista = datas.find(v => typeof v.valor === 'string' && v.valor !== dataReuniao.slice(0,10))
+  const dataReuniao = (dataEfetiva ?? dataPrevista).slice(0, 10)
+  const prevista = datas.find(v => typeof v.valor === 'string' && v.valor !== dataReuniao)
   if (!prevista) return null
-  return <p role="status">Data convocada em {exibir(prevista)}. A reunião vinculada ocorreu em {dataReuniao.slice(0,10).split('-').reverse().join('/')}.</p>
+  return <p role="status">Data convocada em {exibir(prevista)}. {dataEfetiva ? 'A sessão teve início em' : 'A reunião está prevista para'} {dataReuniao.split('-').reverse().join('/')}.</p>
 }

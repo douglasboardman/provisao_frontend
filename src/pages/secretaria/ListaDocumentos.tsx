@@ -75,7 +75,7 @@ export function ListaDocumentos({ contexto, identidade, modelos, abrir, acoes }:
       const valores = Object.fromEntries([...filtrosComuns, 'estado'].map(k => [k, String(dados.get(k) ?? '').trim()]))
       alterar({ ...valores, visao: '' })
     }}>
-      <label className="grid gap-1 text-sm">Número ou assunto<Input key={url.get('busca')} name="busca" maxLength={255} defaultValue={url.get('busca') ?? ''}/></label>
+      <label className="grid gap-1 text-sm">Número, assunto, contexto ou pauta<Input key={url.get('busca')} name="busca" maxLength={255} defaultValue={url.get('busca') ?? ''}/></label>
       {!contexto.somente_atas && <label className="grid gap-1 text-sm">Modelo<select className="h-10 min-w-0 rounded-lg border border-input bg-card px-2" key={String(!!modelos.length) + url.get('modelo')} name="modelo" defaultValue={url.get('modelo') ?? ''}><option value="">Todos os modelos</option>{modelos.map(m => <option key={m.id} value={m.id}>{m.nome}</option>)}</select></label>}
       <label className="grid gap-1 text-sm">Situação<select className="h-10 min-w-0 rounded-lg border border-input bg-card px-2" key={estado} name="estado" defaultValue={estado}><option value="">Todas as situações</option>{estados.map(([id, nome]) => <option key={id} value={id}>{nome}</option>)}</select></label>
       <label className="grid gap-1 text-sm">Data inicial<Input type="date" className="min-w-0" key={url.get('de')} name="de" defaultValue={url.get('de') ?? ''}/></label>

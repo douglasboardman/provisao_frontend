@@ -146,7 +146,7 @@ function ContextoConteudo({ identidade, contexto, contextos = [contexto], admin,
   const editando = modo === 'institucional' && !!d && (d.estado === 'LEGADA_CONFERIDA'
     ? podeEditarLegada : contexto.pode_aprovar && ['APROVADO', 'EXPEDIDO', 'ANULADO'].includes(d.estado) && !finalidadeTermo(atual?.modelo?.finalidade))
   const operacoesDocumentais = !contexto.somente_atas && !contexto.somente_consulta_documental
-  const reunioes = useQuery({ queryKey: ['secretaria', identidade, contexto.id, 'reunioes', 0], queryFn: () => secretariaApi.reunioes(contexto.id, 0), enabled: operacoesDocumentais && (d?.tipo === 'ATA' || form === 'ata-legada'), gcTime: 0 })
+  const reunioes = useQuery({ queryKey: ['secretaria', identidade, contexto.id, 'reunioes', 0], queryFn: () => secretariaApi.reunioes(contexto.id, 0), enabled: operacoesDocumentais && (!!editando && d?.tipo === 'ATA' || form === 'ata-legada'), gcTime: 0 })
   const corrigindoMesa = !!docId && form === 'reuniao'
   const mesa = useQuery({ queryKey: ['secretaria', identidade, contexto.id, 'reuniao-vinculada', atual?.reuniao_id],
     enabled: corrigindoMesa && !!atual?.reuniao_id && !!d && contexto.pode_preparar, queryFn: () => secretariaApi.reuniao(atual!.reuniao_id!), gcTime: 0 })
@@ -178,7 +178,7 @@ function ContextoConteudo({ identidade, contexto, contextos = [contexto], admin,
     {corrigindoMesa && (mesa.isError || pessoas.isError) && <p role="alert">Não foi possível abrir os dados da reunião.</p>}
     {aba === 'documentos' && docId && !corrigindoMesa && <section className="space-y-4 rounded border p-4">{detalhe.isPending && <p>Carregando documento…</p>}{detalhe.isError && <p role="alert">Não foi possível consultar este documento.</p>}<div className="flex flex-wrap items-center gap-3" role="group" aria-label="Ações do documento">
       {d?.estado === 'LEGADA_CONFERIDA' && !contexto.somente_atas && podeEditarLegada && !editando && <Button onClick={() => { setCorrecaoSalva(false); mudarVersao(undefined); setModo('institucional') }}>Editar ata legada</Button>}
-      {d && !contexto.somente_atas && !editando && selecionada && <Button variant="outline" onClick={() => abrirEditor('documentos', docId, { versao: selecionada.id })}>Abrir prévia</Button>}
+      {d && !contexto.somente_atas && !editando && selecionada && <Button variant="outline" onClick={() => abrirEditor('documentos', docId, { versao: selecionada.id })}>{selecionada.congelado_em ? 'Consultar versão' : 'Abrir prévia'}</Button>}
       <Button variant="outline" onClick={() => { setModo(null); void detalhe.refetch() }}>Recarregar documento</Button>
       {d?.estado === 'LEGADA_CONFERIDA' && d.versoes.length > 1 && !editando && <label className="ml-auto flex items-center gap-2 text-sm">
         <span className="whitespace-nowrap">Versão da ata</span>
@@ -187,6 +187,7 @@ function ContextoConteudo({ identidade, contexto, contextos = [contexto], admin,
         </select>
       </label>}
     </div>{detalhe.data && detalhe.data.contexto_id !== contexto.id && <p role="alert">Documento fora do contexto selecionado.</p>}{!acessoRevogado && detalhe.data?.contexto_id === contexto.id && <>
+      {selecionada && !editando && <ArtefatosDocumento key={`artefatos:${detalhe.data.id}`} documento={detalhe.data} contexto={contexto} identidade={identidade} versaoId={selecionada.id} />}
       {detalhe.data.estado === 'LEGADA_CONFERIDA' && <>
         {correcaoSalva && !editando && <p role="status">Alterações salvas em uma nova versão da ata.</p>}
         {podeEditarLegada && editando && (pessoas.data && reunioes.data
@@ -203,7 +204,7 @@ function ContextoConteudo({ identidade, contexto, contextos = [contexto], admin,
       {detalhe.data.estado === 'LEGADA_CONFERIDA' && livrosHabilitados() && contexto.pode_aprovar
         && <VinculoLivroLegado key={`VinculoLivroLegado:${detalhe.data.id}`} documento={detalhe.data} identidade={identidade} />}
       {operacoesDocumentais && vinculos.canView && detalhe.data.tipo === 'ATA' && <RegistrosVinculados key={`RegistrosVinculados:${detalhe.data.id}`} id={detalhe.data.id} identidade={identidade} />}
-      {selecionada && !editando && detalhe.data.estado !== 'LEGADA_CONFERIDA' && <ArtefatosDocumento key={`artefatos:${detalhe.data.id}`} documento={detalhe.data} contexto={contexto} identidade={identidade} versaoId={selecionada.id} />}
+
       {operacoesDocumentais && selecionada?.congelado_em && detalhe.data.tramitacao?.assinaturas !== false && detalhe.data.estado !== 'LEGADA_CONFERIDA' && assinaturasHabilitadas() && !editando && <AssinaturasDocumento versaoId={selecionada.id} key={`AssinaturasDocumento:${selecionada.id}:${detalhe.data.revisao}`} documento={detalhe.data} contexto={contexto} identidade={identidade} />}
       {!contexto.somente_consulta_documental && <HistoricoDocumento key={`HistoricoDocumento:${detalhe.data.id}`} id={detalhe.data.id} identidade={identidade} revisao={detalhe.data.revisao} />}
       </>}

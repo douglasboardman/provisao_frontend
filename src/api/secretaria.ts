@@ -1,5 +1,5 @@
 import type { ReatribuicaoAtos } from './referencias-ata'
-import type { CampoIgreja, DefinicaoCampo, Valores } from './campos'
+import type { CampoIgreja, DefinicaoCampo, OrigemLocal, ReferenciaCampo, Valores } from './campos'
 import type { PaginaTexto } from './pagina'
 import type { PaginaSelecao } from './referencias-ata'
 import { apiClient } from './client'
@@ -17,6 +17,21 @@ export interface ContextoSecretaria {
 }
 export interface RegraAntecedente { modelo_id: string; campos: Record<string,string> }
 export interface Antecedente { versao_id: string; identificacao: string }
+export interface ImpressaoDocumental { regra: 1; sha256: string }
+export interface ConferenciaDecisao { sha256: string; partes: { signatarios: string; anexos: string; livro: string } }
+export interface PreviaDecisao { conferencia: ConferenciaDecisao; numero: string; pdf: string; anexos: { nome: string; sha256: string }[] }
+export interface PreviaFontes {
+  data_efetiva_reuniao?: string
+  html?: string
+  campos_texto: Record<string, string>
+  arrolados: Record<string, { nome: string; cargos: string[] }>
+  assinatura: string
+  valores: Valores
+  apresentacoes: (Omit<ReferenciaCampo, 'tipo'> & { itens: string[] })[]
+  pendencias: { campo_id: string; motivo: 'obrigatorio_vazio' | 'valor_indisponivel' }[]
+  impressao: ImpressaoDocumental
+  planejamento_origem?: string
+}
 export interface PreviaOrigem { antecedente: Antecedente; valores: Valores }
 export interface RegraAtuacao { criar: string[]; preparar: string[]; assinar: string[]; substituicao_assinatura?: { titular: string; substituto: string } }
 export interface PermissoesModelo { criar: boolean; preparar: boolean; sem_pessoa_vinculada?: boolean }
@@ -88,7 +103,12 @@ export interface EnderecoLocal {
 export interface LocalReuniao extends EnderecoLocal {
   id: string; revisao: number; descritivo: string; extenso_personalizado: string; declarativo_personalizado: string
 }
+export interface LocalDocumental {
+  nome: string; endereco: (EnderecoLocal & { descritivo: string }) | null; origem: OrigemLocal; registro_id: string | null; revisao?: number
+}
 export interface ReuniaoSecretaria {
+  local_previsto?: LocalDocumental
+  local_da_sessao?: LocalDocumental | null
   instalacao_formal?: boolean
   mesa_atual_id?: string | null
   contexto_id?: string
@@ -152,7 +172,7 @@ export interface PreviaAbertura {
   presidente: { pessoa_id: string; nome: string } | null
   pendencias: string[]
 }
-export interface VersaoInput { atualizar_fontes?: string; confirmar_troca_origem?: boolean; confirmar_troca_livro?: boolean; resolucoes?: ResolucaoInput[]; modelo_versao_id: string; livro_id?: string | null; reuniao_id: string | null; motivador_id: string | null; assunto: string; data_documento: string; conteudo: { efetivos?: EfetivosAta; planejamento_origem?: string; redator_ata?: { pessoa_id: string; nome?: string } | null; antecedente?: Antecedente; valores?: Valores; teor: string; campos: Record<string, string>; arrolados: Arrolado[]; anexos: { arquivo_id: string; nome: string }[]; estrutura?: EstruturaDocumento; composicao?: PaginaTexto } }
+export interface VersaoInput { vincular_autores?: { preparador?: string; convocante?: string }; atualizar_fontes?: string; confirmar_troca_origem?: boolean; confirmar_troca_livro?: boolean; resolucoes?: ResolucaoInput[]; modelo_versao_id: string; livro_id?: string | null; reuniao_id: string | null; motivador_id: string | null; assunto: string; data_documento: string; conteudo: { autores_origem?: { preparador: string | null; convocante: string | null }; regra_resolucao?: 1; efetivos?: EfetivosAta; planejamento_origem?: string; redator_ata?: { pessoa_id: string; nome?: string } | null; antecedente?: Antecedente; valores?: Valores; teor: string; campos: Record<string, string>; arrolados: Arrolado[]; anexos: { arquivo_id: string; nome: string }[]; estrutura?: EstruturaDocumento; composicao?: PaginaTexto } }
 export interface ReuniaoLegada {
   data: string | null; local: string | null; modalidade: DadosReuniao['modalidade'] | null
   inicio: string | null; fim: string | null; pauta: string | null
@@ -171,12 +191,13 @@ export interface DocumentoVersao extends Omit<VersaoInput, 'resolucoes' | 'model
   resolucoes?: ResolucaoDocumento[]
   id: string; numero: number; revisao_conteudo: number; congelado_em: string | null; retifica_versao_id: string | null; modelo: ModeloVersao | null
   modelo_versao_id: string | null; numero_original?: string | null; folhas_legadas?: string | null
-  fonte_congelada: { reuniao?: ReuniaoSecretaria | null; igreja?: { nome: string }; contexto: { nome: string }; numero: string | null; registro_livro?: Pick<RegistroLivro, 'ordem' | 'posicao_inicio' | 'posicao_fim' | 'numero_visivel_inicio'> & { numero_livro: number; serie_livro: string }; arrolados?: { pessoa_id: string; retrato: { nome: string; cargo: { nome: string } | null; cargos?: { id: string; nome: string }[] } }[]; legado?: { autoridade: string; evidencia: string; conferido_em: string; operador: string; arquivo_id: string; sha256: string; reuniao: ReuniaoLegada } } | null
+  evidencias?: { fuso_iana: string; via_final: boolean; manifesto: boolean; digitalizacao: boolean }
+  fonte_congelada: { fuso_iana?: string; titulo_modelo?: string; revisao_transcricao?: { versao_anterior_id: string; revisada_em: string; operador: string }; impressao?: ImpressaoDocumental; reuniao?: ReuniaoSecretaria | null; igreja?: { nome: string }; contexto: { nome: string }; numero: string | null; registro_livro?: Pick<RegistroLivro, 'ordem' | 'posicao_inicio' | 'posicao_fim' | 'numero_visivel_inicio'> & { numero_livro: number; serie_livro: string }; arrolados?: { pessoa_id: string; retrato: { nome: string; cargo: { nome: string } | null; cargos?: { id: string; nome: string }[] } }[]; legado?: { autoridade: string; evidencia: string; conferido_em: string; operador: string; arquivo_id: string; sha256: string; reuniao: ReuniaoLegada } } | null
   arrolados: (Arrolado & { retrato: { nome: string; fundamento?: string; cargo: { nome: string } | null; cargos?: { id: string; nome: string }[] } })[]
   anexos: { arquivo_id: string; nome: string; arquivo: { sha256: string; tamanho: number } }[]
-  deliberacoes: { mesa?: { ordem: number; presidente_nome: string; secretario_nome: string } | null; resultado: string; data: string; autoridade: string; evidencia: string; revisao_conteudo: number }[]
+  deliberacoes: { impressao_conferida?: string | null; mesa?: { ordem: number; presidente_nome: string; secretario_nome: string } | null; resultado: string; data: string; autoridade: string; evidencia: string; revisao_conteudo: number }[]
 }
-export interface DocumentoResumo { criado_em?: string; identificacao_livro?: string | null; modelo_nome?: string | null; id: string; revisao: number; estado: 'EM_EDICAO' | 'APROVADO' | 'EXPEDIDO' | 'CANCELADO' | 'ANULADO' | 'LEGADA_CONFERIDA'; versao_atual: number; restrito: boolean; tipo: string; numero: number | null; ano: number | null; sigla: string | null; encaminhado_em: string | null; versoes: { id: string; numero: number; assunto: string; data_documento: string; numero_original?: string | null }[] }
+export interface DocumentoResumo { numero_formatado?: string | null; criado_em?: string; identificacao_livro?: string | null; modelo_nome?: string | null; id: string; revisao: number; estado: 'EM_EDICAO' | 'APROVADO' | 'EXPEDIDO' | 'CANCELADO' | 'ANULADO' | 'LEGADA_CONFERIDA'; versao_atual: number; restrito: boolean; tipo: string; numero: number | null; ano: number | null; sigla: string | null; encaminhado_em: string | null; versoes: { id: string; numero: number; assunto: string; data_documento: string; numero_original?: string | null }[] }
 export const estadosDocumento: Record<DocumentoResumo['estado'], string> = {
   EM_EDICAO: 'Em edição', APROVADO: 'Aprovado', EXPEDIDO: 'Expedido', CANCELADO: 'Cancelado', ANULADO: 'Anulado',
   LEGADA_CONFERIDA: 'Ata legada conferida',
@@ -189,6 +210,8 @@ export interface DocumentoDetalhe extends Omit<DocumentoResumo, 'versoes'> {
   contexto_id: string; versoes: DocumentoVersao[] }
 export interface ResultadoSecretaria { id: string; estado?: string; revisao?: number; versao_id?: string }
 export interface ArtefatoDocumento {
+  reconstrucao?: boolean
+  impressao?: ImpressaoDocumental
   id: string; versao_id: string; revisao_documento: number; finalidade: 'RASCUNHO' | 'MATRIZ_APROVADA' | 'MEDICAO_LIVRO'; paginas_medidas?: number | null;
   estado: 'PENDENTE' | 'PROCESSANDO' | 'CONCLUIDO' | 'FALHOU' | 'OBSOLETO'; sha256: string | null; tamanho: number | null;
 }
@@ -296,7 +319,7 @@ export const secretariaApi = {
   documentos: (c: string, p = 0) => apiClient.get<DocumentoResumo[]>(`${base}/documentos?contexto=${encodeURIComponent(c)}&pagina=${p}`),
   historico: (id: string, p = 0) => apiClient.get<{ id: string; operacao: string; criado_em: string; operador: string; autoridade: string | null; evidencia: string | null }[]>(`${base}/documentos/${id}/historico?pagina=${p}`),
   documento: (id: string) => apiClient.get<DocumentoDetalhe>(`${base}/documentos/${encodeURIComponent(id)}`),
-  solicitarRascunho: (id: string, revisao: number) => apiClient.post<{ id: string; estado: string }>(`${base}/documentos/${id}/rascunhos`, { revisao }),
+  solicitarRascunho: (id: string, revisao: number, impressao_esperada?: string) => apiClient.post<{ id: string; estado: string; impressao?: ImpressaoDocumental }>(`${base}/documentos/${id}/rascunhos`, { revisao, impressao_esperada }),
   artefatos: (id: string) => apiClient.get<ArtefatoDocumento[]>(`${base}/documentos/${id}/artefatos`),
   solicitarMatriz: (id: string, versao: string) => apiClient.post<{ id: string }>(`${base}/documentos/${id}/versoes/${versao}/matriz`, {}),
   artefatoUrl: (id: string, trabalho: string) => `${import.meta.env.VITE_API_URL || 'http://localhost:3000'}/${base}/documentos/${id}/artefatos/${trabalho}/arquivo`,
@@ -313,7 +336,10 @@ export const secretariaApi = {
   editarLocal: (id: string, d: unknown) => apiClient.patch<ResultadoSecretaria>(`${base}/locais/${encodeURIComponent(id)}`, d),
   criarReuniao: (d: unknown) => apiClient.post<ResultadoSecretaria>(`${base}/reunioes`, d),
   editarReuniao: (id: string, d: unknown) => apiClient.patch<ResultadoSecretaria>(`${base}/reunioes/${id}`, d),
-  previaFontes: (id: string, versao: VersaoInput, revisao: number) => apiClient.post<{ assinatura: string; valores: Valores; planejamento_origem?: string }>(`secretaria/documentos/${id}/previa-fontes`, { versao, revisao }),
+  previaPreparacao: (contexto: string, versao: VersaoInput, restrito: boolean, acao: 'criar' | 'preparar', incluir_html = false) =>
+    apiClient.post<PreviaFontes>(`secretaria/contextos/${contexto}/previa-fontes`, { versao, restrito, acao, incluir_html }),
+  conferencia: (id: string, revisao: number, acao: string) => apiClient.post<PreviaDecisao>(`secretaria/documentos/${id}/conferencia`, { revisao, acao }),
+  previaFontes: (id: string, versao: VersaoInput, revisao: number, incluir_html = false) => apiClient.post<PreviaFontes>(`secretaria/documentos/${id}/previa-fontes`, { versao, revisao, incluir_html }),
   criarDocumento: (d: unknown) => apiClient.post<ResultadoSecretaria>(`${base}/documentos`, d),
   criarAtaLegada: (d: AtaLegadaInput & { idempotencia: string }) => apiClient.post<ResultadoSecretaria>(`${base}/atas-legadas`, d),
   editarAtaLegada: (id: string, d: EdicaoAtaLegada) => apiClient.patch<ResultadoSecretaria>(`${base}/atas-legadas/${id}`, d),
@@ -346,8 +372,15 @@ export const secretariaApi = {
   imagemModeloUrl: (versao: string, arquivo: string, rascunho = false) => `${import.meta.env.VITE_API_URL || 'http://localhost:3000'}/${base}/modelos/${rascunho ? versao+'/rascunho' : 'versoes/'+versao}/imagens/${arquivo}`,
   anexoUrl: (doc: string, versao: string, arquivo: string) => `${import.meta.env.VITE_API_URL || 'http://localhost:3000'}/${base}/documentos/${doc}/versoes/${versao}/anexos/${arquivo}`,
 }
-export function numeroDocumento(d: Pick<DocumentoResumo, 'numero' | 'ano' | 'sigla'> & Partial<Pick<DocumentoResumo, 'estado' | 'versoes' | 'versao_atual' | 'identificacao_livro'>>) {
+export function numeroDocumento(d: Pick<DocumentoResumo, 'numero' | 'ano' | 'sigla'> & Partial<Pick<DocumentoResumo, 'estado' | 'versoes' | 'versao_atual' | 'identificacao_livro' | 'numero_formatado'>>) {
+  if (d.numero_formatado !== undefined && d.estado !== 'LEGADA_CONFERIDA') return d.numero_formatado ?? (d.estado === 'EM_EDICAO' ? 'Sem número reservado' : 'Número histórico indisponível')
   if (d.estado === 'LEGADA_CONFERIDA') return d.versoes?.find(v => v.numero === d.versao_atual)?.numero_original ?? 'Sem número no original'
   if (d.identificacao_livro) return d.identificacao_livro
   return d.numero ? `${String(d.numero).padStart(3, '0')}/${d.ano}/${d.sigla}` : 'Sem número reservado'
+}
+
+export function numeroDaVersao(d: DocumentoDetalhe, v: DocumentoVersao) {
+  if (d.estado === 'LEGADA_CONFERIDA') return v.numero_original ?? 'Sem número no original'
+  if (v.congelado_em || v.numero !== d.versao_atual) return v.fonte_congelada?.numero ?? v.numero_original ?? 'Número histórico indisponível'
+  return numeroDocumento(d)
 }

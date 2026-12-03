@@ -5,7 +5,7 @@ import { useBlocker, useLocation, useNavigate, useParams, useSearchParams } from
 import { useIsMutating, useQuery } from '@tanstack/react-query'
 import { useAuthStore } from '../../../stores/auth'
 import { Perfil } from '../../../types/enums'
-import { estadosDocumento, finalidadeTermo, livrosHabilitados, numeroDocumento, secretariaApi, type ContextoSecretaria } from '../../../api/secretaria'
+import { estadosDocumento, finalidadeTermo, livrosHabilitados, numeroDaVersao, secretariaApi, type ContextoSecretaria } from '../../../api/secretaria'
 import { modelosPublicadosDeTermo, habilitadoParaTermo, finalidadeDisponivel } from '../LivrosContexto'
 import { ApiRequestError } from '../../../api/client'
 import { pessoasApi } from '../../../api/pessoas'
@@ -104,7 +104,7 @@ function Conteudo({ contexto, identidade, id, entidade, sessao }: {
   const autorizado = ler || podeEscrever
   const base = ['secretaria', identidade, contexto.id]
   const modelos = useQuery({ queryKey: [...base, 'modelos'], queryFn: () => secretariaApi.modelos(contexto.id), enabled: autorizado && (deModelo || !ler), gcTime: 0 })
-  const reuniao = useQuery({ queryKey: [...base, 'reuniao-vinculada', reuniaoId], queryFn: () => secretariaApi.reuniao(reuniaoId!), enabled: autorizado && !!reuniaoId, gcTime: 0 })
+  const reuniao = useQuery({ queryKey: [...base, 'reuniao-vinculada', reuniaoId], queryFn: () => secretariaApi.reuniao(reuniaoId!), enabled: autorizado && !ler && !!reuniaoId, gcTime: 0 })
   const cadastro = modelos.data?.find(m => m.id === id)
   const detalhe = useQuery({ queryKey: [...base, 'documento', id], queryFn: () => secretariaApi.documento(id), enabled: autorizado && !deModelo && !novo, gcTime: 0 })
   const d = detalhe.data?.contexto_id === contexto.id ? detalhe.data : undefined
@@ -136,8 +136,18 @@ function Conteudo({ contexto, identidade, id, entidade, sessao }: {
   const trocar = (destino: string) => navegar(destino, { replace: true, state: local.state })
   const aviso = (mensagem: string) => <div className="surface space-y-3"><p role="status">{mensagem}</p><Button variant="outline" onClick={sessao.voltar}>Voltar ao Acervo Documental</Button></div>
   const consultas = [modelos, detalhe, livro, cargos, pessoas, reuniao]
+  const dependencias = deModelo || ler ? consultas : [...consultas, documentos, previaTermo]
+  const negacao = dependencias.some(q => q.isEnabled && q.error instanceof ApiRequestError && [401, 403, 404].includes(q.error.statusCode))
+  const [suspenso, suspender] = useState(false)
+  const falhou = dependencias.some(q => q.isEnabled && q.isError)
+  useEffect(() => {
+    if (negacao) suspender(true)
+    else if (!falhou) suspender(false)
+  }, [negacao, falhou])
+  const recuperarAcesso = negacao || (suspenso && falhou)
+    ? () => { for (const q of dependencias) if (q.isEnabled && q.isError) void q.refetch() } : undefined
   if (!autorizado) return aviso('Você não tem permissão para editar neste contexto.')
-  if (consultas.some(q => q.isEnabled && q.isError && (!q.data || q.error instanceof ApiRequestError && [401,403,404].includes(q.error.statusCode)))) return aviso('Não foi possível carregar os dados do editor.')
+  if (consultas.some(q => q.isEnabled && q.isError && !q.data) || (deModelo || ler) && recuperarAcesso) return aviso('Não foi possível carregar os dados do editor.')
   if (consultas.some(q => q.isEnabled && q.isPending)) return aviso('Carregando editor…')
   if (deModelo) {
     if (!novo && !cadastro && modeloCriado.current !== id) return aviso('Modelo indisponível neste contexto.')
@@ -177,8 +187,9 @@ function Conteudo({ contexto, identidade, id, entidade, sessao }: {
     </div>
     if (!v) return aviso('Versão do documento indisponível.')
     const irParaFicha = (acaoEditor: string) => navegar(ficha, { state: { retorno: retornoLista, acaoEditor } })
-    return <EspacoEditor key={conferencia ? 'tramitacao' : v.id} sessao={sessao} mostrarPainelInicial={conferencia} nome={v.assunto} funcao={'Consultando documento · ' + (v.fonte_congelada?.numero || numeroDocumento(d))} situacao={estadosDocumento[d.estado]}
+    return <EspacoEditor key={conferencia ? 'tramitacao' : v.id} sessao={sessao} mostrarPainelInicial={conferencia} nome={v.assunto} funcao={'Consultando documento · ' + (numeroDaVersao(d, v))} situacao={estadosDocumento[d.estado]}
       painel={<>
+        {v.congelado_em && <ArtefatosDocumento documento={d} contexto={contexto} identidade={identidade} versaoId={v.id}/>}
         <details className="espaco-grupo" open={!conferencia}><summary>Dados da versão</summary>
           <Metadados contexto={contexto} documento={d} identidade={identidade} versaoId={v.id} camposAdicionais/>
         </details>
@@ -186,7 +197,7 @@ function Conteudo({ contexto, identidade, id, entidade, sessao }: {
           {v.numero === d.versao_atual && <TramitacaoDocumento key={d.id + ':' + d.revisao} documento={d} contexto={contexto} identidade={identidade}
             corrigir={campo => campo === 'mesa' && v.reuniao_id ? irParaFicha('mesa') : trocar(caminhoEditor(contexto.id, entidade, id, { campo }))}
             retificar={() => irParaFicha('retificar')}/>}
-          <ArtefatosDocumento documento={d} contexto={contexto} identidade={identidade} versaoId={v.id}/>
+          {!v.congelado_em && <ArtefatosDocumento documento={d} contexto={contexto} identidade={identidade} versaoId={v.id}/>}
           {v.congelado_em && d.tramitacao?.assinaturas !== false && assinaturasHabilitadas() && <AssinaturasDocumento key={v.id + ':' + d.revisao}
             versaoId={v.id} documento={d} contexto={contexto} identidade={identidade}/>}
         </details>}
@@ -202,10 +213,10 @@ function Conteudo({ contexto, identidade, id, entidade, sessao }: {
   const finalidade = l && finalidadeDisponivel(l)
   if ((livroId || termo) && (!novo || !l || l.contexto_id !== contexto.id || !finalidade || termo !== finalidade)) return aviso('Este termo está indisponível para o livro selecionado.')
   if (preparandoTermo && !escolhido) return aviso('Selecione um modelo de termo publicado e habilitado na ficha do livro.')
-  if (preparandoTermo && previaTermo.isError) return <section className="surface space-y-3"><p role="alert">{previaTermo.error.message}</p><Button onClick={() => void previaTermo.refetch()}>Tentar novamente</Button><Button variant="outline" onClick={sessao.voltar}>Voltar ao Acervo Documental</Button></section>
+  if (preparandoTermo && previaTermo.isError && !previaTermo.data) return <section className="surface space-y-3"><p role="alert">{previaTermo.error.message}</p><Button onClick={() => void previaTermo.refetch()}>Tentar novamente</Button><Button variant="outline" onClick={sessao.voltar}>Voltar ao Acervo Documental</Button></section>
   if (preparandoTermo && !previaTermo.data) return aviso('Carregando os dados do livro e os responsáveis pelo termo…')
   if (reuniaoId && reuniao.data?.contexto_id !== contexto.id) return aviso('Reunião indisponível neste contexto.')
-  return <DocumentoForm reuniaoInicial={reuniao.data} key={id + ':' + salvandoRevisao} contexto={contexto} identidade={identidade} modelos={modelos.data ?? []} documento={d}
+  return <DocumentoForm recuperarAcesso={recuperarAcesso} reuniaoInicial={reuniao.data} key={id + ':' + salvandoRevisao} contexto={contexto} identidade={identidade} modelos={modelos.data ?? []} documento={d}
     novoTermo={l && finalidade ? { livro: l, finalidade, ...previaTermo.data } : undefined} atualizarModelos={() => void modelos.refetch()} sessao={sessao}
     destino={busca.get('campo') ?? undefined} documentos={documentos.data ?? []} pessoas={pessoas.data ?? []} cargos={cargos.data ?? []}
     conferir={d ? revisao => navegar(caminhoEditor(contexto.id, entidade, id, { painel: 'tramitacao' }), { replace: true, state: { ...local.state, revisaoSalva: revisao } }) : undefined}

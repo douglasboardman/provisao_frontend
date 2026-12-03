@@ -62,6 +62,18 @@ export function imagensAncoradas(pagina: PaginaTexto) {
   return new Set(paragrafos.flatMap(p => p.trechos.flatMap(t => t.tipo === 'imagem' ? [t.arquivo_id] : [])))
 }
 
+const numeroLocal = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 6 })
+export function apresentarCampoTextual(valor: string | undefined, tipo: string | undefined, marcador: string) {
+  if (!valor?.trim()) return marcador
+  if (tipo === 'DATA') return valor.split('-').reverse().join('/')
+  if (tipo === 'SIM_NAO') return valor === 'SIM' ? 'Sim' : 'Não'
+  if (tipo === 'NUMERO') {
+    const [inteiro, decimal] = valor.split('.')
+    return numeroLocal.format(Number(inteiro)) + (decimal ? ',' + decimal : '')
+  }
+  return valor
+}
+
 // Campos textuais de modelos anteriores podem atravessar dois trechos formatados.
 export function preencherPagina(pagina: PaginaTexto, campos: Record<string, string>, tipos?: Record<string,string>): PaginaTexto {
   function preencher(p: Paragrafo): Paragrafo {
@@ -84,10 +96,7 @@ export function preencherPagina(pagina: PaginaTexto, campos: Record<string, stri
       let pos = Math.max(consumido, inicio), parte = ''
       while (indice < marcadores.length && marcadores[indice].index! < fim) {
         const marca = marcadores[indice++], chave = marca[1], valor = campos[chave]
-        let exibido = valor || marca[0]
-        if (valor && tipos?.[chave] === 'DATA') exibido = valor.split('-').reverse().join('/')
-        if (valor && tipos?.[chave] === 'SIM_NAO') exibido = valor === 'SIM' ? 'Sim' : 'Não'
-        if (valor && tipos?.[chave] === 'NUMERO') exibido = Number(valor).toLocaleString('pt-BR', { maximumFractionDigits: 6 })
+        const exibido = apresentarCampoTextual(valor, tipos?.[chave], marca[0])
         parte += texto.slice(pos, marca.index) + exibido
         pos = marca.index! + marca[0].length
         consumido = pos

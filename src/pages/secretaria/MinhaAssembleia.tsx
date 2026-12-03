@@ -1,5 +1,8 @@
+import { ConferirDecisao, useConferenciaDecisao } from './ConferenciaDecisao'
+import { origensDoDocumento } from './procedenciaCampos'
+import { usePreviaDinamica } from './AtualizarFontes'
 import { AlternarConteudo } from '../../components/shared/Workspace'
-import { useEffect, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useState } from 'react'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { useSearchParams } from 'react-router'
 import { ApiRequestError } from '../../api/client'
@@ -7,7 +10,7 @@ import { minhaAssembleia, type Presente, type SessaoAssembleia } from '../../api
 import { Button } from '../../components/ui/button'
 import { Campo, Area, Check, Escolha } from './formulario'
 import { EditorPagina } from './editor/EditorPagina'
-import { Compositor, LeituraEstrutura } from './Compositor'
+import { AssinaturasClassicas, Compositor, LeituraEstrutura, textoComCampos } from './Compositor'
 import { EntradaCampo } from './ValoresCampos'
 import { EditarResolucoes } from './ResolucoesDocumento'
 import { dadosLeitura } from './editor/dadosLeitura'
@@ -37,6 +40,13 @@ export default function MinhaAssembleia() {
     gcTime: 0,
     refetchInterval: 30000,
   })
+  const negacao = ficha.error instanceof ApiRequestError && [401, 403, 404].includes(ficha.error.statusCode)
+  const [acessoNegado, negarAcesso] = useState('')
+  useEffect(() => {
+    if (negacao) negarAcesso(id)
+    else if (ficha.isSuccess) negarAcesso('')
+  }, [id, negacao, ficha.isSuccess])
+  const acessoPerdido = negacao || (!!id && acessoNegado === id && !ficha.isSuccess)
   return (
     <main className="min-h-screen bg-background">
       <header className="bg-primary px-5 py-4 text-primary-foreground">
@@ -73,7 +83,7 @@ export default function MinhaAssembleia() {
           </div>
         ) : !id ? (
           <p>Abra o link do convite individual enviado ao seu e-mail.</p>
-        ) : ficha.isError ? (
+        ) : ficha.isError && !ficha.data ? (
           <div role="alert">
             <p>{ficha.error.message}</p>
             <Button variant="outline" onClick={() => void ficha.refetch()}>
@@ -83,15 +93,16 @@ export default function MinhaAssembleia() {
         ) : !ficha.data ? (
           <p role="status">Abrindo a ata da assembleia…</p>
         ) : (
-          <Trabalho
+          <>{ficha.isError && !acessoPerdido && <p role="alert">Falha ao atualizar a sessão. A última prévia e as alterações em edição estão disponíveis.</p>}<Trabalho
             key={id}
             inicial={ficha.data}
+            acessoPerdido={acessoPerdido}
             consultar={async () => {
               const r = await ficha.refetch()
               if (!r.data || r.isError) throw r.error
               return r.data
             }}
-          />
+          /></>
         )}
       </section>
     </main>
@@ -100,12 +111,17 @@ export default function MinhaAssembleia() {
 
 function Trabalho({
   inicial,
+  acessoPerdido,
   consultar,
 }: {
   inicial: SessaoAssembleia
+  acessoPerdido: boolean
   consultar: () => Promise<SessaoAssembleia>
 }) {
-  const [s, atualizar] = useState(inicial)
+  const [previaNegada, negarPrevia] = useState(false)
+  const bloqueado = acessoPerdido || previaNegada
+  const [salva, atualizar] = useState(inicial)
+  const s = inicial.revisao === salva.revisao && inicial.revisao_reuniao === salva.revisao_reuniao ? inicial : salva
   const [aba, ir] = useState<'presencas' | 'ata' | 'decisao'>(inicial.encaminhada ? 'decisao' : 'presencas')
   const [pendente, marcar] = useState(false)
   const [mensagem, avisar] = useState('')
@@ -125,7 +141,7 @@ function Trabalho({
     window.addEventListener('beforeunload', proteger)
     return () => window.removeEventListener('beforeunload', proteger)
   }, [pendente])
-  const salvar = async (acao: string, dados: object) => {
+  const salvar = async (acao: string, dados: object, aoFalhar?: (erro: unknown) => void) => {
     if (salvando) return
     ocupado(true)
     avisar('')
@@ -141,6 +157,7 @@ function Trabalho({
       avisar('Registro salvo.')
       if (acao === 'leitura') ir('ata')
     } catch (e) {
+      aoFalhar?.(e)
       avisar(e instanceof Error ? e.message : 'Falha ao registrar.')
       await consultar().catch(() => undefined)
     } finally {
@@ -149,50 +166,53 @@ function Trabalho({
   }
   return (
     <>
-      <div>
-        <h2 className="text-xl font-medium">{s.titulo}</h2>
-        <p className="text-sm text-muted-foreground">
-          {s.data.split('-').reverse().join('/')} · {s.local} · Presidência de {s.presidente}
-        </p>
-      </div>
-      <AlternarConteudo titulo="Atividades da assembleia" variante="contexto" ativa={aba} selecionar={navegar}
-        opcoes={[
-          { id: 'presencas', nome: 'Presenças e arrolados', disabled: salvando },
-          { id: 'ata', nome: s.encaminhada ? 'Ler ata' : 'Editar ata', disabled: salvando },
-          { id: 'decisao', nome: 'Aprovação e assinaturas', disabled: salvando },
-        ] as const} />
-      {mensagem && <p role="status">{mensagem}</p>}
-      {inicial.revisao !== s.revisao || inicial.revisao_reuniao !== s.revisao_reuniao ? (
-        <p role="alert">
-          Há uma revisão mais recente.{' '}
-          <Button
-            variant="outline"
-            onClick={() => {
-              if (!pendente || confirm('Descartar as alterações locais para consultar a revisão mais recente?')) {
-                atualizar(inicial)
-                renovar((n) => n + 1)
-                marcar(false)
-              }
-            }}
-          >
-            Carregar revisão
-          </Button>
-        </p>
-      ) : null}
+      {!bloqueado && <>
+        <div>
+          <h2 className="text-xl font-medium">{s.titulo}</h2>
+          <p className="text-sm text-muted-foreground">
+            {s.data.split('-').reverse().join('/')} · {s.local || (s.local_previsto ? 'Local previsto: ' + s.local_previsto : 'Local a confirmar')} · Presidência de {s.presidente}
+          </p>
+        </div>
+        <AlternarConteudo titulo="Atividades da assembleia" variante="contexto" ativa={aba} selecionar={navegar}
+          opcoes={[
+            { id: 'presencas', nome: 'Presenças e arrolados', disabled: salvando },
+            { id: 'ata', nome: s.encaminhada ? 'Ler ata' : 'Editar ata', disabled: salvando },
+            { id: 'decisao', nome: 'Aprovação e assinaturas', disabled: salvando },
+          ] as const} />
+        {mensagem && <p role="status">{mensagem}</p>}
+        {inicial.revisao !== s.revisao || inicial.revisao_reuniao !== s.revisao_reuniao ? (
+          <p role="alert">
+            Há uma revisão mais recente.{' '}
+            <Button
+              variant="outline"
+              onClick={() => {
+                if (!pendente || confirm('Descartar as alterações locais para consultar a revisão mais recente?')) {
+                  atualizar(inicial)
+                  renovar((n) => n + 1)
+                  marcar(false)
+                }
+              }}
+            >
+              Carregar revisão
+            </Button>
+          </p>
+        ) : null}
+      </>}
+      {acessoPerdido && <p role="alert">Acesso à sessão indisponível. <Button onClick={() => void consultar().catch(() => undefined)}>Consultar novamente</Button></p>}
       <fieldset key={geracao} disabled={salvando} className="min-w-0">
         {aba === 'presencas' ? (
-          <Presencas s={s} salvar={salvar} mudou={() => marcar(true)} />
+          !bloqueado && <Presencas s={s} salvar={salvar} mudou={() => marcar(true)} />
         ) : aba === 'ata' ? (
-          <Redator s={s} salvar={salvar} mudou={() => marcar(true)} />
+          <Redator acessoPerdido={acessoPerdido} negarPrevia={negarPrevia} s={s} salvar={salvar} mudou={() => marcar(true)} />
         ) : (
-          <Decisao s={s} salvar={salvar} ler={() => navegar('ata')} />
+          !bloqueado && <Decisao s={s} salvar={salvar} ler={() => navegar('ata')} />
         )}
       </fieldset>
     </>
   )
 }
 
-type Props = { s: SessaoAssembleia; salvar: (acao: string, dados: object) => Promise<void>; mudou: () => void }
+type Props = { s: SessaoAssembleia; salvar: (acao: string, dados: object, aoFalhar?: (erro: unknown) => void) => Promise<void>; mudou: () => void }
 function Presencas({ s, salvar, mudou }: Props) {
   const [pessoas, definir] = useState(s.pessoas)
   const [busca, buscar] = useState('')
@@ -317,7 +337,7 @@ function Presencas({ s, salvar, mudou }: Props) {
   )
 }
 
-function Redator({ s, salvar, mudou }: Props) {
+function Redator({ s, salvar, mudou, acessoPerdido, negarPrevia }: Props & { acessoPerdido: boolean; negarPrevia: (valor: boolean) => void }) {
   const [pagina, paginar] = useState(s.composicao),
     [estrutura, estruturar] = useState(s.estrutura),
     [teor, redigir] = useState(s.teor),
@@ -328,37 +348,39 @@ function Redator({ s, salvar, mudou }: Props) {
   const leitura = s.encaminhada || previa
   const imagemUrl = (id: string) => minhaAssembleia.arquivo(s.acesso, id) + '&visualizacao=imagem'
   const nomes = new Map(s.pessoas.map((p) => [p.id, p.nome]))
-  const dinamicos = { ...valores }
-  for (const [id, d] of Object.entries(s.definicoes ?? {}))
-    if (d.origem === 'deliberacoes_reuniao' && valores[id]?.origem.tipo !== 'documento_anterior')
-      dinamicos[id] = {
-        ...d,
-        origem: { tipo: 'sistema', chave: d.origem },
-        ajustado_manualmente: false,
-        valor: textosDeliberacoes(rs, (id) => nomes.get(id) ?? ''),
-      }
+  const edicao = useMemo(() => ({
+    revisao: s.revisao, revisao_reuniao: s.revisao_reuniao, composicao: pagina, estrutura, teor, resolucoes: rs,
+    campos: Object.fromEntries(s.campos_editaveis.filter(k => campos[k] !== undefined).map(k => [k, campos[k]])),
+    manuais: Object.fromEntries(Object.entries(valores).filter(([, v]) => v.origem.tipo === 'manual')),
+  }), [s.revisao, s.revisao_reuniao, s.campos_editaveis, pagina, estrutura, teor, rs, campos, valores])
+  const fontes = usePreviaDinamica('minha-assembleia', JSON.stringify([s.acesso, s.versao, s.revisao, s.revisao_reuniao]),
+    edicao, !s.encaminhada, entrada => minhaAssembleia.previa(s.acesso, entrada))
+  const arrolados = fontes.previa?.arrolados ?? s.arrolados_documentais
+  useLayoutEffect(() => {
+    negarPrevia(fontes.negado)
+    return () => negarPrevia(false)
+  }, [fontes.negado, negarPrevia])
+  if (acessoPerdido) return null
+  if (fontes.negado) return <p role="alert">Acesso à prévia indisponível. <Button onClick={fontes.conferir}>Consultar novamente</Button></p>
+  const dinamicos = { ...s.valores, ...fontes.previa?.valores, ...edicao.manuais }
+  const nomeDocumental = (id: string) => arrolados?.[id]?.nome ?? nomes.get(id) ?? ''
+  const leituraDocumental = leitura ? dadosLeitura(s.signatarios, rs, nomeDocumental,
+    id => arrolados?.[id]?.cargos ?? s.signatarios.find(p => p.pessoa_id === id)?.cargos ?? [], undefined, campos) : undefined
   return (
     <div className="space-y-4">
+      {fontes.erro && <p role="alert">Falha ao atualizar a prévia. A edição foi preservada.</p>}
       <div className="flex flex-wrap gap-2">
         {!s.encaminhada && (
           <>
-            <Button variant="outline" onClick={() => visualizar(!previa)}>
+            <Button variant="outline" onClick={() => {
+              if (!previa) fontes.conferir()
+              visualizar(!previa)
+            }}>
               {previa ? 'Voltar à edição' : 'Prévia da ata'}
             </Button>
             <Button
               onClick={() =>
-                void salvar('salvar', {
-                  composicao: pagina,
-                  estrutura,
-                  teor,
-                  resolucoes: rs,
-                  campos: Object.fromEntries(
-                    s.campos_editaveis.filter((k) => campos[k] !== undefined).map((k) => [k, campos[k]]),
-                  ),
-                  manuais: Object.fromEntries(
-                    Object.entries(valores).filter(([, v]) => v.origem.tipo === 'manual'),
-                  ),
-                })
+                void salvar('salvar', edicao)
               }
             >
               Salvar ata
@@ -370,18 +392,7 @@ function Redator({ s, salvar, mudou }: Props) {
         <div className="min-w-0 overflow-auto">
           {pagina ? (
             <EditorPagina
-              dadosLeitura={
-                leitura
-                  ? dadosLeitura(
-                      s.signatarios,
-                      rs,
-                      (id) => nomes.get(id) ?? '',
-                      (id) => s.signatarios.find((p) => p.pessoa_id === id)?.cargos ?? [],
-                      undefined,
-                      campos,
-                    )
-                  : undefined
-              }
+              dadosLeitura={leituraDocumental}
               margensConcilio={s.margens_concilio}
               valor={leitura ? preencherPagina(pagina, campos, s.tipos_campos) : pagina}
               alterar={
@@ -393,6 +404,7 @@ function Redator({ s, salvar, mudou }: Props) {
                     }
               }
               valores={dinamicos}
+              procedencias={origensDoDocumento({}, dinamicos, undefined, false, false)}
               definicoes={s.definicoes}
               mostrarEstadoLocal={false}
               imagemUrl={imagemUrl}
@@ -400,7 +412,7 @@ function Redator({ s, salvar, mudou }: Props) {
           ) : (
             <div className="surface space-y-3">
               {leitura ? (
-                <p className="whitespace-pre-wrap">{teor}</p>
+                <p className="whitespace-pre-wrap">{textoComCampos(teor, campos, s.tipos_campos)}</p>
               ) : (
                 <Area
                   label="Texto da ata"
@@ -417,6 +429,7 @@ function Redator({ s, salvar, mudou }: Props) {
                     tipos={s.tipos_campos}
                     imagemUrl={imagemUrl}
                     valor={estrutura}
+                    signatarios={leituraDocumental?.signatarios}
                     campos={campos}
                   />
                 ) : (
@@ -429,6 +442,8 @@ function Redator({ s, salvar, mudou }: Props) {
                     anexos={s.anexos}
                   />
                 ))}
+              {leitura && !!leituraDocumental?.signatarios.length && !Object.values(estrutura ?? {}).flat().some(b => b.tipo === 'ASSINATURAS') &&
+                <AssinaturasClassicas nomes={leituraDocumental.signatarios}/>}
             </div>
           )}
         </div>
@@ -440,7 +455,7 @@ function Redator({ s, salvar, mudou }: Props) {
               <section>
                 <h3 className="font-semibold">Deliberações</h3>
                 <ol className="list-decimal pl-5">
-                  {textosDeliberacoes(rs, (id) => nomes.get(id) ?? '').map((texto, i) => (
+                  {textosDeliberacoes(rs, nomeDocumental).map((texto, i) => (
                     <li key={i}>{texto}</li>
                   ))}
                 </ol>
@@ -520,6 +535,8 @@ function Decisao({ s, salvar, ler }: Omit<Props, 'mudou'> & { ler: () => void })
   const [fim, definir] = useState(''),
     [resultado, escolher] = useState('APROVADA'),
     [evidencia, registrar] = useState('')
+  const conferencia = useConferenciaDecisao(['minha-assembleia', s.acesso, 'conferencia', s.revisao, s.revisao_reuniao],
+    s.encaminhada && !s.decisao, () => minhaAssembleia.conferencia(s.acesso, s.revisao, s.revisao_reuniao))
   return (
     <section className="surface max-w-2xl space-y-4">
       <h2 className="font-semibold">Leitura e decisão coletiva</h2>
@@ -565,7 +582,7 @@ function Decisao({ s, salvar, ler }: Omit<Props, 'mudou'> & { ler: () => void })
           className="space-y-3"
           onSubmit={(e) => {
             e.preventDefault()
-            void salvar('decidir', { resultado, evidencia })
+            if (conferencia.aceita) void salvar('decidir', { resultado, evidencia, conferencia: conferencia.aceita }, conferencia.conferirErro)
           }}
         >
           <Button type="button" variant="outline" onClick={ler}>
@@ -577,7 +594,8 @@ function Decisao({ s, salvar, ler }: Omit<Props, 'mudou'> & { ler: () => void })
             <option value="ADIADA">Adiada</option>
           </Escolha>
           <Area label="Registro da leitura e da decisão" value={evidencia} onChange={registrar} />
-          <Button>Registrar decisão coletiva</Button>
+          <ConferirDecisao dados={conferencia}/>
+          <Button disabled={!conferencia.aceita}>Registrar decisão coletiva</Button>
         </form>
       )}
     </section>

@@ -1,4 +1,5 @@
 import type { EfetivosAta } from '../../api/secretaria'
+import { Button } from '../../components/ui/button'
 import { Campo } from './formulario'
 
 function horaLocal(iso?: string) {
@@ -12,11 +13,13 @@ export function CamposEfetivosAta({
   alterar,
   conselho,
   minimoDeclarado,
+  localRegistrado,
 }: {
   valor: EfetivosAta
   alterar: (v: EfetivosAta) => void
   conselho: boolean
   minimoDeclarado: boolean
+  localRegistrado?: string
 }) {
   const contagens: Partial<Record<keyof EfetivosAta, string>> = {
     presentes: 'Total de presentes na lista de presença',
@@ -43,12 +46,17 @@ export function CamposEfetivosAta({
             onChange={(s) => alterar({ ...valor, [k]: s ? new Date(s).toISOString() : undefined })}
           />
         ))}
-        <Campo
-          label="Local efetivo"
-          required={false}
-          value={valor.local ?? ''}
-          onChange={(s) => alterar({ ...valor, local: s || undefined })}
-        />
+        <div className="space-y-2">
+          <Campo
+            label="Local efetivo"
+            required={false}
+            value={valor.local ?? ''}
+            onChange={(s) => alterar({ ...valor, local: s || undefined })}
+          />
+          {localRegistrado && !valor.local && <Button type="button" variant="outline" onClick={() => alterar({ ...valor, local: localRegistrado })}>
+            Usar local da sessão · {localRegistrado}
+          </Button>}
+        </div>
         {Object.entries(contagens).map(([k, label]) => (
           <Campo
             key={k}

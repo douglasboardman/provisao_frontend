@@ -1,5 +1,6 @@
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { secretariaApi, livrosHabilitados, type ArtefatoDocumento, type ContextoSecretaria, type DocumentoDetalhe } from '../../api/secretaria'
+import { ArquivosHistoricos } from './ArquivosHistoricos'
 import { Button } from '../../components/ui/button'
 
 const estados = {
@@ -14,18 +15,18 @@ export function useArtefatosDocumento(documento: DocumentoDetalhe, identidade: s
   return useQuery({
     queryKey: ['secretaria', identidade, 'artefatos', documento.id, documento.revisao],
     queryFn: () => secretariaApi.artefatos(documento.id),
-    gcTime: 0,
+    gcTime: 0, refetchOnWindowFocus: 'always',
     refetchInterval: q => q.state.data?.some(a => a.estado === 'PENDENTE' || a.estado === 'PROCESSANDO') ? 2000 : false,
   })
 }
 
-export function ArtefatosDocumento({ documento, contexto, identidade, versaoId }: {
-  documento: DocumentoDetalhe; contexto: ContextoSecretaria; identidade: string; versaoId: string
+export function ArtefatosDocumento({ documento, contexto, identidade, versaoId, impressaoEsperada }: {
+  documento: DocumentoDetalhe; contexto: ContextoSecretaria; identidade: string; versaoId: string; impressaoEsperada?: string
 }) {
   const consulta = useArtefatosDocumento(documento, identidade)
   const gerar = useMutation({
-    mutationFn: async (versao: string | null) => {
-      if (versao) await secretariaApi.solicitarMatriz(documento.id, versao)
+    mutationFn: async () => {
+      if (impressaoEsperada) await secretariaApi.solicitarRascunho(documento.id, documento.revisao, impressaoEsperada)
       else await secretariaApi.solicitarRascunho(documento.id, documento.revisao)
     },
     onSuccess: async () => { await consulta.refetch() },
@@ -36,14 +37,15 @@ export function ArtefatosDocumento({ documento, contexto, identidade, versaoId }
   })
   const medicao = consulta.data?.find(a => a.finalidade === 'MEDICAO_LIVRO' && a.versao_id === versaoId && a.revisao_documento === documento.revisao)
   const versao = documento.versoes.find(v => v.numero === documento.versao_atual)
-  const exibirMedicao = livrosHabilitados() && documento.tramitacao?.livros !== false && documento.estado === 'EM_EDICAO' && !!versao?.livro_id && versaoId === versao?.id
+  const exibirMedicao = !impressaoEsperada && livrosHabilitados() && documento.tramitacao?.livros !== false && documento.estado === 'EM_EDICAO' && !!versao?.livro_id && versaoId === versao?.id
   const deliberacao = versao?.deliberacoes.slice(-1)[0]
   const podeMedir = contexto.registro_livro !== false && contexto.pode_preparar && documento.encaminhado_em && (documento.tipo !== 'ATA' ||
     (deliberacao?.resultado === 'APROVADA' && deliberacao.revisao_conteudo === versao?.revisao_conteudo))
-  const rascunho = consulta.data?.find(a => a.finalidade === 'RASCUNHO' && a.versao_id === versaoId && a.revisao_documento === documento.revisao)
-  const congeladas = documento.versoes.filter(v => v.congelado_em && v.id === versaoId)
+  const rascunho = (consulta.isError ? undefined : consulta.data)?.find(a => a.finalidade === 'RASCUNHO' && (!impressaoEsperada || a.impressao?.sha256 === impressaoEsperada) && a.versao_id === versaoId && a.revisao_documento === documento.revisao)
+  const congelada = documento.versoes.find(v => v.congelado_em && v.id === versaoId)
   const podeGerarRascunho = (contexto.registro_livro !== false || documento.atuacao?.criar || documento.atuacao?.preparar) && documento.estado === 'EM_EDICAO' && contexto.pode_preparar && versaoId === versao?.id
-  if (!podeGerarRascunho && !congeladas.length && !rascunho && !exibirMedicao) return null
+  if (congelada) return <ArquivosHistoricos key={congelada.id} documento={documento} versao={congelada} contexto={contexto} consulta={consulta} />
+  if (!podeGerarRascunho && !rascunho && !exibirMedicao) return null
 
   function linha(artefato: ArtefatoDocumento) {
     const nome = artefato.finalidade === 'RASCUNHO' ? 'rascunho' : 'matriz aprovada'
@@ -62,8 +64,8 @@ export function ArtefatosDocumento({ documento, contexto, identidade, versaoId }
     {(podeGerarRascunho || rascunho) && <div className="space-y-2">
       <h4 className="font-medium">Prévia da versão salva</h4>
       {rascunho && linha(rascunho)}
-      {podeGerarRascunho && (!rascunho || rascunho.estado === 'FALHOU') && <Button type="button" variant="outline" disabled={gerar.isPending || consulta.isPending} onClick={() => gerar.mutate(null)}>
-        {rascunho ? 'Tentar gerar a prévia novamente' : 'Gerar prévia em PDF'}
+      {podeGerarRascunho && (!rascunho || ['CONCLUIDO', 'FALHOU', 'OBSOLETO'].includes(rascunho.estado)) && <Button type="button" variant="outline" disabled={gerar.isPending || consulta.isPending} onClick={() => gerar.mutate()}>
+        {rascunho?.estado === 'CONCLUIDO' ? 'Conferir prévia em PDF' : rascunho ? 'Tentar gerar a prévia novamente' : 'Gerar prévia em PDF'}
       </Button>}
     </div>}
     {exibirMedicao && <div className="space-y-2">
@@ -76,15 +78,5 @@ export function ArtefatosDocumento({ documento, contexto, identidade, versaoId }
       </Button>}
       <p className="text-sm">A aprovação reserva todas as páginas de uma vez. A medição inclui o espaço das assinaturas.</p>
     </div>}
-    {congeladas.map(v => {
-      const matriz = consulta.data?.find(a => a.finalidade === 'MATRIZ_APROVADA' && a.versao_id === v.id)
-      return <div key={v.id} className="space-y-2">
-        <h4 className="font-medium">Matriz aprovada · Versão {v.numero}</h4>
-        {matriz ? linha(matriz) : consulta.isSuccess && <p>Sem PDF arquivado para esta versão.</p>}
-        {contexto.pode_aprovar && consulta.isSuccess && (!matriz || matriz.estado === 'FALHOU') && <Button type="button" variant="outline" disabled={gerar.isPending} onClick={() => gerar.mutate(v.id)}>
-          {matriz ? 'Tentar gerar a matriz novamente' : 'Gerar matriz da versão congelada'}
-        </Button>}
-      </div>
-    })}
   </section>
 }

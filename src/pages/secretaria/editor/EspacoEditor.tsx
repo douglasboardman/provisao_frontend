@@ -20,9 +20,9 @@ export function revelarCampo(campo: HTMLElement) {
   campo.closest('aside')?.dispatchEvent(new Event('abrir-painel'))
 }
 
-export function EspacoEditor({ sessao, funcao, nome, situacao, alterado = false, mostrarPainelInicial = false, editor, previa, painel, acoes, preparacao }: {
+export function EspacoEditor({ sessao, funcao, nome, situacao, alterado = false, mostrarPainelInicial = false, editor, previa, painel, acoes, preparacao, aoAlternarPrevia }: {
   sessao: SessaoEditor; funcao: string; nome: string; situacao?: string; alterado?: boolean; mostrarPainelInicial?: boolean
-  preparacao?: ReactNode; editor?: ReactNode; previa: ReactNode; painel: ReactNode; acoes?: ReactNode
+  aoAlternarPrevia?: (aberta: boolean) => void; preparacao?: ReactNode; editor?: ReactNode; previa: ReactNode; painel: ReactNode; acoes?: ReactNode
 }) {
   const [visualizar, setVisualizar] = useState(false)
   const [compacto, setCompacto] = useState(() => window.matchMedia?.('(max-width: 800px)').matches ?? false)
@@ -36,6 +36,7 @@ export function EspacoEditor({ sessao, funcao, nome, situacao, alterado = false,
   function alternarPrevia(abrir: boolean) {
     if (abrir === visualizar) return
     if (abrir) rolagem.current = folha.current?.scrollTop ?? 0
+    aoAlternarPrevia?.(abrir)
     setVisualizar(abrir)
   }
   useLayoutEffect(() => {

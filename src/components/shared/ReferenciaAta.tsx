@@ -9,8 +9,8 @@ import { Button } from '../ui/button'
 import { Input } from '../ui/input'
 
 const selectClass = 'block w-full rounded border bg-background p-2'
-const numero = (ata: AtaOpcao) => ata.numero_formatado || (ata.numero == null ? 'Sem número' : `${String(ata.numero).padStart(3, '0')}/${ata.ano}/${ata.sigla}`)
-const identificacao = (ata: AtaOpcao) => `${numero(ata)} · ${formatarDataCivil(ata.data)} · ${ata.contexto} · versão ${ata.versao}`
+const numero = (ata: AtaOpcao) => ata.numero_formatado ?? (ata.numero_formatado === null || ata.numero == null ? 'Sem número' : `${String(ata.numero).padStart(3, '0')}/${ata.ano}/${ata.sigla}`)
+const identificacao = (ata: AtaOpcao) => `${numero(ata)} · ${formatarDataCivil(ata.data)} · ${ata.contexto || 'Contexto histórico indisponível'} · versão ${ata.versao}`
 
 export function PaginacaoAta({ pagina, mudar, proxima }: { pagina: number; mudar: (n: number) => void; proxima?: boolean }) {
   if (!pagina && !proxima) return null

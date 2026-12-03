@@ -1,3 +1,5 @@
+import { ArtefatosDocumento } from './ArtefatosDocumento'
+import { horarioHistorico } from './horarioHistorico'
 import { apresentar } from '../../api/campos'
 import { distinguirHomonimos, origensDoDocumento } from './procedenciaCampos'
 import { Button } from '../../components/ui/button'
@@ -9,7 +11,7 @@ import { dataCivil } from '../../components/shared/Workspace'
 import {
   secretariaApi,
   estadosDocumento,
-  numeroDocumento,
+  numeroDaVersao,
   resultadosResolucao,
   type ContextoSecretaria,
   type DocumentoDetalhe,
@@ -55,8 +57,9 @@ export function FichaDocumento({
         ) : q.isError || q.data?.contexto_id !== contexto.id ? (
           <p role="alert">Não foi possível abrir a ficha.</p>
         ) : (
-          <><Metadados documento={q.data} identidade={identidade} contexto={contexto} />
-          {versao && abrirPrevia && <Button variant="outline" onClick={() => abrirPrevia(versao.id)}>Abrir prévia</Button>}</>
+          <>{versao?.congelado_em && <ArtefatosDocumento documento={q.data} contexto={contexto} identidade={identidade} versaoId={versao.id} />}
+          <Metadados documento={q.data} identidade={identidade} contexto={contexto} />
+          {versao && abrirPrevia && <Button variant="outline" onClick={() => abrirPrevia(versao.id)}>{versao.congelado_em ? 'Consultar versão' : 'Abrir prévia'}</Button>}</>
         )}
       </DialogContent>
     </Dialog>
@@ -83,7 +86,7 @@ export function Metadados({
   const reuniao = useQuery({
     queryKey: ['secretaria', identidade, 'reuniao-ficha', v?.reuniao_id],
     queryFn: () => secretariaApi.reuniao(v!.reuniao_id!),
-    enabled: !contexto.somente_atas && !!v?.reuniao_id && !historica && !congelada,
+    enabled: !contexto.somente_atas && !v?.congelado_em && !v?.fonte_congelada && v?.numero === documento.versao_atual && !!v?.reuniao_id && !historica && !congelada,
     gcTime: 0,
   })
   if (!v) return <p>Nenhuma versão disponível.</p>
@@ -91,22 +94,27 @@ export function Metadados({
   const definicoes = v.modelo?.configuracao.definicoes ?? {}
   const origens = distinguirHomonimos(origensDoDocumento({}, valores, v.conteudo.antecedente, !!v.motivador_id, false), definicoes)
   const efetivos = documento.tipo === 'ATA' ? v.conteudo.efetivos : undefined
-  const encontro = historica ?? congelada?.dados ?? reuniao.data?.dados
+  const encontro = historica ?? congelada?.dados ?? (!v.congelado_em ? reuniao.data?.dados : undefined)
+  const fuso = v.fonte_congelada?.fuso_iana ?? v.evidencias?.fuso_iana
+  const inicio = efetivos?.inicio ?? encontro?.inicio
+  const fim = efetivos?.fim ?? encontro?.fim
   return (
     <div className="space-y-4 text-sm">
       <div>
         <span className="pill">{estadosDocumento[documento.estado]}</span>
         <h3 className="mt-2 text-lg font-semibold">{v.assunto}</h3>
         <p>
-          {v.fonte_congelada?.numero || numeroDocumento({ ...documento, versao_atual: v.numero })} · v{v.numero}
+          {numeroDaVersao(documento, v)} · v{v.numero}
         </p>
       </div>
       <dl className="grid gap-3 rounded-xl bg-muted/50 p-4 sm:grid-cols-2">
         {Object.entries({
           ...(v.conteudo?.redator_ata?.nome && { 'Redator da ata': v.conteudo.redator_ata.nome }),
           'Data do documento': dataCivil(v.data_documento),
-          ...(efetivos?.inicio ? { 'Início efetivo': new Date(efetivos.inicio).toLocaleString('pt-BR') } : { 'Data da reunião': dataCivil(encontro?.data) }),
-          ...(efetivos?.fim && { 'Encerramento efetivo': new Date(efetivos.fim).toLocaleString('pt-BR') }),
+          ...(v.congelado_em && { 'Contexto na versão': v.fonte_congelada?.contexto?.nome }),
+          ...(encontro?.data && { 'Data da reunião': dataCivil(encontro.data) }),
+          ...(inicio && { 'Início efetivo': horarioHistorico(inicio, fuso) }),
+          ...(fim && { 'Encerramento efetivo': horarioHistorico(fim, fuso) }),
           Local: efetivos?.local ?? encontro?.local,
           ...(efetivos?.presentes != null && { 'Total de presentes': String(efetivos.presentes) }),
           ...(efetivos?.habilitados_presentes != null && { 'Presentes habilitados para quórum': String(efetivos.habilitados_presentes) }),
@@ -129,7 +137,7 @@ export function Metadados({
       {reuniao.isError && <p role="alert">Dados da reunião indisponíveis.</p>}
       {v.modelo && (
         <p>
-          Modelo v{v.modelo.numero} · {v.modelo.finalidade}
+          {v.fonte_congelada?.titulo_modelo ?? 'Modelo'} · v{v.modelo.numero} · {v.modelo.finalidade}
         </p>
       )}
       {v.fonte_congelada?.registro_livro && (
@@ -154,7 +162,8 @@ export function Metadados({
         ))}
       <section>
         <h4 className="font-semibold">Pauta</h4>
-        <PautaReuniao itens={historica ? undefined : (congelada ?? reuniao.data)?.itens_pauta} texto={encontro?.pauta} />
+        {v.congelado_em && !encontro ? <p>Pauta histórica indisponível.</p> :
+          <PautaReuniao itens={historica ? undefined : (congelada ?? reuniao.data)?.itens_pauta} texto={encontro?.pauta} />}
       </section>
       <section>
         <h4 className="font-semibold">Decisões e deliberações</h4>

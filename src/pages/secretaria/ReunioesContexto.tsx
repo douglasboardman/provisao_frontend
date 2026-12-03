@@ -38,7 +38,7 @@ export function ReunioesContexto({ contexto, identidade, modelos = [], acoes }: 
     }, { replace: true })
     selecionar('assembleia')
   }
-  const titulo = (r: ReuniaoSecretaria) => dataCivil(r.data) + ' · ' + nomeModalidade(contexto, r.modalidade) + ' · ' + r.dados.local
+  const titulo = (r: ReuniaoSecretaria) => dataCivil(r.data) + ' · ' + nomeModalidade(contexto, r.modalidade) + ' · ' + (r.local_da_sessao?.nome ?? r.local_previsto?.nome ?? r.dados.local)
   function abrir(reuniao?: ReuniaoSecretaria) { editar({ reuniao }); selecionar('cadastro') }
   function fechar() {
     editar(undefined); consultar(undefined); selecionar('lista')
@@ -61,7 +61,7 @@ export function ReunioesContexto({ contexto, identidade, modelos = [], acoes }: 
         <td className="whitespace-nowrap font-medium">{dataCivil(r.data)}</td>
         <td>{nomeModalidade(contexto, r.modalidade)}</td>
         <td className={colunaDetalhe}>{r.dados.situacao ? situacoesReuniao[r.dados.situacao] : 'Sem registro'}</td>
-        <td className={colunaDetalhe}>{r.dados.local}</td><td className={colunaDetalhe}>{r.dados.horario_previsto ?? '—'}</td>
+        <td className={colunaDetalhe}>{r.local_da_sessao?.nome ?? r.local_previsto?.nome ?? r.dados.local}</td><td className={colunaDetalhe}>{r.dados.horario_previsto ?? '—'}</td>
         <td className={colunaDetalhe}>{r.horario_inicio_reuniao ?? '—'}</td>
         <td className={colunaDetalhe}>{r.horario_encerramento_reuniao ?? '—'}</td>
         <td className={colunaDetalhe}>{r.dados.total_presentes ?? '—'}</td>
@@ -82,20 +82,21 @@ export function ReunioesContexto({ contexto, identidade, modelos = [], acoes }: 
     {contexto.tipo === 'ASSEMBLEIA_GERAL' && <Button variant="outline" onClick={abrirPresenca}>Presença e mesa da assembleia</Button>}
     <h4>Agendamento</h4>
     {detalhe.dados.modelo_reuniao && <p>{detalhe.dados.modelo_reuniao.finalidade} · {detalhe.dados.formato} · {detalhe.dados.carater} · {detalhe.dados.convocacao} convocação</p>}
+    <p>Local previsto: {detalhe.local_previsto?.nome ?? detalhe.dados.local}</p>
     <p>Horário previsto: {detalhe.dados.horario_previsto ?? 'Não informado'}</p>
     {contexto.registro_livro === false && detalhe.mesa_atual_id && <p>A redação está com a mesa. Consulte a presença e a mesa desta sessão.</p>}
     {contexto.pode_preparar && !(contexto.registro_livro === false && detalhe.mesa_atual_id) && modelos.some(m => m.estado !== 'EM_EDICAO' && m.versoes[0]?.tipo === 'ATA' && (!m.permissoes || m.permissoes.criar || m.permissoes.preparar)) &&
       <Button onClick={() => abrirEditor('documentos', 'novo', { reuniao: detalhe.id })}>Preparar ata</Button>}
     {ficha.data?.convocacoes?.length === 0 && <p>Nenhuma convocação expedida vinculada.</p>}
     {ficha.isError && <p role="alert">Falha ao consultar a ficha. <button onClick={() => void ficha.refetch()}>Tentar novamente</button></p>}
-    {detalhe.convocacoes?.[0]?.agendamento_alterado && <p role="status">O agendamento mudou desde esta convocação. Atualize a convocação.</p>}
+    {detalhe.convocacoes?.[0]?.agendamento_alterado && <p role="status">O planejamento atual difere do edital expedido.</p>}
     {detalhe.convocacao_em_curso && <ConvocacaoEmCurso contexto={contexto.id} edital={detalhe.convocacao_em_curso}/>}
     {ficha.data && !detalhe.convocacao_em_curso && !!modelosConvocatorios(modelos).length && (!detalhe.dados.situacao || detalhe.dados.situacao === 'AGENDADA') &&
       <Button onClick={() => selecionar('convocar')}>{detalhe.convocacoes?.length ? 'Gerar reconvocação' : 'Gerar convocação'}</Button>}
     <h4>Pauta</h4><PautaReuniao itens={detalhe.itens_pauta} texto={detalhe.dados.pauta}/>
     <h4>Realização</h4>
     <p>{detalhe.dados.situacao ? situacoesReuniao[detalhe.dados.situacao] : 'Situação não registrada'} · Abertura: {detalhe.horario_inicio_reuniao ?? '—'} · Encerramento: {detalhe.horario_encerramento_reuniao ?? '—'}</p>
-    <p>Local efetivo: {detalhe.dados.local_efetivo ?? detalhe.local_efetivo_retrato?.descritivo ?? 'Não informado'}</p>
+    <p>Local efetivo: {detalhe.local_da_sessao?.nome ?? detalhe.dados.local_efetivo ?? detalhe.local_efetivo_retrato?.descritivo ?? 'Não informado'}</p>
     <p>Competência: {detalhe.dados.competencia}</p><p>Quórum: {detalhe.dados.quorum_minimo || 'Não informado'}</p><p>Total de presentes: {detalhe.dados.total_presentes ?? 'Não informado'}</p>
     <p>Resultado: {detalhe.dados.resultado || 'Não informado'}</p>{detalhe.participantes.map(p => <p key={p.pessoa_id}>{p.retrato.nome} · {p.presente ? 'Presente' : 'Ausente'} · {p.papeis.join(', ')}</p>)}
     {contexto.pode_preparar && contexto.registro_livro !== false && <Button variant="outline" onClick={() => abrir(detalhe)}>Editar reunião</Button>}

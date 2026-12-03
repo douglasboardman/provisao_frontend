@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test'
 import type { ConfiguracaoModelo, VersaoInput } from '../src/api/secretaria'
 
 test('edita a página do modelo, pagina o corpo, reabre e conserva o texto após falha no salvamento', async ({ page, context }) => {
-  const ctx = { id: 'assembleia', nome: 'Assembleia', tipo: 'ASSEMBLEIA_GERAL', sigla: 'AG', pode_preparar: true }
+  const ctx = { id: 'assembleia', nome: 'Assembleia', tipo: 'ASSEMBLEIA_GERAL', sigla: 'AG', pode_preparar: true, pode_gerir_modelos: true, editor_pagina: true }
   let salvo: ConfiguracaoModelo | undefined
   let publicado = false
   let revisao = 0
@@ -26,6 +26,11 @@ test('edita a página do modelo, pagina o corpo, reabre e conserva o texto após
     if (req.isNavigationRequest()) return route.continue()
     const path = new URL(req.url()).pathname
     if (req.method() === 'OPTIONS') return route.fulfill({ headers, status: 204 })
+    if (path.endsWith('/previa-fontes')) {
+      const { versao } = req.postDataJSON() as { versao: VersaoInput }
+      return route.fulfill({ headers, json: { assinatura: 'a'.repeat(64), impressao: { regra: 1, sha256: 'a'.repeat(64) },
+        valores: versao.conteudo.valores ?? {}, campos_texto: versao.conteudo.campos, apresentacoes: [], pendencias: [] } })
+    }
     if (['POST', 'PATCH'].includes(req.method()) && path.includes('modelos')) {
       if (falhar) return route.fulfill({ headers, status: 409, json: { message: 'Revisão desatualizada.' } })
       salvo = req.postDataJSON().configuracao
@@ -59,8 +64,8 @@ test('edita a página do modelo, pagina o corpo, reabre e conserva o texto após
         rascunho: publicado ? null : { nome: 'Ofício', tipo: 'OUTRO', finalidade: 'OFICIO', configuracao: salvo },
         versoes: publicado ? [{ id: 'v1', numero: 1, tipo: 'OUTRO', finalidade: 'OFICIO', configuracao: salvo }] : [] }] : [] })
   })
-  await page.route('**/auth/profile', route => route.fulfill({ headers, json: { sub: 's', igreja_id: 'i', perfil: 'SECRETARIO', username: 'Secretário' } }))
-  await page.route('**/autorizacao/navegacao', route => route.fulfill({ headers, json: { permissoes: {} } }))
+  await page.route('**/auth/profile', route => route.fulfill({ headers, json: { sub: 's', igreja_id: 'i', perfil: 'ADMINISTRADOR', username: 'Responsável pela edição' } }))
+  await page.route('**/autorizacao/navegacao', route => route.fulfill({ headers, json: { permissoes: { secretaria: ['view'] } } }))
   await page.route('**/pessoas', route => route.fulfill({ headers, json: [] }))
   await page.goto('/acervo?contexto=assembleia&aba=modelos')
   await page.getByRole('button', { name: 'Novo modelo' }).click()

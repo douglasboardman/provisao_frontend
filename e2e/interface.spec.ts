@@ -5,7 +5,7 @@ import { expect, test, type Page } from '@playwright/test'
 const usuario = {
   sub: 'u',
   igreja_id: 'i',
-  perfil: 'SECRETARIO',
+  perfil: 'COMUM',
   username: 'Pessoa de exemplo',
   login: 'pessoa@example.invalid',
 }
@@ -16,6 +16,7 @@ const contexto = {
   tipo: 'ASSEMBLEIA_GERAL',
   orgao: null,
   pode_preparar: true,
+  pode_editar_ata_legada: true,
 }
 const versao = {
   id: 'v',
@@ -101,7 +102,7 @@ async function preparar(page: Page) {
     const url = new URL(route.request().url())
     const respostas: Record<string, unknown> = {
       '/auth/profile': usuario,
-      '/autorizacao/navegacao': { permissoes: { oficiais: ['view'], orgaos: ['view'] } },
+      '/autorizacao/navegacao': { permissoes: { oficiais: ['view'], orgaos: ['view'], secretaria: ['view'], pessoas: ['view'] } },
       '/oficiais/meu-acesso-sensivel': {},
       '/oficiais': {
         itens: [
@@ -226,6 +227,7 @@ for (const largura of [320, 390, 768, 1440]) {
     const erros = await preparar(page)
     await page.setViewportSize({ width: largura, height: 900 })
     await page.goto('/oficiais')
+    await page.getByRole('tab', { name: 'Diáconos', exact: true }).click()
     await page.getByLabel('Data de referência').fill('2026-01-01')
     await expect(page.getByRole('progressbar')).toHaveAttribute('value', '50')
     await capturar(page, 'oficiais')
@@ -274,7 +276,8 @@ for (const largura of [320, 390, 768, 1440]) {
     expect(await page.locator('main#conteudo').evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(
       true,
     )
-    await page.getByRole('button', { name: 'Abrir documento' }).click()
+    await page.getByRole('tab', { name: 'Registros', exact: true }).click()
+    await page.getByRole('region', { name: 'Registros do livro' }).getByRole('button', { name: 'Abrir documento' }).click()
     await expect(page.getByRole('heading', { name: 'Dados do documento' })).toBeVisible()
     await page.getByRole('button', { name: 'Voltar ao contexto' }).click()
     await expect(page.getByRole('button', { name: 'Voltar ao acervo' })).toBeVisible()

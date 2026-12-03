@@ -45,7 +45,7 @@ export function AssinaturasDocumento({ documento: d, contexto, identidade, versa
     {consulta.isSuccess && d.estado === 'APROVADO' && versaoId === atual?.id && !fluxoAtual && <p>Esta versão foi aprovada antes da habilitação de assinaturas. Prepare uma nova versão para iniciar a coleta.</p>}
     {d.versoes.filter(v => v.id === versaoId).map(v => {
       const e = consulta.data?.find(e => e.versao_id === v.id)
-      return e && <ExpedicaoVersao key={e.versao_id} e={e} numero={v.numero} d={d} matrizPronta={!!e.matriz_sha256 || !!arquivos.data?.some(a => a.versao_id === v.id && a.finalidade === 'MATRIZ_APROVADA' && a.estado === 'CONCLUIDO')} competente={contexto.pode_aprovar} />
+      return e && <ExpedicaoVersao key={e.versao_id} e={e} numero={v.numero} d={d} matrizPronta={!!e.matriz_sha256 || !!arquivos.data?.some(a => a.versao_id === v.id && a.finalidade === 'MATRIZ_APROVADA' && !a.reconstrucao && a.estado === 'CONCLUIDO')} competente={contexto.pode_aprovar} />
     })}
   </section>
 }

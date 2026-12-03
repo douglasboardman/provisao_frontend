@@ -6,9 +6,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { OrgaosPage } from '../pages/orgaos/OrgaosPage'
+import { CamposEfetivosAta } from '../pages/secretaria/CamposEfetivosAta'
 import { orgaosApi } from '../api/orgaos'
 import { SecretariaPage } from '../pages/secretaria/SecretariaPage'
-import { secretariaApi, type ContextoSecretaria, type DocumentoDetalhe, type ModeloDocumento, type ModeloReuniao } from '../api/secretaria'
+import { secretariaApi, type ContextoSecretaria, type PreviaFontes, type VersaoInput, type DocumentoDetalhe, type ModeloDocumento, type ModeloReuniao } from '../api/secretaria'
 import { pessoasApi } from '../api/pessoas'
 import { useAuthStore } from '../stores/auth'
 import { Perfil } from '../types/enums'
@@ -27,7 +28,13 @@ function montar(perfil = Perfil.COMUM, entrada = '/acervo') {
   ], { initialEntries: [entrada] })}/></QueryClientProvider>)
 }
 async function selecionarContexto() { fireEvent.change(await screen.findByLabelText('Contexto documental'), { target: { value: 'ctx' } }); await screen.findByRole('button', { name: 'Novo documento' }) }
+function respostaFontes(v: VersaoInput): PreviaFontes {
+  return { assinatura: 'a'.repeat(64), valores: v.conteudo.valores ?? {}, campos_texto: v.conteudo.campos, arrolados: {},
+    pendencias: [], apresentacoes: [], impressao: { regra: 1, sha256: 'b'.repeat(64) } }
+}
 beforeEach(() => {
+  vi.spyOn(secretariaApi, 'previaFontes').mockImplementation(async (_, v) => respostaFontes(v))
+  vi.spyOn(secretariaApi, 'previaPreparacao').mockImplementation(async (_, v) => respostaFontes(v))
   vi.spyOn(orgaosApi, 'relogio').mockResolvedValue({ data_operacional: '2026-12-01', data_utc: '2026-12-01', fuso_iana: 'America/Sao_Paulo', data_no_fuso: '2026-12-01' })
   vi.spyOn(orgaosApi, 'listar').mockImplementation(async () => ({ itens: (await secretariaApi.contextos()).map(c => ({ id: c.orgao_id!, nome: c.nome, sigla: c.sigla, tipo: c.orgao!.tipo, constituicao: c.orgao!.constituicao, ativo: true })), proximo_cursor: null }))
   vi.spyOn(orgaosApi, 'detalhe').mockImplementation(async (id, data) => {
@@ -49,6 +56,14 @@ beforeEach(() => {
 })
 afterEach(() => { cleanup(); vi.restoreAllMocks() })
 describe('Reuniões na ficha do órgão', () => {
+  it('permite confirmar na ata o local da sessão ou declarar outro local', () => {
+    const alterar = vi.fn()
+    render(<CamposEfetivosAta valor={{}} alterar={alterar} localRegistrado="Auditório" conselho={false} minimoDeclarado={false}/>)
+    fireEvent.click(screen.getByRole('button', { name: 'Usar local da sessão · Auditório' }))
+    expect(alterar).toHaveBeenLastCalledWith({ local: 'Auditório' })
+    fireEvent.change(screen.getByLabelText('Local efetivo'), { target: { value: 'Videoconferência' } })
+    expect(alterar).toHaveBeenLastCalledWith({ local: 'Videoconferência' })
+  })
   it('cadastra um local nas configurações do Conselho e o oferece nas reuniões de outra unidade', async () => {
     const conselho: ContextoSecretaria = { ...contexto, id: 'conselho', nome: 'Conselho', sigla: '', tipo: 'ORGAO', orgao_id: 'conselho', pode_agendar: false,
       orgao: { tipo: 'CONSELHO', constituicao: 'OFICIAL' } }
@@ -91,7 +106,7 @@ describe('Reuniões na ficha do órgão', () => {
     expect(await screen.findByText('Sala de reuniões')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Reuniões' }))
     fireEvent.click(await screen.findByRole('button', { name: 'Nova reunião' }))
-    expect(await within(await screen.findByLabelText('Local da reunião')).findByRole('option', { name: 'Sala de reuniões' })).toBeTruthy()
+    expect(await within(await screen.findByLabelText('Local previsto')).findByRole('option', { name: 'Sala de reuniões' })).toBeTruthy()
   })
   it('retira a navegação de reuniões do Acervo', async () => {
     montar()
@@ -348,7 +363,7 @@ describe('E04: interface da secretaria', () => {
       if (id === 'conselho') fireEvent.click(screen.getByRole('button', { name: 'Todos os órgãos' }))
     }
     await screen.findByRole('option', { name: 'Templo' })
-    fireEvent.change(screen.getByLabelText('Local da reunião'), { target: { value: 'templo' } })
+    fireEvent.change(screen.getByLabelText('Local previsto'), { target: { value: 'templo' } })
     await screen.findByText('Rua Central, 100')
     fireEvent.change(screen.getByLabelText('Horário previsto'), { target: { value: '19:00' } })
     expect(screen.queryByText('Presença e mesa')).toBeNull()
@@ -442,6 +457,66 @@ describe('E04: interface da secretaria', () => {
     fireEvent.change(screen.getByLabelText('Fundamento e evidência da ação'), { target: { value: 'Revisão conferida' } })
     fireEvent.click(screen.getByRole('button', { name: 'Confirmar · Encaminhar para aprovação' }))
     await waitFor(() => expect(encaminhar).toHaveBeenCalledWith('doc', 'encaminhar', expect.objectContaining({ revisao: 2, idempotencia: expect.any(String) })))
+  })
+  it('consulta a via expedida da versão com a data preservada no fuso de origem', async () => {
+    const d = documento()
+    d.estado = 'ANULADO'
+    d.tipo = 'ATA'
+    d.numero = 99
+    const v = d.versoes[0]
+    v.congelado_em = '2026-01-11'
+    v.reuniao_id = 'reuniao-corrigida'
+    v.conteudo.efetivos = { inicio: '2026-01-11T01:30:00Z', local: 'Templo antigo' }
+    v.fonte_congelada = { numero: '004/2026/ANT', contexto: { nome: 'Órgão na data do ato' },
+      igreja: { nome: 'Igreja na data do ato' }, fuso_iana: 'America/Sao_Paulo' }
+    v.evidencias = { fuso_iana: 'UTC', via_final: true, manifesto: true, digitalizacao: true }
+    vi.mocked(secretariaApi.documento).mockResolvedValue(d)
+    const carregarReuniao = vi.spyOn(secretariaApi, 'reuniao')
+    montar(Perfil.ADMINISTRADOR, '/acervo/ctx/documentos/doc')
+    const arquivo = await screen.findByRole('link', { name: 'Abrir PDF expedido' })
+    expect(arquivo.getAttribute('href')).toContain('/assinaturas/v1/arquivos/final')
+    expect(screen.getByRole('link', { name: 'Baixar manifesto de expedição' })).toBeDefined()
+    expect(screen.getByRole('link', { name: 'Baixar digitalização original' })).toBeDefined()
+    expect(screen.getByText(/10\/01\/2026.*22:30.*America\/Sao_Paulo/)).toBeDefined()
+    expect(screen.getByText('Templo antigo')).toBeDefined()
+    expect(screen.getByText('004/2026/ANT · v1')).toBeDefined()
+    expect(screen.getByText('Pauta histórica indisponível.')).toBeDefined()
+    expect(carregarReuniao).not.toHaveBeenCalled()
+  })
+  it('exige novo aceite ao atualizar a conferência e envia a impressão do PDF exibido', async () => {
+    const d = { ...documento(), numero: 1, encaminhado_em: '2026-01-10',
+      tramitacao: { pendencias: [], livros: false, assinaturas: false, data_futura: false } }
+    vi.mocked(secretariaApi.contextos).mockResolvedValue([{ ...contexto, pode_aprovar: true }])
+    vi.mocked(secretariaApi.consultarDocumentos).mockResolvedValue({ itens: [d], tem_proxima: false })
+    vi.mocked(secretariaApi.documento).mockResolvedValue(d)
+    const partes = { signatarios: '1'.repeat(64), anexos: '2'.repeat(64), livro: '3'.repeat(64) }
+    const previa = (letra: string) => ({ conferencia: { sha256: letra.repeat(64), partes }, numero: '1/2026', anexos: [], pdf: btoa('%PDF-') })
+    const primeira = previa('a'), segunda = previa('b')
+    const consultar = vi.spyOn(secretariaApi, 'conferencia').mockResolvedValueOnce(primeira).mockResolvedValue(segunda)
+    const registrar = vi.spyOn(secretariaApi, 'comando').mockResolvedValue({ id: d.id, revisao: 2 })
+    const urls = vi.fn().mockReturnValue('blob:conferencia')
+    const revogar = vi.fn()
+    class UrlTeste extends URL { static createObjectURL = urls; static revokeObjectURL = revogar }
+    vi.stubGlobal('URL', UrlTeste)
+    try {
+      montar(); await selecionarContexto()
+      fireEvent.click(await screen.findByRole('button', { name: 'Abrir documento' }))
+      fireEvent.click(await screen.findByRole('button', { name: 'Aprovar tecnicamente' }))
+      const confirmar = screen.getByRole('button', { name: 'Confirmar · Aprovar tecnicamente' }) as HTMLButtonElement
+      expect(confirmar.disabled).toBe(true)
+      fireEvent.click(await screen.findByLabelText('Conferi esta revisão do documento'))
+      expect(confirmar.disabled).toBe(false)
+      fireEvent.click(screen.getByRole('button', { name: 'Atualizar conferência' }))
+      await waitFor(() => expect(urls).toHaveBeenCalledTimes(2))
+      expect(revogar).toHaveBeenCalled()
+      expect(confirmar.disabled).toBe(true)
+      expect(consultar).toHaveBeenCalledWith(d.id, d.revisao, 'aprovar')
+      fireEvent.click(await screen.findByLabelText('Conferi esta revisão do documento'))
+      fireEvent.change(screen.getByLabelText('Autoridade da ação'), { target: { value: 'Conselho' } })
+      fireEvent.change(screen.getByLabelText('Fundamento e evidência da ação'), { target: { value: 'Conferência integral' } })
+      fireEvent.click(confirmar)
+      await waitFor(() => expect(registrar).toHaveBeenCalledWith(d.id, 'aprovar', expect.objectContaining({ conferencia: segunda.conferencia })))
+    } finally { cleanup(); vi.unstubAllGlobals() }
   })
   it('protege a aprovação de ata por revisão, deliberação e medição do livro', async () => {
     vi.stubEnv('VITE_FEATURE_SECRETARIA_LIVROS', 'true')
@@ -609,6 +684,12 @@ describe('E04: interface da secretaria', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Confirmar substituição' }))
     expect((screen.getByLabelText('Pauta', { exact: true }) as HTMLInputElement).value).toBe('Nova pauta')
     expect((screen.getByLabelText('Documento anterior') as HTMLInputElement).value).toBe('Segundo edital')
+    vi.mocked(secretariaApi.previaFontes).mockRejectedValue(new ApiRequestError(403, ['Origem indisponível']))
+    fireEvent(window, new Event('focus'))
+    await screen.findByText(/A origem está indisponível para esta conta/)
+    expect(screen.queryByLabelText('Documento anterior')).toBeNull()
+    expect(screen.queryByDisplayValue('Nova pauta')).toBeNull()
+    expect(screen.queryByText(/Segundo edital/)).toBeNull()
   })
   it('mantém a edição quando o servidor detecta conflito e oferece recarga explícita', async () => {
     vi.mocked(secretariaApi.consultarDocumentos).mockResolvedValue({ itens: [documento()], tem_proxima: false })
@@ -770,6 +851,52 @@ describe('E06: livros da secretaria', () => {
 })
 
 describe('E08: resoluções e atuação', () => {
+  it('atualiza a origem ao abrir e retomar o foco, preservando o texto, o cursor e a última prévia durante uma falha de rede', async () => {
+    const d = documento(), v = d.versoes[0]
+    const campo = { nome: 'Sede', tipo: 'texto', multiplo: false, origem: 'local_reuniao' } as const
+    const valor = (nome: string) => ({ tipo: campo.tipo, multiplo: false, ajustado_manualmente: false,
+      valor: nome, origem: { tipo: 'sistema' as const, chave: campo.origem } })
+    v.conteudo.valores = { local: valor('Sede antiga') }
+    const m = { ...modelo, versoes: [{ ...modelo.versoes[0], configuracao: { ...modelo.versoes[0].configuracao, definicoes: { local: campo } } }] }
+    v.modelo = m.versoes[0]
+    vi.mocked(secretariaApi.modelos).mockResolvedValue([m])
+    vi.mocked(secretariaApi.documento).mockResolvedValue(d)
+    let atual = 'Sede A', offline = false, negado = false
+    vi.mocked(secretariaApi.previaFontes).mockImplementation(async (_, entrada) => {
+      if (negado) throw new ApiRequestError(404, ['Origem indisponível'])
+      if (offline) throw new TypeError('Falha de conexão')
+      return { ...respostaFontes(entrada), valores: { local: valor(atual) } }
+    })
+    montar(Perfil.COMUM, '/acervo/ctx/editor/documentos/doc')
+    const teor = await screen.findByLabelText('Teor') as HTMLTextAreaElement
+    const alteracoes = await screen.findByText('Alterações nos dados de origem (1)', { selector: 'summary' })
+    const comparacao = within(alteracoes.closest('details')!)
+    expect(comparacao.getByText('Sede · Sede antiga → Sede A')).toBeTruthy()
+    fireEvent.change(teor, { target: { value: 'Parágrafo ainda em edição' } })
+    teor.focus()
+    teor.setSelectionRange(7, 7)
+    atual = 'Sede B'
+    fireEvent(window, new Event('focus'))
+    await comparacao.findByText('Sede · Sede antiga → Sede B')
+    expect(document.activeElement).toBe(teor)
+    expect(teor.selectionStart).toBe(7)
+    offline = true
+    fireEvent(window, new Event('focus'))
+    await screen.findByText(/Exibindo a última prévia conhecida/)
+    expect(screen.getByText('Sede B', { exact: false })).toBeTruthy()
+    expect(teor.value).toBe('Parágrafo ainda em edição')
+    offline = false
+    negado = true
+    fireEvent(window, new Event('focus'))
+    await screen.findByText(/A origem está indisponível para esta conta/)
+    expect(screen.queryByLabelText('Teor')).toBeNull()
+    expect(screen.queryByText(/Sede B/)).toBeNull()
+    expect(screen.queryByText('Modelo e documento anterior')).toBeNull()
+    negado = false
+    fireEvent.click(screen.getByRole('button', { name: 'Consultar novamente' }))
+    expect((await screen.findByLabelText('Teor') as HTMLTextAreaElement).value).toBe('Parágrafo ainda em edição')
+  })
+
   it('atualiza o campo de deliberações na folha ao redigir, mover e retirar decisões', async () => {
     const d = documento(), v = d.versoes[0]
     const pagina = novaPagina()
@@ -783,6 +910,10 @@ describe('E08: resoluções e atuação', () => {
     v.conteudo.composicao = pagina
     vi.mocked(secretariaApi.modelos).mockResolvedValue([m])
     vi.mocked(secretariaApi.documento).mockResolvedValue(d)
+    vi.mocked(secretariaApi.previaFontes).mockImplementation(async (_, entrada) => ({
+      ...respostaFontes(entrada), valores: { decisoes: { tipo: 'texto', multiplo: true, ajustado_manualmente: false,
+        origem: { tipo: 'sistema', chave: 'deliberacoes_reuniao' }, valor: (entrada.resolucoes ?? []).map(r => r.assunto + ' — Aprovada') } },
+    }))
     montar(Perfil.COMUM, '/acervo/ctx/editor/documentos/doc')
     const adicionar = await screen.findByRole('button', { name: 'Adicionar resolução' })
     fireEvent.click(adicionar)
@@ -790,11 +921,11 @@ describe('E08: resoluções e atuação', () => {
     fireEvent.click(adicionar)
     fireEvent.change(screen.getAllByLabelText('Assunto da resolução')[1], { target: { value: 'Obras' } })
     const folha = () => document.querySelector('[data-campo="decisoes"]')?.textContent
-    expect(folha()).toBe('Orçamento — Aprovada e Obras — Aprovada')
+    await waitFor(() => expect(folha()).toBe('Orçamento — Aprovada e Obras — Aprovada'))
     fireEvent.click(screen.getAllByRole('button', { name: 'Mover para cima' })[1])
-    expect(folha()).toBe('Obras — Aprovada e Orçamento — Aprovada')
+    await waitFor(() => expect(folha()).toBe('Obras — Aprovada e Orçamento — Aprovada'))
     fireEvent.click(screen.getAllByRole('button', { name: 'Retirar resolução' })[0])
-    expect(folha()).toBe('Orçamento — Aprovada')
+    await waitFor(() => expect(folha()).toBe('Orçamento — Aprovada'))
     fireEvent.click(screen.getByRole('button', { name: 'Prévia' }))
     expect(screen.getByRole('region', { name: 'Corpo' }).textContent).toContain('Orçamento — Aprovada')
   })

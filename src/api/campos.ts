@@ -58,7 +58,8 @@ export interface CampoIgreja extends DefinicaoCampo { id: string; codigo: string
 export type Apresentacao = 'individual' | 'em_linha' | 'lista_numerada' | 'lista_marcadores'
 export interface ReferenciaCampo { tipo: 'campo'; campo_id: string; apresentacao: Apresentacao; indice?: number }
 export type ItemCampo = string | number | boolean
-export interface ValorCampo { tipo: DefinicaoCampo['tipo']; multiplo: boolean; valor: ItemCampo | ItemCampo[] | null; origem: { tipo: 'manual' | 'sistema'; chave?: string; cadastro?: string; registro_id?: string; revisao?: number; atualizado_em?: string } | { tipo: 'documento_anterior'; versao_id: string; campo_id: string }; ajustado_manualmente: boolean }
+export type OrigemLocal = 'cadastro_previsto' | 'texto_previsto' | 'registro_efetivo' | 'texto_efetivo' | 'registro_historico'
+export interface ValorCampo { tipo: DefinicaoCampo['tipo']; multiplo: boolean; valor: ItemCampo | ItemCampo[] | null; origem: { tipo: 'manual' | 'sistema'; chave?: string; cadastro?: string; origem_data?: 'prevista' | 'efetiva'; origem_local?: OrigemLocal; registro_id?: string; revisao?: number; atualizado_em?: string } | { tipo: 'documento_anterior'; versao_id: string; campo_id: string }; ajustado_manualmente: boolean }
 export type Valores = Record<string, ValorCampo>
 export function amostra(d: DefinicaoCampo, quantidade = 3, contexto?: ContextoDocumental): ValorCampo {
   const exemploContexto = valorDoContexto(d.origem, contexto ?? { nome: 'Conselho', sigla: 'CON', por_extenso: 'Conselho da Igreja Exemplo' })

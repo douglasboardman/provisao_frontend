@@ -46,13 +46,14 @@ export function LocalDaReuniao({ reuniao, valor, alterar, efetivo = false }: { e
   const local = locais.find(l => l.id === valor)
   const idRegistrado = efetivo ? reuniao?.local_efetivo_id : reuniao?.local_id
   const registrado = idRegistrado === valor ? (efetivo ? reuniao?.local_efetivo_retrato : reuniao?.local_retrato) : null
-  const endereco = registrado ?? local
+  const endereco = efetivo ? registrado ?? local : local ?? registrado
   return <div className="space-y-2">
-    <Escolha label={efetivo ? "Local efetivo" : "Local da reunião"} required={!efetivo} value={valor} onChange={alterar}>
+    <Escolha label={efetivo ? "Local efetivo" : "Local previsto"} required={!efetivo} value={valor} onChange={alterar}>
       <option value="">{efetivo ? 'Não informado' : 'Selecione um local'}</option>
+      {efetivo && <option value="livre">Informar em texto livre</option>}
       {!efetivo && reuniao && !reuniao.local_id && <option value="historico">{reuniao.dados.local} (registrado na reunião)</option>}
       {registrado && !local && <option value={valor}>{registrado.descritivo}</option>}
-      {locais.map(l => <option key={l.id} value={l.id}>{l.id === valor && registrado ? registrado.descritivo : l.descritivo}{locais.some(outro => outro.id !== l.id && outro.descritivo === l.descritivo) && l.endereco_extenso ? ' — ' + l.endereco_extenso : ''}</option>)}
+      {locais.map(l => <option key={l.id} value={l.id}>{efetivo && l.id === valor && registrado ? registrado.descritivo : l.descritivo}{locais.some(outro => outro.id !== l.id && outro.descritivo === l.descritivo) && l.endereco_extenso ? ' — ' + l.endereco_extenso : ''}</option>)}
     </Escolha>
     {endereco?.endereco_extenso && <p className="text-sm">{endereco.endereco_extenso}</p>}
     {endereco?.endereco_declarativo && <details className="text-sm"><summary>Redação declarativa</summary>{endereco.endereco_declarativo}</details>}

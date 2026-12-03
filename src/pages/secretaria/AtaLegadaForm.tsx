@@ -1,5 +1,6 @@
 import { useReatribuicaoAtos } from './ReatribuirAtos'
 import { SeletorPessoa } from '../../components/shared/SeletorPessoa'
+import { horarioHistorico } from './horarioHistorico'
 import { TeorDocumento } from './FichaDocumento'
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
@@ -166,7 +167,8 @@ export function AtaLegadaLeitura({ documento, versaoId }: { documento: Documento
   const legado = versao?.fonte_congelada?.legado
   if (!versao || !legado) return <p role="alert">Evidência histórica indisponível.</p>
   const { reuniao } = legado
-  const pdf = versao.anexos.find(a => a.arquivo_id === legado.arquivo_id)
+  const revisao = versao.fonte_congelada?.revisao_transcricao
+  const anterior = documento.versoes.find(v => v.id === versao.retifica_versao_id)
   return <div className="space-y-4">
     <div>
       <h3 className="text-lg font-semibold">{versao.assunto}</h3>
@@ -176,14 +178,14 @@ export function AtaLegadaLeitura({ documento, versaoId }: { documento: Documento
       <h4 className="font-semibold">Reunião registrada no original</h4>
       <p>{[reuniao.data && formatarDataCivil(reuniao.data), reuniao.local,
         reuniao.modalidade && rotulosModalidadeReuniao[reuniao.modalidade]].filter(Boolean).join(' · ')}</p>
-      {reuniao.inicio && <p>Início {new Date(reuniao.inicio).toLocaleString('pt-BR')}</p>}
-      {reuniao.fim && <p>Fim {new Date(reuniao.fim).toLocaleString('pt-BR')}</p>}
+      {reuniao.inicio && <p>Início {horarioHistorico(reuniao.inicio, versao.fonte_congelada?.fuso_iana)}</p>}
+      {reuniao.fim && <p>Fim {horarioHistorico(reuniao.fim, versao.fonte_congelada?.fuso_iana)}</p>}
       {reuniao.pauta && <p className="whitespace-pre-wrap">{reuniao.pauta}</p>}
     </div>}
-    {pdf && <a className="underline" href={secretariaApi.anexoUrl(documento.id, versao.id, pdf.arquivo_id)}>Baixar PDF original · {pdf.nome}</a>}
     {versao.folhas_legadas && <p>Folhas no livro histórico · {versao.folhas_legadas}</p>}
     <div>
-      <h4 className="font-semibold">Teor conferido</h4>
+      <h4 className="font-semibold">Transcrição da versão {versao.numero}</h4>
+      {anterior && <p>Revisão da versão {anterior.numero}{revisao && ` · ${revisao.operador} · ${formatarDataCivil(revisao.revisada_em)}`}</p>}
       <TeorDocumento texto={versao.conteudo.teor} />
     </div>
     <LerResolucoes resolucoes={versao.resolucoes ?? []} />

@@ -1,10 +1,11 @@
 import type { ApuracaoQuorum } from './assembleias'
 import { apiClient } from './client'
 import type { DefinicaoCampo, Valores } from './campos'
-import type { EstruturaDocumento, ResolucaoInput, TipoCampo } from './secretaria'
+import type { PreviaDecisao, EstruturaDocumento, ResolucaoInput, TipoCampo } from './secretaria'
 import type { PaginaTexto } from './pagina'
 
 export type Presente = { direito_voto?: boolean | null; id: string; nome: string; presente: boolean; arrolado: boolean; pode_propor: boolean }
+type ArroladosDocumentais = Record<string, { nome: string; cargos: string[] }>
 export interface SessaoAssembleia {
   acesso: string
   versao: string
@@ -12,6 +13,7 @@ export interface SessaoAssembleia {
   revisao_reuniao: number
   titulo: string
   local: string
+  local_previsto?: string
   data: string
   presidente: string
   secretario: string
@@ -31,6 +33,7 @@ export interface SessaoAssembleia {
   teor: string
   tipos_campos?: Record<string, TipoCampo>
   margens_concilio: boolean
+  arrolados_documentais?: ArroladosDocumentais
   signatarios: { pessoa_id: string; assina: boolean; cargos: string[] }[]
   campos_editaveis: string[]
   campos: Record<string, string>
@@ -61,6 +64,8 @@ export const minhaAssembleia = {
   ficha: (id: string) => apiClient.get<SessaoAssembleia>(rota(id)),
   pessoas: (id: string, busca: string) =>
     apiClient.get<{ id: string; nome: string; direito_voto?: boolean | null }[]>(rota(id, '/pessoas') + '&busca=' + encodeURIComponent(busca)),
+  conferencia: (id: string, revisao: number, revisao_reuniao: number) => apiClient.post<PreviaDecisao>(rota(id, '/conferencia'), { revisao, revisao_reuniao }),
+  previa: (id: string, dados: unknown) => apiClient.post<{ valores: Valores; arrolados: ArroladosDocumentais }>(rota(id, '/previa'), dados),
   gravar: (id: string, acao: string, dados: unknown) => apiClient.post(rota(id, '/' + acao), dados),
   arquivo: (id: string, arquivo: string) =>
     (import.meta.env.VITE_API_URL || 'http://localhost:3000') +

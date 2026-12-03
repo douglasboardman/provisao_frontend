@@ -33,7 +33,7 @@ export function origensDoDocumento(previstas: Procedencias, valores: Valores, an
   }
   for (const [id, campo] of Object.entries(valores)) {
     if (campo.origem.tipo !== 'documento_anterior') {
-      const nomes: Record<string, string> = { contexto: 'Do contexto', reuniao: 'Da reunião', livro: 'Do livro', mesa: 'Da mesa', pessoa: 'Da pessoa', igreja: 'Da igreja', documento: 'Do documento' }
+      const nomes: Record<string, string> = { legado: 'Valor preservado sem vínculo', contexto: 'Do contexto', reuniao: 'Da reunião', livro: 'Do livro', mesa: 'Da mesa', pessoa: 'Da pessoa', igreja: 'Da igreja', documento: 'Do documento' }
       const origem = campo.origem
       let cadastro = origem.cadastro
       if (!cadastro) {
@@ -42,7 +42,9 @@ export function origensDoDocumento(previstas: Procedencias, valores: Valores, an
         else if (/reuniao|^endereco_|^presentes$/.test(origem.chave ?? '')) cadastro = 'reuniao'
         else cadastro = 'documento'
       }
-      const selo = origem.tipo === 'manual' ? 'Manual' : nomes[cadastro]
+      const locais = { cadastro_previsto: 'Local previsto', texto_previsto: 'Local previsto em texto livre',
+        registro_efetivo: 'Local efetivo da sessão', texto_efetivo: 'Local efetivo em texto livre', registro_historico: 'Local registrado na reunião' }
+      const selo = origem.tipo === 'manual' ? 'Manual' : origem.origem_local ? locais[origem.origem_local] : origem.origem_data === 'prevista' ? 'Data prevista' : origem.origem_data === 'efetiva' ? 'Data efetiva da sessão' : nomes[cadastro]
       if (selo && !indicacoes[id]) indicacoes[id] = { selo, detalhe: selo + (origem.revisao ? ' · revisão ' + origem.revisao : '') }
       continue
     }

@@ -28,7 +28,7 @@ interface ReferenciaExterna {
 }
 export interface AtaOpcao {
   documento_id: string; versao: number; numero: number | null; ano: number | null; sigla: string | null
-  data: string; contexto: string; numero_formatado?: string; estado: string
+  data: string; contexto: string | null; numero_formatado?: string | null; estado: string
 }
 export interface BuscaAtaOpcao extends AtaOpcao {
   reconvocacao?: boolean

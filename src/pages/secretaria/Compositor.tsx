@@ -1,4 +1,5 @@
 import { useRef } from 'react'
+import { apresentarCampoTextual } from '../../api/pagina'
 import { secretariaApi, type DocumentoVersao, type BlocoDocumento, type EstruturaDocumento, type TipoCampo } from '../../api/secretaria'
 import { Button } from '../../components/ui/button'
 
@@ -120,14 +121,19 @@ export function Compositor({ valor, alterar, anexos }: {
   </fieldset>
 }
 
-export function LeituraEstrutura({ valor, campos, tipos, secaoUnica, documentoId, versao, versaoModelo, imagemUrl }: { imagemUrl?: (id:string)=>string; versaoModelo?: string; documentoId?: string; versao?: DocumentoVersao; secaoUnica?: keyof EstruturaDocumento; valor: EstruturaDocumento; campos: Record<string, string>; tipos?: Record<string, TipoCampo> }) {
-  const resolver = (texto: string) => texto.replace(/\{\{([A-Z][A-Z0-9_]{0,79})\}\}/g, (original, k: string) => {
-    const campo = campos[k]
-    if (!campo?.trim()) return original
-    if (tipos?.[k] === 'DATA') return campo.split('-').reverse().join('/')
-    if (tipos?.[k] === 'SIM_NAO') return campo === 'SIM' ? 'Sim' : 'Não'
-    return campo
+export function textoComCampos(texto: string, campos: Record<string, string>, tipos?: Record<string, TipoCampo>) {
+  return texto.replace(/\{\{([A-Z][A-Z0-9_]{0,79})\}\}/g, (original, k: string) => {
+    return apresentarCampoTextual(campos[k], tipos?.[k], original)
   })
+}
+
+export function AssinaturasClassicas({ nomes }: { nomes: string[] }) {
+  return <div className="my-6 grid gap-4 text-center sm:grid-cols-2">{nomes.map((nome, i) =>
+    <p key={i} className="mt-5 border-t pt-2">{nome}</p>)}</div>
+}
+
+export function LeituraEstrutura({ valor, campos, tipos, secaoUnica, documentoId, versao, versaoModelo, imagemUrl, signatarios }: { signatarios?: string[]; imagemUrl?: (id:string)=>string; versaoModelo?: string; documentoId?: string; versao?: DocumentoVersao; secaoUnica?: keyof EstruturaDocumento; valor: EstruturaDocumento; campos: Record<string, string>; tipos?: Record<string, TipoCampo> }) {
+  const resolver = (texto: string) => textoComCampos(texto, campos, tipos)
   return <div className="space-y-3">{secoes.map(([secao, nome]) => (!secaoUnica || secao === secaoUnica) && valor[secao].length > 0 && <section key={secao}>
     {!secaoUnica && <h4 className="font-semibold">{nome}</h4>}
     {valor[secao].map((b, i) => {
@@ -156,6 +162,7 @@ export function LeituraEstrutura({ valor, campos, tipos, secaoUnica, documentoId
         return <figure key={i} className="my-3"><img loading="lazy" className="mx-auto max-h-80 max-w-full object-contain" alt={b.descricao} src={imagemUrl ? imagemUrl(b.arquivo_id) : versaoModelo ? secretariaApi.imagemModeloUrl(versaoModelo, b.arquivo_id) : secretariaApi.anexoUrl(documentoId!, versao!.id, b.arquivo_id) + '?visualizacao=imagem'} /></figure>
       }
       if (secaoUnica && b.tipo === 'QUEBRA') return <hr key={i} className="my-6 break-after-page border-dashed" />
+      if (b.tipo === 'ASSINATURAS' && signatarios) return <AssinaturasClassicas key={i} nomes={signatarios}/>
       if (secaoUnica && b.tipo === 'ASSINATURAS' && versao) return <div key={i} className="my-6 grid gap-4 text-center sm:grid-cols-2">{versao.arrolados.filter(p => p.assina).map(p => <div key={p.pessoa_id} className="mt-5 border-t pt-2"><strong>{p.retrato.nome}</strong><p className="text-sm">{p.papeis.join(', ')}</p></div>)}</div>
       if (b.tipo === 'IMAGEM') return <p key={i}>Imagem anexada: {b.descricao}</p>
       return <p key={i}>[{nomes[b.tipo]}]</p>

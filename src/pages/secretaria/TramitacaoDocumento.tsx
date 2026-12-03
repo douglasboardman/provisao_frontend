@@ -1,3 +1,4 @@
+import { ConferirDecisao, useConferenciaDecisao } from './ConferenciaDecisao'
 import { Painel, SecaoPainel } from '../../components/shared/Painel'
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
@@ -25,7 +26,7 @@ export function TramitacaoDocumento({ documento: d, contexto, identidade, corrig
   const livroInativo = !!v.livro_id && !livros
   const pendencias = d.tramitacao?.pendencias ?? []
   const deliberacao = v.deliberacoes[v.deliberacoes.length - 1]
-  const ataPendente = d.tipo === 'ATA' && !(deliberacao?.resultado === 'APROVADA' && deliberacao.revisao_conteudo === v.revisao_conteudo)
+  const ataPendente = d.tipo === 'ATA' && !(deliberacao?.resultado === 'APROVADA' && deliberacao.impressao_conferida !== null && deliberacao.revisao_conteudo === v.revisao_conteudo)
   const medido = arquivos.data?.some(a => a.versao_id === v.id && a.revisao_documento === d.revisao && a.finalidade === 'MEDICAO_LIVRO' && a.estado === 'CONCLUIDO')
   const faltaMedir = !!v.livro_id && !medido
   const acoes: Acao[] = []
@@ -57,7 +58,7 @@ export function TramitacaoDocumento({ documento: d, contexto, identidade, corrig
       {((edicao && contexto.pode_preparar) || v.congelado_em) && <a href="#arquivos-documento" className="self-center underline">Prévia e matriz</a>}
       {v.congelado_em && assinaturas && assinaturasHabilitadas() && <a href="#assinaturas-documento" className="self-center underline">Assinaturas e expedição</a>}
     </div>
-    {acao && acoes.includes(acao) && !impedimento(acao) && <ConfirmarAcao key={acao} acao={acao} d={d} identidade={identidade} assinaturas={assinaturas} fechar={() => selecionar(undefined)} />}
+    {acao && acoes.includes(acao) && !impedimento(acao) && <ConfirmarAcao key={[identidade, d.id, acao, d.revisao].join(':')} acao={acao} d={d} identidade={identidade} assinaturas={assinaturas} fechar={() => selecionar(undefined)} />}
   </Painel></section>
 }
 
@@ -68,12 +69,17 @@ function ConfirmarAcao({ acao, d, identidade, assinaturas, fechar }: {
   const [modalidade, setModalidade] = useState(''), [resultado, setResultado] = useState('APROVADA')
   const [reuniao, setReuniao] = useState(''), [data, setData] = useState(hoje()), [pagina, setPagina] = useState(0)
   const reunioes = useQuery({ queryKey: ['secretaria', identidade, d.contexto_id, 'reunioes', pagina], queryFn: () => secretariaApi.reunioes(d.contexto_id, pagina), enabled: acao === 'deliberar' })
-  const enviar = useComando((dados: { revisao: number; autoridade: string; evidencia: string; modalidade?: string; reuniao_id?: string; resultado?: string; data?: string }) => secretariaApi.comando(d.id, acao, dados), fechar, d.id + ':' + acao)
+  const exigeConferencia = acao === 'aprovar' || acao === 'deliberar'
+  const conferencia = useConferenciaDecisao(['secretaria', identidade, 'conferencia', d.id, d.revisao, acao],
+    exigeConferencia, () => secretariaApi.conferencia(d.id, d.revisao, acao))
+  const enviar = useComando((dados: { conferencia?: typeof conferencia.aceita; revisao: number; autoridade: string; evidencia: string; modalidade?: string; reuniao_id?: string; resultado?: string; data?: string }) => secretariaApi.comando(d.id, acao, dados), fechar, d.id + ':' + acao)
   const escolherModalidade = acao === 'aprovar' && assinaturas
   return <SecaoPainel titulo={`${rotulos[acao]} · Revisão ${d.revisao}`} voltar={fechar} ocupado={enviar.isPending}><form className="space-y-3" inert={enviar.isPending} onSubmit={e => {
     e.preventDefault()
-    enviar.mutate({ revisao: d.revisao, autoridade, evidencia, ...(escolherModalidade && { modalidade }), ...(acao === 'deliberar' && { reuniao_id: reuniao, resultado, data }) })
+    if (exigeConferencia && !conferencia.aceita) return
+    enviar.mutate({ ...(exigeConferencia && { conferencia: conferencia.aceita }), revisao: d.revisao, autoridade, evidencia, ...(escolherModalidade && { modalidade }), ...(acao === 'deliberar' && { reuniao_id: reuniao, resultado, data }) }, { onError: exigeConferencia ? conferencia.conferirErro : undefined })
   }}>
+    {exigeConferencia && <ConferirDecisao dados={conferencia}/>}
     {escolherModalidade && <Escolha label="Modalidade de assinatura" value={modalidade} onChange={setModalidade}><option value="">Selecione a modalidade</option><option value="ELETRONICA">Eletrônica por convite individual</option><option value="FISICA">Física com digitalização conferida</option></Escolha>}
     {acao === 'deliberar' && <>
       <Escolha label="Reunião da deliberação" value={reuniao} onChange={id => { setReuniao(id); setData(reunioes.data?.find(r => r.id === id)?.data.slice(0,10) ?? hoje()) }}><option value="">Selecione a reunião</option>{reunioes.data?.filter(r => d.restrito || !r.dados.restrito).map(r => <option key={r.id} value={r.id}>{r.data.slice(0,10)} · {rotulosModalidadeReuniao[r.modalidade]} · {r.dados.local}</option>)}</Escolha>
@@ -84,6 +90,6 @@ function ConfirmarAcao({ acao, d, identidade, assinaturas, fechar }: {
     </>}
     <Campo label="Autoridade da ação" value={autoridade} onChange={setAutoridade}/>
     <Area label="Fundamento e evidência da ação" value={evidencia} onChange={setEvidencia}/>
-    <Salvar pending={enviar.isPending} error={enviar.error} success={false} label={'Confirmar · ' + rotulos[acao]}/>
+    <Salvar disabled={exigeConferencia && !conferencia.aceita} pending={enviar.isPending} error={enviar.error} success={false} label={'Confirmar · ' + rotulos[acao]}/>
   </form></SecaoPainel>
 }

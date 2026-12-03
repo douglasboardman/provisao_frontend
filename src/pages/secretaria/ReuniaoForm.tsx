@@ -34,7 +34,8 @@ export function ReuniaoForm({ contexto, reuniao, pessoas, pronto, gerarEdital }:
   const modelos = useQuery({queryKey:['secretaria',identidade,contexto.id,'modelos-reuniao'],queryFn:()=>secretariaApi.modelosReuniao(contexto.id)})
   const chamadas = useQuery({queryKey:['secretaria',identidade,contexto.id,'primeiras',v.modelo_reuniao_id],queryFn:()=>secretariaApi.primeirasConvocacoes(contexto.id,v.modelo_reuniao_id!),enabled:!!v.modelo_reuniao_id && v.convocacao==='Segunda',gcTime:0})
   const [aba, selecionarAba] = useState(reuniao && contexto.pode_agendar === false ? 'realizacao' : 'agendamento')
-  const [localEfetivo, selecionarEfetivo] = useState(reuniao?.local_efetivo_id ?? '')
+  const [localEfetivo, selecionarEfetivo] = useState(reuniao?.local_da_sessao?.origem === 'texto_efetivo'
+    ? 'livre' : reuniao?.local_efetivo_id ?? (reuniao?.dados.local_efetivo ? 'livre' : ''))
   const [localId, selecionarLocal] = useState(reuniao?.local_id ?? (reuniao ? 'historico' : ''))
   const [itens, setItens] = useState(() => reuniao?.itens_pauta?.length
     ? reuniao.itens_pauta.map(i => linhaPauta(i.descricao, i.proponente_id, i.id))
@@ -106,6 +107,7 @@ export function ReuniaoForm({ contexto, reuniao, pessoas, pronto, gerarEdital }:
         {Object.entries(situacoesReuniao).map(([id, nome]) => <option key={id} value={id} disabled={contexto.pode_agendar === false && id !== reuniao?.dados.situacao && ['CANCELADA','ADIADA','AGENDADA'].includes(id)}>{nome}</option>)}
       </Escolha>
       <LocalDaReuniao efetivo reuniao={reuniao} valor={localEfetivo} alterar={selecionarEfetivo} />
+      {localEfetivo === 'livre' && <Campo label="Onde a reunião ocorreu" value={v.local_efetivo ?? ''} onChange={s => editar('local_efetivo', s)} />}
       {(['inicio', 'fim'] as const).map(k => <Campo key={k} label={k === 'inicio' ? 'Abertura efetiva' : 'Encerramento efetivo'} type="datetime-local" required={false} value={v[k] ? (() => { const d = new Date(v[k]!); return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16) })() : ''} onChange={s => editar(k, instanteLocal(s))} />)}
     </div>
     <Area label="Competência para os assuntos da pauta" required={false} value={v.competencia} onChange={s => editar('competencia', s)} />
@@ -133,9 +135,9 @@ export function ReuniaoForm({ contexto, reuniao, pessoas, pronto, gerarEdital }:
   return <form className="space-y-4 rounded border p-4" inert={enviar.isPending} onSubmit={e => {
     e.preventDefault()
     if (!localId) return
-    const dados = { ...v, quorum_conferido:undefined, local: localId === 'historico' ? v.local : undefined, itens_pauta: itens.map(({ id, descricao, proponente_id }) => ({ id, descricao, proponente_id })) }
+    const dados = { ...v, quorum_conferido:undefined, local_efetivo: localEfetivo === 'livre' ? v.local_efetivo?.trim() : undefined, local: localId === 'historico' ? v.local : undefined, itens_pauta: itens.map(({ id, descricao, proponente_id }) => ({ id, descricao, proponente_id })) }
     const localAgendado = localId === 'historico' ? undefined : localId
-    enviar.mutate({ dados, local_id: localAgendado, local_efetivo_id: localEfetivo || null })
+    enviar.mutate({ dados, local_id: localAgendado, local_efetivo_id: localEfetivo === 'livre' ? null : localEfetivo || null })
   }}>
     <h3 className="font-semibold">{reuniao ? 'Editar reunião' : 'Agendar reunião'} · {contexto.nome}</h3>
     {reuniao ? <PaineisSecretaria titulo="Etapas da reunião" ativa={aba} selecionar={selecionarAba} abas={[

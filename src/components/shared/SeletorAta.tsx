@@ -231,7 +231,7 @@ function Consulta({ chave, buscar, selecionar, documento, contextoInicial }: Pro
                   <td className="col-span-2 break-words px-2 sm:py-2">
                     <strong>{a.reconvocacao && 'Reconvocação · '}{a.assunto}</strong>
                     <div className="text-xs text-muted-foreground">
-                      {a.contexto} · v{a.versao}
+                      {a.contexto || 'Contexto histórico indisponível'} · v{a.versao}
                     </div>
                   </td>
                   <td className="col-span-2 p-2">
@@ -268,7 +268,8 @@ function Consulta({ chave, buscar, selecionar, documento, contextoInicial }: Pro
                       >
                         <section>
                           <h3 className="font-semibold">Pauta</h3>
-                          <p>{a.pauta || 'Sem pauta registrada.'}</p>
+                          {a.data_reuniao && <p>Data da reunião {a.data_reuniao.split('-').reverse().join('/')}</p>}
+                          <p>{a.pauta || 'Sem pauta preservada.'}</p>
                         </section>
                         <section>
                           <h3 className="font-semibold">Arrolados</h3>

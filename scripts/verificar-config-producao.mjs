@@ -1,3 +1,5 @@
+import process from 'node:process'
+import { log } from 'node:console'
 import { loadEnv } from 'vite'
 
 const configuracao = { ...loadEnv('production', process.cwd(), 'VITE_'), ...process.env }
@@ -7,4 +9,4 @@ if (ausentes.length) throw new Error(`Build de produção com recursos desabilit
 if (!['/api', 'https://provisao.dbdev.com.br/api'].includes(configuracao.VITE_API_URL)) {
   throw new Error('Build de produção exige a URL da API de produção.')
 }
-console.log('Configuração de produção validada: API e seis recursos habilitados.')
+log('Configuração de produção validada: API e seis recursos habilitados.')
