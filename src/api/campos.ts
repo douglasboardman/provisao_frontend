@@ -48,6 +48,8 @@ export const origensCampo = {
   data_prevista_reuniao: 'Data prevista da reunião',
   horario_previsto_reuniao: 'Horário previsto da reunião',
   horario_previsto_reuniao_por_extenso: 'Horário previsto da reunião por extenso',
+  local_previsto_reuniao: 'Local previsto da reunião',
+  modalidade_reuniao: 'Modalidade da reunião',
   numero_livro: 'Número do livro',
   titular_livro: 'Titular do livro',
   serie_livro: 'Série do livro',
@@ -73,6 +75,10 @@ export type Valores = Record<string, ValorCampo>
 export function amostra(d: DefinicaoCampo, quantidade = 3, contexto?: ContextoDocumental): ValorCampo {
   const exemploContexto = valorDoContexto(d.origem, contexto ?? { nome: 'Conselho', sigla: 'CON', por_extenso: 'Conselho da Igreja Exemplo' })
   if (exemploContexto !== undefined) return { tipo: 'texto', multiplo: false, valor: exemploContexto, origem: { tipo: 'sistema', chave: d.origem, cadastro: 'contexto' }, ajustado_manualmente: false }
+  if (d.origem === 'local_previsto_reuniao' || d.origem === 'modalidade_reuniao') {
+    return { tipo: 'texto', multiplo: false, valor: d.origem === 'local_previsto_reuniao' ? 'Salão social' : 'Presencial',
+      origem: { tipo: 'sistema', chave: d.origem, cadastro: 'reuniao' }, ajustado_manualmente: false }
+  }
   const exemploData = {
     horario_inicio_reuniao: '19:30', horario_inicio_reuniao_por_extenso: 'dezenove horas e trinta minutos',
     horario_encerramento_reuniao: '22:01', horario_encerramento_reuniao_por_extenso: 'vinte e duas horas e um minuto',
