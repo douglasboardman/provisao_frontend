@@ -68,6 +68,7 @@ export function EncadeamentoModelo({ modelos, destinos, regras, politica, altera
       <option value="">Selecionar modelo</option>{disponiveis.map(m => <option key={m.id} value={m.id}>{m.nome}</option>)}</Escolha>
       <Button type="button" variant="outline" disabled={!escolhido} onClick={adicionar}>Adicionar antecedente</Button></div>
     {regras.length > 0 && <Check label="Exigir documento anterior" checked={politica === 'OBRIGATORIO'} onChange={s => definirPolitica(s ? 'OBRIGATORIO' : 'OPCIONAL')}/>}
+    {regras.length > 0 && <p className="text-sm text-muted-foreground">A origem escolhida para cada campo vale para toda esta versão do modelo.</p>}
     {regras.map(regra => {
       const modelo = modelos.find(m => m.id === regra.modelo_id)
       const fontes = Object.entries(modelo?.versoes[0]?.configuracao.definicoes ?? {})

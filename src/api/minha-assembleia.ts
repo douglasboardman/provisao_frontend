@@ -1,7 +1,7 @@
 import type { ApuracaoQuorum } from './assembleias'
 import { apiClient } from './client'
 import type { DefinicaoCampo, Valores } from './campos'
-import type { PreviaDecisao, EstruturaDocumento, ResolucaoInput, TipoCampo } from './secretaria'
+import type { DescritoresCampos, ListaComparecentes, PreviaFontes, PreviaDecisao, EstruturaDocumento, ResolucaoInput, TipoCampo } from './secretaria'
 import type { PaginaTexto } from './pagina'
 
 export type Presente = { direito_voto?: boolean | null; id: string; nome: string; presente: boolean; arrolado: boolean; pode_propor: boolean }
@@ -24,6 +24,7 @@ export interface SessaoAssembleia {
   votacao?: ApuracaoQuorum
   universo: number
   minimo: number
+  regra_quorum?: string
   conferir: boolean
   competencia: string
   fundamento: string
@@ -36,11 +37,13 @@ export interface SessaoAssembleia {
   margens_concilio: boolean
   arrolados_documentais?: ArroladosDocumentais
   signatarios: { pessoa_id: string; assina: boolean; cargos: string[] }[]
-  campos_editaveis: string[]
   campos: Record<string, string>
   composicao?: PaginaTexto
   estrutura?: EstruturaDocumento
+  descritores: DescritoresCampos
   valores?: Valores
+  listas_comparecentes?: ListaComparecentes[]
+  classificacao_presentes?: Record<string, string[]>
   definicoes?: Record<string, DefinicaoCampo>
   politica: string
   resolucoes: ResolucaoInput[]
@@ -68,7 +71,7 @@ export const minhaAssembleia = {
   conferencia: (id: string, revisao: number, revisao_reuniao: number) => apiClient.post<PreviaDecisao>(rota(id, '/conferencia'), { revisao, revisao_reuniao }),
   abrirEditor: (id: string, aba: string) => apiClient.put<void>(rota(id, '/editor/' + aba)),
   fecharEditor: (id: string, aba: string) => apiClient.delete<void>(rota(id, '/editor/' + aba), true),
-  previa: (id: string, dados: unknown) => apiClient.post<{ valores: Valores; arrolados: ArroladosDocumentais }>(rota(id, '/previa'), dados),
+  previa: (id: string, dados: unknown) => apiClient.post<Pick<PreviaFontes, 'valores' | 'descritores' | 'pendencias' | 'arrolados'>>(rota(id, '/previa'), dados),
   gravar: (id: string, acao: string, dados: unknown) => apiClient.post(rota(id, '/' + acao), dados),
   arquivo: (id: string, arquivo: string) =>
     (import.meta.env.VITE_API_URL || 'http://localhost:3000') +

@@ -1,6 +1,6 @@
 import type { ReatribuicaoAtos } from './referencias-ata'
 import type { CampoIgreja, DefinicaoCampo, OrigemLocal, ReferenciaCampo, Valores } from './campos'
-import type { PaginaTexto } from './pagina'
+import type { EstiloTrecho, PaginaTexto, Regiao } from './pagina'
 import type { PaginaSelecao } from './referencias-ata'
 import { apiClient } from './client'
 export type PoliticaDocumento = 'NAO_PERMITE' | 'OPCIONAL' | 'OBRIGATORIO'
@@ -21,7 +21,23 @@ export interface Antecedente { versao_id: string; identificacao: string }
 export interface ImpressaoDocumental { regra: 1; sha256: string }
 export interface ConferenciaDecisao { sha256: string; partes: { signatarios: string; anexos: string; livro: string } }
 export interface PreviaDecisao { conferencia: ConferenciaDecisao; numero: string; pdf: string; anexos: { nome: string; sha256: string }[] }
+export type ExigenciaCampo = 'opcional' | 'documento' | 'no_texto'
+export interface DescritorCampo {
+  escopo: UsoCampoModelo['escopo']
+  fonte: 'manual' | 'sistema' | 'comparecimento' | 'documento_anterior' | 'codigo'
+  redacao: boolean
+  procedencia: 'manual' | 'sistema' | 'comparecimento' | 'aguardando_origem' | 'recebido' | 'recebido_ajustado' | 'codigo'
+  origem: Valores[string]['origem'] | null
+  preenchido: boolean
+  exigencia: ExigenciaCampo
+  no_texto: boolean
+  obrigatorio: boolean
+  acao: 'consultar' | 'preencher' | 'ajustar' | 'classificar'
+}
+export type DescritoresCampos = Record<string, DescritorCampo>
 export interface PreviaFontes {
+  descritores: DescritoresCampos
+  comparecimento?: ComparecimentoAta
   destino_pendencia?: string
   pendencia_leitura?: string | null
   numero_previa?: number | null
@@ -34,7 +50,7 @@ export interface PreviaFontes {
   assinatura: string
   valores: Valores
   apresentacoes: (Omit<ReferenciaCampo, 'tipo'> & { itens: string[] })[]
-  pendencias: { campo_id: string; motivo: 'obrigatorio_vazio' | 'valor_indisponivel' }[]
+  pendencias: { campo_id: string; motivo: 'obrigatorio_vazio' | 'valor_indisponivel'; destino: string; mensagem: string }[]
   impressao: ImpressaoDocumental
   planejamento_origem?: string
 }
@@ -56,11 +72,22 @@ export interface ConfiguracaoModelo {
   motivador: PoliticaDocumento; resolucoes: PoliticaDocumento; registro_livro: boolean; registro_em_livro?: PoliticaDocumento; campos_obrigatorios: string[]; papeis_obrigatorios: string[]; cargos_obrigatorios: string[]
   definicoes?: Record<string, DefinicaoCampo>
   obrigatorios_biblioteca?: string[]
+  obrigatorios_no_texto?: string[]
   composicao_padrao?: PaginaTexto
   estrutura_padrao?: EstruturaDocumento
   tipos_campos?: Record<string, TipoCampo>
 }
-export interface ModeloVersao { id: string; numero: number; tipo: 'ATA' | 'OUTRO'; finalidade: string; configuracao: ConfiguracaoModelo }
+type LocalCampoModelo = { regiao: Regiao } | { regiao: 'nota'; nota_id: string }
+type FontePropriaModelo = { tipo: 'manual'; modo: 'redator' | 'metadados' }
+  | { tipo: 'sistema'; chave: Exclude<DefinicaoCampo['origem'], 'manual'> }
+  | { tipo: 'comparecimento'; lista_id: string }
+export type UsoCampoModelo = {
+  campo_id: string; escopo: 'modelo' | 'biblioteca'; definicao: DefinicaoCampo
+  exigencia: ExigenciaCampo; referencias: (LocalCampoModelo & { ocorrencia: ReferenciaCampo & EstiloTrecho })[]
+  fonte: FontePropriaModelo | { tipo: 'documento_anterior'; vinculos: { modelo_id: string; campo_id: string }[]; sem_vinculo: FontePropriaModelo | null }
+} | { codigo: string; escopo: 'codigo'; tipo: TipoCampo; fonte: { tipo: 'codigo' }; exigencia: ExigenciaCampo; referencias: LocalCampoModelo[] }
+
+export interface ModeloVersao { usos_campos?: UsoCampoModelo[]; id: string; numero: number; tipo: 'ATA' | 'OUTRO'; finalidade: string; configuracao: ConfiguracaoModelo }
 export interface ModeloDocumento { permissoes?: PermissoesModelo; id: string; nome: string; revisao: number; estado?: 'EM_EDICAO' | 'PUBLICADO'; rascunho?: (Omit<ModeloVersao, 'numero' | 'id'> & { nome: string }) | null; versoes: ModeloVersao[] }
 export interface Participante { pessoa_id: string; presente: boolean; papeis: string[]; pode_propor?: boolean }
 export const rotulosModalidadeReuniao = {
@@ -184,7 +211,7 @@ export interface PreviaAbertura {
   presidente: { pessoa_id: string; nome: string } | null
   pendencias: string[]
 }
-export interface VersaoInput { vincular_autores?: { preparador?: string; convocante?: string }; atualizar_fontes?: string; confirmar_troca_origem?: boolean; confirmar_troca_livro?: boolean; resolucoes?: ResolucaoInput[]; modelo_versao_id: string; livro_id?: string | null; reuniao_id: string | null; motivador_id: string | null; assunto: string; data_documento: string; conteudo: { numeracao_minuta?: { modo: 'MANUAL' | 'SEQUENCIAL'; numero: number | null }; autores_origem?: { preparador: string | null; convocante: string | null }; regra_resolucao?: 1; local_conforme_reuniao?: true; mesa_ata?: Partial<Record<'PRESIDENTE' | 'SECRETARIO', string | null>>; comparecimento?: ComparecimentoAta; efetivos?: EfetivosAta; planejamento_origem?: string; redator_ata?: { pessoa_id: string; nome?: string } | null; antecedente?: Antecedente; valores?: Valores; teor: string; campos: Record<string, string>; arrolados: Arrolado[]; anexos: { arquivo_id: string; nome: string }[]; estrutura?: EstruturaDocumento; composicao?: PaginaTexto } }
+export interface VersaoInput { atualizar_fontes?: string; confirmar_troca_origem?: boolean; confirmar_troca_livro?: boolean; resolucoes?: ResolucaoInput[]; modelo_versao_id: string; livro_id?: string | null; reuniao_id: string | null; motivador_id: string | null; assunto: string; data_documento: string; conteudo: { numeracao_minuta?: { modo: 'MANUAL' | 'SEQUENCIAL'; numero: number | null }; autores_origem?: { preparador: string | null; convocante: string | null }; local_conforme_reuniao?: true; mesa_ata?: Partial<Record<'PRESIDENTE' | 'SECRETARIO', string | null>>; comparecimento?: ComparecimentoAta; efetivos?: EfetivosAta; planejamento_origem?: string; redator_ata?: { pessoa_id: string; nome?: string } | null; antecedente?: Antecedente; valores?: Valores; teor: string; campos: Record<string, string>; arrolados: Arrolado[]; anexos: { arquivo_id: string; nome: string }[]; estrutura?: EstruturaDocumento; composicao?: PaginaTexto } }
 export interface ReuniaoLegada {
   data: string | null; local: string | null; modalidade: DadosReuniao['modalidade'] | null
   inicio: string | null; fim: string | null; pauta: string | null
@@ -199,6 +226,7 @@ export type EdicaoAtaLegada = Pick<AtaLegadaInput, 'numero_original' | 'assunto'
   'reuniao_id' | 'reuniao' | 'teor' | 'arrolados' | 'resolucoes'> & { revisao: number; idempotencia: string; reatribuicao_atos?: ReatribuicaoAtos }
 
 export interface DocumentoVersao extends Omit<VersaoInput, 'resolucoes' | 'modelo_versao_id'> {
+  descritores: DescritoresCampos
   livro?: Pick<LivroResumo, 'perfil'> | null
   resolucoes?: ResolucaoDocumento[]
   id: string; numero: number; revisao_conteudo: number; congelado_em: string | null; retifica_versao_id: string | null; modelo: ModeloVersao | null
@@ -327,7 +355,7 @@ export const secretariaApi = {
   cargos: (c: string) => apiClient.get<{ id: string; nome: string }[]>(`${base}/contextos/${c}/cargos`),
   contextos: () => apiClient.get<ContextoSecretaria[]>(`${base}/contextos`),
   competencias: () => apiClient.get<CompetenciaSecretaria[]>(`${base}/competencias`),
-  modelos: (c: string) => apiClient.get<ModeloDocumento[]>(`${base}/modelos?contexto=${encodeURIComponent(c)}`),
+  modelos: (c: string, incluirUsos = true) => apiClient.get<ModeloDocumento[]>(`${base}/modelos?contexto=${encodeURIComponent(c)}${incluirUsos ? '&incluir_usos=true' : ''}`),
   reunioes: (c: string, p = 0) => apiClient.get<ReuniaoSecretaria[]>(`${base}/reunioes?contexto=${encodeURIComponent(c)}&pagina=${p}`),
   consultarDocumentos: (filtros: URLSearchParams) => apiClient.get<{ itens: DocumentoResumo[]; tem_proxima: boolean }>(`${base}/documentos/consulta?${filtros}`),
   documentos: (c: string, p = 0) => apiClient.get<DocumentoResumo[]>(`${base}/documentos?contexto=${encodeURIComponent(c)}&pagina=${p}`),

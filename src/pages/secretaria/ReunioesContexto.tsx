@@ -23,7 +23,8 @@ export function ReunioesContexto({ contexto, identidade, modelos = [], acoes }: 
   const abrirEditor = useAbrirEditor(contexto.id)
   const [busca, setBusca] = useSearchParams()
   const reuniaoInicial = busca.get('reuniao') ?? undefined
-  const [aba, selecionar] = useState(reuniaoInicial ? 'consulta' : 'lista')
+  const abrirMesa = contexto.tipo === 'ASSEMBLEIA_GERAL' && busca.get('painel') === 'mesa'
+  const [aba, selecionar] = useState(reuniaoInicial ? (abrirMesa ? 'assembleia' : 'consulta') : 'lista')
   const [pagina, paginar] = useState(0)
   const [consulta, consultar] = useState<string | undefined>(reuniaoInicial)
   const [edicao, editar] = useState<{ reuniao?: ReuniaoSecretaria }>()
@@ -50,11 +51,11 @@ export function ReunioesContexto({ contexto, identidade, modelos = [], acoes }: 
   function abrir(reuniao?: ReuniaoSecretaria) { editar({ reuniao }); selecionar('cadastro') }
   function fechar() {
     editar(undefined); consultar(undefined); selecionar('lista')
-    setBusca(anterior => { const parametros = new URLSearchParams(anterior); parametros.delete('reuniao'); return parametros }, { replace: true })
+    setBusca(anterior => { const parametros = new URLSearchParams(anterior); parametros.delete('reuniao'); parametros.delete('painel'); return parametros }, { replace: true })
   }
   function consultarReuniao(id: string) {
     consultar(id); selecionar('consulta')
-    setBusca(anterior => { const parametros = new URLSearchParams(anterior); parametros.set('reuniao', id); return parametros }, { replace: true })
+    setBusca(anterior => { const parametros = new URLSearchParams(anterior); parametros.set('reuniao', id); parametros.delete('painel'); return parametros }, { replace: true })
   }
   const abas: AbaSecretaria[] = [{ id: 'lista', nome: 'Reuniões cadastradas', conteudo: <div className="space-y-3">
     <header className="flex flex-wrap items-start justify-between gap-3">
@@ -123,7 +124,7 @@ export function ReunioesContexto({ contexto, identidade, modelos = [], acoes }: 
     </section>}
   </section><DocumentosReuniao key={detalhe.id} reuniao={detalhe.id} contexto={contexto} identidade={identidade}/></div> })
   if (detalhe && contexto.tipo === 'ASSEMBLEIA_GERAL' && aba === 'assembleia') abas.push({ id: 'assembleia', nome: 'Presença e mesa',
-    conteudo: <PreparacaoAssembleia key={detalhe.id} reuniao={detalhe} identidade={identidade}/> })
+    conteudo: <PreparacaoAssembleia abrirMesa={abrirMesa} key={detalhe.id} reuniao={detalhe} identidade={identidade}/> })
   if (aba === 'convocar' && detalhe && !detalhe.convocacao_em_curso && modelosConvocatorios(modelos).length > 0 && (!detalhe.dados.situacao || detalhe.dados.situacao === 'AGENDADA')) {
     abas.push({ id: 'convocar', nome: 'Convocação', conteudo: <ConvocacaoForm contexto={contexto} identidade={identidade} modelos={modelos} reuniao={detalhe}/> })
   }
@@ -137,7 +138,7 @@ export function ReunioesContexto({ contexto, identidade, modelos = [], acoes }: 
   }
   const tela = abas.find(a => a.id === aba) ?? abas[0]
   return <>{!['lista', 'consulta'].includes(tela.id) && <header className="flex flex-wrap items-center justify-between gap-3">
-    <h3 className="font-semibold">{tela.nome}</h3><Button type="button" variant="outline" onClick={() => detalhe ? selecionar('consulta') : fechar()}><ICONES.voltar aria-hidden="true"/>Voltar</Button>
+    <h3 className="font-semibold">{tela.nome}</h3><Button type="button" variant="outline" onClick={() => detalhe ? consultarReuniao(detalhe.id) : fechar()}><ICONES.voltar aria-hidden="true"/>Voltar</Button>
   </header>}{tela.conteudo}</>
 }
 

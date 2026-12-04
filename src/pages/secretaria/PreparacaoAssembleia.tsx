@@ -17,9 +17,9 @@ const motivos: Record<string,string> = { PRESIDENCIA_INSTITUCIONAL: 'Presidênci
 const instante = (s: string) => new Date(s).toLocaleString('pt-BR')
 type Props = { reuniao: ReuniaoSecretaria; identidade: string }
 
-export function PreparacaoAssembleia({ reuniao, identidade }: Props) {
+export function PreparacaoAssembleia({ reuniao, identidade, abrirMesa }: Props & { abrirMesa?: boolean }) {
   const q = useQuery({ queryKey: ['secretaria',identidade,reuniao.id,'assembleia'], queryFn: () => assembleiasApi.ficha(reuniao.id), gcTime: 0 })
-  const [aba, selecionar] = useState('folhas')
+  const [aba, selecionar] = useState(abrirMesa ? 'mesa' : 'folhas')
   const [copia, informarCopia] = useState('')
   const linkPresidencia = '/assembleia/'+reuniao.id+'/presidencia'
   if (q.isError) return <p role="alert">Falha ao consultar a assembleia. <Button variant="outline" onClick={() => void q.refetch()}>Tentar novamente</Button></p>

@@ -1,8 +1,7 @@
-import { listaGeral } from '../../api/secretaria'
+import { ComparecimentoRegistrado } from './ContagemQuorumAta'
 import { ArtefatosDocumento } from './ArtefatosDocumento'
 import { horarioHistorico } from './horarioHistorico'
-import { apresentar } from '../../api/campos'
-import { idsDeCamposDaPagina } from '../../api/pagina'
+import { PainelCamposDocumento } from './PainelCamposDocumento'
 import { distinguirHomonimos, origensDoDocumento } from './procedenciaCampos'
 import { Button } from '../../components/ui/button'
 import { PautaReuniao } from './PautaReuniao'
@@ -72,12 +71,11 @@ export function Metadados({
   documento,
   identidade,
   versaoId,
-  camposAdicionais = false, contexto,
+  contexto,
 }: {
   documento: DocumentoDetalhe
   identidade: string
   contexto: ContextoSecretaria
-  camposAdicionais?: boolean
   versaoId?: string
 }) {
   const v =
@@ -94,20 +92,13 @@ export function Metadados({
   if (!v) return <p>Nenhuma versão disponível.</p>
   const valores = v.conteudo.valores ?? {}
   const definicoes = v.modelo?.configuracao.definicoes ?? {}
-  const origens = distinguirHomonimos(origensDoDocumento({}, valores, v.conteudo.antecedente, !!v.motivador_id, false), definicoes)
-  const usosManuais = idsDeCamposDaPagina(v.conteudo.composicao, true)
-  const origensDinamicas = Object.entries(origens).filter(([id]) => !(definicoes[id]?.manual_do_modelo || usosManuais.has(id)) || valores[id]?.origem.tipo !== 'manual')
-  const manuais = [...idsDeCamposDaPagina(v.conteudo.composicao)].flatMap(id => {
+  const descritores = v.descritores
+  const origens = distinguirHomonimos(origensDoDocumento(descritores, v.conteudo.antecedente), definicoes)
+  const campos = Object.entries(descritores).flatMap(([id, d]) => {
     const campo = definicoes[id]
-    if (v.modelo?.configuracao.listas_comparecentes?.some(l => l.id === id) || !campo || !(campo.manual_do_modelo || usosManuais.has(id)) || valores[id]?.origem.tipo !== 'manual') return []
-    const valor = apresentar({ tipo: 'campo', campo_id: id, apresentacao: 'em_linha' }, valores[id])
-    return valor ? [{ id, nome: campo.nome, valor }] : []
+    if (!campo || d.fonte === 'comparecimento' || d.redacao && !d.no_texto && !d.obrigatorio) return []
+    return [{ id, campo, indicacao: origens[id], valor: valores[id], acao: d.acao, obrigatorio: d.obrigatorio, exigencia: d.exigencia }]
   })
-  const registro = v.conteudo.comparecimento
-  if (registro) for (const lista of [listaGeral, ...v.modelo?.configuracao.listas_comparecentes ?? []]) {
-    const nomes = (registro.listas[lista.id] ?? []).flatMap(id => registro.nomes?.[id] ?? [])
-    if (nomes.length) manuais.push({ ...lista, valor: nomes.join(', ') })
-  }
   const efetivos = documento.tipo === 'ATA' ? v.conteudo.efetivos : undefined
   const encontro = historica ?? congelada?.dados ?? (!v.congelado_em ? reuniao.data?.dados : undefined)
   const fuso = v.fonte_congelada?.fuso_iana ?? v.evidencias?.fuso_iana ?? (v.congelado_em ? undefined : contexto.fuso_iana)
@@ -131,10 +122,6 @@ export function Metadados({
           ...(inicio && { 'Início efetivo': horarioHistorico(inicio, fuso) }),
           ...(fim && { 'Encerramento efetivo': horarioHistorico(fim, fuso) }),
           Local: efetivos?.local ?? encontro?.local,
-          ...(efetivos?.presentes != null && { 'Total de presentes': String(efetivos.presentes) }),
-          ...(efetivos?.membros_presentes != null && { 'Membros da igreja presentes': String(efetivos.membros_presentes) }),
-          ...(efetivos?.habilitados_presentes != null && { 'Presentes habilitados para quórum': String(efetivos.habilitados_presentes) }),
-          ...(efetivos?.universo != null && { 'Universo de membros habilitados': String(efetivos.universo) }),
           Acesso: documento.restrito ? 'Restrito' : 'Institucional',
         }).map(([k, val]) => (
           <div key={k}>
@@ -164,23 +151,13 @@ export function Metadados({
           {v.fonte_congelada.registro_livro.posicao_fim}
         </p>
       )}
-      {manuais.length > 0 && <section aria-label="Campos manuais preenchidos"><h4 className="font-semibold">Campos manuais preenchidos</h4>
-        <dl>{manuais.map(campo => <div key={campo.id} className="break-words">
-          <dt className="inline font-medium">{campo.nome}:</dt>{' '}<dd className="inline whitespace-pre-line">{campo.valor}</dd>
-        </div>)}</dl>
-      </section>}
-      {camposAdicionais && origensDinamicas.length > 0 && <section><h4 className="font-semibold">Origem dos campos</h4>
-        <dl>{origensDinamicas.map(([id, indicacao]) => <div key={id} className="mt-2">
-          <dt>{definicoes[id]?.nome ?? 'Campo da versão'} · {indicacao.detalhe}</dt>
-          <dd>{apresentar({ tipo: 'campo', campo_id: id, apresentacao: 'em_linha' }, valores[id]) || 'A preencher'}</dd>
-        </div>)}</dl>
-      </section>}
-      {camposAdicionais &&
-        Object.entries(v.conteudo.campos ?? {}).map(([campo, valor]) => (
-          <p key={campo}>
-            {campo}: {valor}
-          </p>
-        ))}
+      <PainelCamposDocumento campos={campos} codigos={[...new Set([...Object.keys(v.conteudo.campos ?? {}),
+        ...Object.keys(descritores).filter(id => descritores[id].fonte === 'codigo')])].map(codigo => ({
+        codigo, tipo: v.modelo?.configuracao.tipos_campos?.[codigo], valor: v.conteudo.campos[codigo] ?? '',
+        obrigatorio: !!descritores[codigo]?.obrigatorio, editavel: false, automatico: descritores[codigo]?.procedencia === 'sistema',
+      }))}/>
+      {documento.tipo === 'ATA' && <ComparecimentoRegistrado registro={v.conteudo.comparecimento} efetivos={efetivos}
+        listas={v.modelo?.configuracao.listas_comparecentes}/>}
       <section>
         <h4 className="font-semibold">Pauta</h4>
         {v.congelado_em && !encontro ? <p>Pauta histórica indisponível.</p> :

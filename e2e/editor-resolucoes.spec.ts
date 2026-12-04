@@ -33,13 +33,13 @@ test('mantém a tag da ata e o registro de resolução sincronizados', async ({ 
     }
     if (pathname.endsWith('/documentos/minuta')) return responder({
       id: 'minuta', contexto_id: 'conselho', estado: 'EM_EDICAO', tipo: 'ATA', revisao: minuta ? 2 : 1, versao_atual: 1,
-      versoes: [{ id: 'documento-v1', numero: 1, modelo_versao_id: modelo.id, modelo, assunto: 'Ata de teste',
+      versoes: [{ descritores: {}, id: 'documento-v1', numero: 1, modelo_versao_id: modelo.id, modelo, assunto: 'Ata de teste',
         data_documento: '2026-12-03', reuniao_id: reuniao.id, deliberacoes: [], arrolados: [], anexos: [],
         resolucoes: minuta?.resolucoes?.map(r => ({ ...r, id: r.referencia_texto_id, proponentes: [], dissidentes: [] })) ?? [],
         conteudo: minuta?.conteudo ?? { campos: {}, teor: '', arrolados: [], anexos: [], composicao: novaPagina() } }],
     })
     if (pathname.endsWith('/previa-fontes')) return responder({ assinatura: 'a'.repeat(64), impressao: { regra: 1, sha256: 'a'.repeat(64) },
-      valores: {}, campos_texto: {}, apresentacoes: [], pendencias: [] })
+      descritores: {}, valores: {}, campos_texto: {}, apresentacoes: [], pendencias: [] })
     return responder([])
   })
 
@@ -151,7 +151,7 @@ test('o redator salva e consulta a resolução no corpo pela Minha Assembleia', 
     titulo: 'Assembleia de teste', local: 'Sede', data: '2026-12-03', presidente: 'Ana', secretario: 'João',
     titulares: [], expira: '2027-01-01', pessoas: [], universo: 10, minimo: 5, conferir: false, competencia: '', fundamento: '',
     encerrada: false, fim: null, encaminhada: false, decisao: null,
-    teor: '', margens_concilio: false, signatarios: [], campos_editaveis: [], campos: {}, politica: 'OBRIGATORIO',
+    descritores: {}, teor: '', margens_concilio: false, signatarios: [], campos: {}, politica: 'OBRIGATORIO',
     composicao: { ...base, versao_formato: 2, pagina: { ...base.pagina, altura_minima_cm: { cabecalho: 0, rodape: 0 } } },
     resolucoes: [], pauta: [{ id: 'pauta', ordem: 1, descricao: 'Relatório anual' }], anexos: [],
   }
@@ -163,7 +163,7 @@ test('o redator salva e consulta a resolução no corpo pela Minha Assembleia', 
     const responder = (json: unknown) => route.fulfill({ headers, json })
     switch (new URL(req.url()).pathname) {
       case '/minha-assembleia': return responder(sessao)
-      case '/minha-assembleia/previa': return responder({ valores: {}, arrolados: {} })
+      case '/minha-assembleia/previa': return responder({ descritores: {}, valores: {}, arrolados: {} })
       case '/minha-assembleia/salvar': {
         const { composicao, resolucoes } = req.postDataJSON()
         sessao = { ...sessao, revisao: sessao.revisao + 1, composicao, resolucoes }

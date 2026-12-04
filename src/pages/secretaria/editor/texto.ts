@@ -1,4 +1,5 @@
-import { apresentar, type DefinicaoCampo, type Valores } from '../../../api/campos'
+import { preenchidoPeloRedator, apresentar, type DefinicaoCampo, type ReferenciaCampo, type Valores } from '../../../api/campos'
+import type { Procedencias } from '../procedenciaCampos'
 import type { ImagemPaginaV2 } from '../../../api/pagina-v2'
 import { Schema, type MarkSpec, type Node as PMNode } from 'prosemirror-model'
 import { alinhar, fontes, type Alinhamento, type BlocoPagina, type Paragrafo, type Trecho } from '../../../api/pagina'
@@ -66,7 +67,7 @@ export const schemaTexto = new Schema({
     },
     campo: {
       group: 'inline', inline: true, atom: true,
-      attrs: { preenchimento_manual: { default: null }, campo_id: {}, apresentacao: {}, indice: { default: null }, rotulo: {}, modelo: { default: true }, manual: { default: false } },
+      attrs: { campo_id: {}, apresentacao: {}, indice: { default: null }, rotulo: {}, modelo: { default: true }, manual: { default: false } },
       toDOM: n => {
         const classe = n.attrs.manual ? 'campo-manual' : n.attrs.modelo ? 'campo-modelo' : 'campo-valor'
         const lista = !n.attrs.modelo && String(n.attrs.apresentacao).startsWith('lista_')
@@ -76,7 +77,8 @@ export const schemaTexto = new Schema({
   }, marks: marcas,
 })
 
-export function carregar(regiao: BlocoPagina[], definicoes?: Record<string, DefinicaoCampo>, valores?: Valores, leitura = false, imagemUrl?: (id: string) => string | undefined, resolucoes?: ReadonlyMap<string, string>) {
+export function carregar(regiao: BlocoPagina[], definicoes?: Record<string, DefinicaoCampo>, valores?: Valores, leitura = false,
+  { imagemUrl, resolucoes, procedencias }: { imagemUrl?: (id: string) => string | undefined; resolucoes?: ReadonlyMap<string, string>; procedencias?: Procedencias } = {}) {
   const visiveis = leitura && valores ? regiao.filter(p => p.tipo !== 'paragrafo' || !p.trechos.some(t => t.tipo === 'campo') ||
     p.trechos.some(t => t.tipo === 'campo' ? apresentar(t, valores[t.campo_id]) : t.tipo !== 'texto' || t.texto)) : regiao
   const paragrafo = (p: Paragrafo) => schemaTexto.node('paragraph', { alinhamento: p.alinhamento, estilo: p.estilo ?? 'normal' },
@@ -94,10 +96,11 @@ export function carregar(regiao: BlocoPagina[], definicoes?: Record<string, Defi
         return schemaTexto.nodes.referenciaResolucao.create({ id: t.referencia_id, rotulo: rotulo ?? 'Resolução' }, null, marks)
       }
       const campo = definicoes?.[t.campo_id]
-      const manual = !!(campo?.manual_do_modelo || t.preenchimento_manual) && valores?.[t.campo_id]?.origem.tipo !== 'documento_anterior' && (!leitura || !valores)
+      const vinculadoNoModelo = !valores && procedencias?.[t.campo_id]?.tipo === 'aguardando_origem'
+      const manual = preenchidoPeloRedator(campo) && !vinculadoNoModelo && valores?.[t.campo_id]?.origem.tipo !== 'documento_anterior' && (!leitura || !valores)
       const exibido = apresentar(t, valores?.[t.campo_id])
       const rotulo = manual && !exibido ? `[${campo?.nome ?? 'Campo'}]` : valores ? exibido : (campo?.nome ?? 'Campo indisponível')
-      return schemaTexto.nodes.campo.create({ preenchimento_manual: t.preenchimento_manual, campo_id: t.campo_id, apresentacao: t.apresentacao, indice: t.indice, rotulo, modelo: !valores, manual }, null, marks)
+      return schemaTexto.nodes.campo.create({ campo_id: t.campo_id, apresentacao: t.apresentacao, indice: t.indice, rotulo, modelo: !valores, manual }, null, marks)
     }).flat(),
   )
   const blocos = visiveis.map(b => {
@@ -113,6 +116,10 @@ export function carregar(regiao: BlocoPagina[], definicoes?: Record<string, Defi
   return blocos.length ? schemaTexto.node('doc', null, blocos) : schemaTexto.topNodeType.createAndFill()!
 }
 
+export function referenciaDoCampo(t: PMNode): ReferenciaCampo {
+  return { tipo: 'campo', campo_id: t.attrs.campo_id, apresentacao: t.attrs.apresentacao, ...(t.attrs.indice != null ? { indice: t.attrs.indice } : {}) }
+}
+
 function lerParagrafo(p: PMNode): Paragrafo {
   const trechos: Trecho[] = []
   p.forEach(t => {
@@ -122,7 +129,7 @@ function lerParagrafo(p: PMNode): Paragrafo {
       return
     }
     const trecho: Trecho = t.type === schemaTexto.nodes.campo
-      ? { tipo: 'campo', campo_id: t.attrs.campo_id, ...(t.attrs.preenchimento_manual && { preenchimento_manual: true as const }), apresentacao: t.attrs.apresentacao, ...(t.attrs.indice != null ? { indice: t.attrs.indice } : {}) }
+      ? referenciaDoCampo(t)
       : t.type === schemaTexto.nodes.referenciaResolucao
         ? { tipo: 'referencia_resolucao', referencia_id: t.attrs.id }
         : { tipo: 'texto', texto: t.text ?? '' }

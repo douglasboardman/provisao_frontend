@@ -7,6 +7,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { OrgaosPage } from '../pages/orgaos/OrgaosPage'
 import { CamposEfetivosAta } from '../pages/secretaria/CamposEfetivosAta'
+import { assembleiasApi } from '../api/assembleias'
 import { orgaosApi } from '../api/orgaos'
 import { SecretariaPage } from '../pages/secretaria/SecretariaPage'
 import { secretariaApi, type ContextoSecretaria, type PreviaFontes, type VersaoInput, type DocumentoDetalhe, type ModeloDocumento, type ModeloReuniao } from '../api/secretaria'
@@ -17,7 +18,7 @@ import { ApiRequestError } from '../api/client'
 
 const contexto: ContextoSecretaria = { id: 'ctx', nome: 'Assembleia Geral', sigla: 'AG', tipo: 'ASSEMBLEIA_GERAL', orgao_id: 'assembleia', orgao: { ativo: true, tipo: 'ASSEMBLEIA_GERAL', constituicao: 'OFICIAL' }, pode_gerir_modelos: true, pode_agendar: true, pode_preparar: true, pode_aprovar: false, pode_deliberar: false, pode_consultar_restritos: false }
 const modelo: ModeloDocumento = { id: 'm', nome: 'Carta', revisao: 1, versoes: [{ id: 'mv', numero: 1, tipo: 'OUTRO', finalidade: 'CARTA', configuracao: { perfil: 'CARTA', contexto: 'ASSEMBLEIA_GERAL', tipos_orgao: [], constituicoes: [], motivador: 'OPCIONAL', resolucoes: 'OPCIONAL', registro_livro: false, campos_obrigatorios: [], papeis_obrigatorios: [], cargos_obrigatorios: [] } }] }
-function documento(): DocumentoDetalhe { return { id: 'doc', contexto_id: 'ctx', revisao: 1, estado: 'EM_EDICAO', versao_atual: 1, restrito: false, tipo: 'OUTRO', numero: null, ano: null, sigla: null, encaminhado_em: null, versoes: [{ id: 'v1', numero: 1, revisao_conteudo: 1, assunto: 'Carta antiga', data_documento: '2026-01-10', modelo_versao_id: 'mv', reuniao_id: null, motivador_id: null, retifica_versao_id: null, modelo: modelo.versoes[0], congelado_em: null, fonte_congelada: null, conteudo: { teor: 'Conteúdo original', campos: {}, arrolados: [], anexos: [] }, arrolados: [], anexos: [], deliberacoes: [] }] } }
+function documento(): DocumentoDetalhe { return { id: 'doc', contexto_id: 'ctx', revisao: 1, estado: 'EM_EDICAO', versao_atual: 1, restrito: false, tipo: 'OUTRO', numero: null, ano: null, sigla: null, encaminhado_em: null, versoes: [{ descritores: {}, id: 'v1', numero: 1, revisao_conteudo: 1, assunto: 'Carta antiga', data_documento: '2026-01-10', modelo_versao_id: 'mv', reuniao_id: null, motivador_id: null, retifica_versao_id: null, modelo: modelo.versoes[0], congelado_em: null, fonte_congelada: null, conteudo: { teor: 'Conteúdo original', campos: {}, arrolados: [], anexos: [] }, arrolados: [], anexos: [], deliberacoes: [] }] } }
 function montar(perfil = Perfil.COMUM, entrada = '/acervo') {
   useAuthStore.setState({ status: 'ready', user: { sub: 'u', igreja_id: 'i', perfil, username: 'Pessoa', login: 'x' } })
   render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })}><RouterProvider router={createMemoryRouter([
@@ -29,7 +30,7 @@ function montar(perfil = Perfil.COMUM, entrada = '/acervo') {
 }
 async function selecionarContexto() { fireEvent.change(await screen.findByLabelText('Contexto documental'), { target: { value: 'ctx' } }); await screen.findByRole('button', { name: 'Novo documento' }) }
 function respostaFontes(v: VersaoInput): PreviaFontes {
-  return { assinatura: 'a'.repeat(64), valores: v.conteudo.valores ?? {}, campos_texto: v.conteudo.campos, arrolados: {},
+  return { descritores: {}, assinatura: 'a'.repeat(64), valores: v.conteudo.valores ?? {}, campos_texto: v.conteudo.campos, arrolados: {},
     pendencias: [], apresentacoes: [], impressao: { regra: 1, sha256: 'b'.repeat(64) } }
 }
 beforeEach(() => {
@@ -60,7 +61,7 @@ afterEach(() => { cleanup(); vi.restoreAllMocks() })
 describe('Reuniões na ficha do órgão', () => {
   it('permite confirmar na ata o local da sessão ou declarar outro local', () => {
     const alterar = vi.fn()
-    render(<CamposEfetivosAta valor={{}} alterar={alterar} localRegistrado="Auditório" automatico={false} definirAutomatico={vi.fn()} conselho={false} minimoDeclarado={false}/>)
+    render(<CamposEfetivosAta valor={{}} alterar={alterar} localRegistrado="Auditório"/>)
     const local = screen.getByLabelText('Local efetivo')
     expect((local as HTMLInputElement).value).toBe('Auditório')
     expect(local.hasAttribute('readonly')).toBe(true)
@@ -160,6 +161,18 @@ describe('Reuniões na ficha do órgão', () => {
     await screen.findByText('Reunião do link anterior')
     expect(screen.getByRole('heading', { name: 'Órgãos internos' })).toBeTruthy()
     expect(secretariaApi.reuniao).toHaveBeenCalledWith('r-antiga')
+  })
+  it('abre a mesa instalada da reunião indicada pelo editor da ata', async () => {
+    vi.spyOn(secretariaApi, 'reuniao').mockResolvedValue({ id: 'r-mesa', contexto_id: 'ctx', data: '2026-11-22', modalidade: 'AGO', revisao: 1, participantes: [],
+      instalacao_formal: true, dados: { data: '2026-11-22', modalidade: 'AGO', local: 'Salão', restrito: false, inicio: null, fim: null,
+        pauta: '', competencia: '', universo_informado: 3, quorum_minimo: 2, quorum_conferido: true, fundamento_quorum: '', resultado: '', participantes: [] } })
+    const ficha = vi.spyOn(assembleiasApi, 'ficha').mockResolvedValue({ pode_gerar: true, pode_instalar: false, institucional: null, folhas: [], oficiais: [],
+      mesas: [{ id: 'mesa', ordem: 1, vigente_desde: '2026-11-22T12:00:00Z', presidente_nome: 'Ana', secretario_nome: 'Beto', presidente_oficial_id: 'a',
+        secretario_id: 'b', fundamento: 'Eleição', motivo: 'OUTRO', operador: { nome_usuario: 'Secretaria' } }] })
+    montar(Perfil.AUDITOR, '/orgaos?orgao=assembleia&secao=reunioes&reuniao=r-mesa&painel=mesa')
+    expect(await screen.findByText('Presidente: Ana · Secretário: Beto')).toBeTruthy()
+    expect(ficha).toHaveBeenCalledWith('r-mesa')
+    expect(screen.queryByRole('button', { name: 'Instalar mesa' })).toBeNull()
   })
   it('mostra documentos relacionados, abre a ficha e o documento e retorna à reunião sem switches internos', async () => {
     const reuniao = { id: 'r-relacionada', contexto_id: 'ctx', data: '2026-11-22', modalidade: 'AGO' as const, revisao: 1, participantes: [],
@@ -709,23 +722,30 @@ describe('E04: interface da secretaria', () => {
     const campos = [{ ...campo, id: 'recebida' }, { ...campo, id: 'local' }]
     const pagina = novaPagina()
     pagina.corpo = [{ tipo: 'paragrafo', alinhamento: 'esquerda', trechos: [{ tipo: 'campo', campo_id: 'recebida', apresentacao: 'individual' }] }]
-    const config = { ...modelo.versoes[0].configuracao, composicao_padrao: pagina, definicoes: Object.fromEntries(campos.map(c => [c.id, c])),
+    const config = { ...modelo.versoes[0].configuracao, composicao_padrao: pagina, definicoes: Object.fromEntries(campos.map(c => [c.id, c.id === 'recebida' ? { ...c, preenchimento_manual: true as const } : c])),
       antecedentes: [{ modelo_id: 'edital', campos: { recebida: 'itens' } }] }
-    const versao = { ...modelo.versoes[0], configuracao: config }
+    const versao = { ...modelo.versoes[0], configuracao: config, usos_campos: [{ campo_id: 'recebida', escopo: 'biblioteca' as const,
+      definicao: campo, exigencia: 'opcional' as const, referencias: [], fonte: { tipo: 'documento_anterior' as const,
+        vinculos: [{ modelo_id: 'edital', campo_id: 'itens' }], sem_vinculo: { tipo: 'manual' as const, modo: 'redator' as const } } }] }
+    vi.mocked(secretariaApi.previaPreparacao).mockImplementation(async (_, v) => ({ ...respostaFontes(v), descritores: {
+      recebida: { escopo: 'biblioteca', fonte: 'documento_anterior', redacao: false, origem: null, procedencia: 'aguardando_origem',
+        preenchido: false, exigencia: 'opcional', obrigatorio: false, no_texto: true, acao: 'preencher' },
+    } }))
     const m = { ...modelo, estado: 'EM_EDICAO' as const, rascunho: { ...versao, nome: 'Ata' }, versoes: [versao] }
     const edital = { ...modelo, id: 'edital', nome: 'Edital de convocação', versoes: [] }
     vi.mocked(secretariaApi.modelos).mockResolvedValue([m, edital])
     vi.spyOn(secretariaApi, 'camposBiblioteca').mockResolvedValue(campos)
     montar(Perfil.COMUM, '/acervo/ctx/editor/modelos/m')
+    await waitFor(() => expect(document.querySelector('[data-editor=corpo] [data-campo=recebida]')?.getAttribute('data-procedencia')).toBe('A receber'))
     fireEvent.click(await screen.findByRole('button', { name: /^Inserir campo$/ }))
     fireEvent.change(await screen.findByRole('combobox', { name: 'Pesquisar campo' }), { target: { value: 'pauta' } })
-    expect(screen.queryByRole('option', { name: 'Pauta · Campo local do modelo' })).toBeNull()
-    expect(screen.getByRole('option', { name: 'Pauta · A receber de Edital de convocação' })).toBeDefined()
-    fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }))
-    fireEvent.click(screen.getByRole('button', { name: /^Inserir campo manual$/ }))
-    const manual = await screen.findByRole('dialog', { name: 'Inserir campo manual' })
-    fireEvent.click(within(manual).getByText('Usar campo manual existente'))
-    expect(within(manual).getByRole('option', { name: /^Pauta$/ })).toBeDefined()
+    const seletor = await screen.findByRole('dialog', { name: 'Inserir campo' })
+    const recebida = within(seletor).getByRole('option', { name: /Pauta.*Biblioteca da igreja.*A receber de Edital de convocação/ })
+    expect(recebida.getAttribute('aria-selected')).toBe('true')
+    expect(within(seletor).getByRole('option', { name: /Pauta.*Biblioteca da igreja.*Preenchido nos metadados/ })).toBeTruthy()
+    fireEvent.change(within(seletor).getByLabelText('Filtrar campos'), { target: { value: 'manuais' } })
+    expect(within(seletor).queryByRole('option', { name: /A receber de Edital/ })).toBeNull()
+    fireEvent.click(within(seletor).getByRole('button', { name: 'Cancelar' }))
     cleanup()
     vi.mocked(secretariaApi.modelos).mockResolvedValue([{ ...m, estado: 'PUBLICADO', rascunho: null }, edital])
     montar(Perfil.COMUM, '/acervo/ctx/editor/documentos/novo')
@@ -752,24 +772,38 @@ describe('E04: interface da secretaria', () => {
       local: { ...definicao, valor: 'Dízimos', origem: { tipo: 'manual' }, ajustado_manualmente: true },
       recebida: { ...definicao, valor: 'Obras', origem: { tipo: 'documento_anterior', versao_id: 'edital-v1', campo_id: 'itens' }, ajustado_manualmente: false },
     }
+    const comum = { escopo: 'biblioteca' as const, preenchido: true, redacao: false, exigencia: 'opcional' as const, no_texto: true, obrigatorio: false }
+    v.descritores = { local: { ...comum, fonte: 'manual', procedencia: 'manual', origem: v.conteudo.valores.local.origem, acao: 'consultar' },
+      recebida: { ...comum, fonte: 'documento_anterior', procedencia: 'recebido', origem: v.conteudo.valores.recebida.origem, acao: 'consultar' } }
+    vi.mocked(secretariaApi.previaFontes).mockImplementation(async (_, versao) => ({ ...respostaFontes(versao), descritores: {
+      local: { ...v.descritores.local, acao: 'preencher' }, recebida: { ...v.descritores.recebida, acao: 'ajustar' },
+    } }))
     vi.mocked(secretariaApi.modelos).mockResolvedValue([m])
     vi.mocked(secretariaApi.documento).mockResolvedValue(d)
     montar(Perfil.COMUM, '/acervo/ctx/editor/documentos/doc')
+    const salvar = vi.spyOn(secretariaApi, 'editarDocumento').mockResolvedValue({ id: 'doc', revisao: 2 })
     const origem = 'Recepcionado de ' + v.conteudo.antecedente.identificacao
-    const recebida = await screen.findByRole('textbox', { name: 'Pauta', description: origem })
+    const painel = await screen.findByRole('region', { name: 'Dados para conferência' })
+    const ajustar = await within(painel).findByRole('button', { name: 'Ajustar Pauta', description: origem })
+    expect(within(painel).getByText('Obras')).toBeTruthy()
     expect(screen.getByRole('textbox', { name: 'Pauta', description: 'Campo local do modelo' })).toHaveProperty('value', 'Dízimos')
     expect(document.querySelector('[data-campo="recebida"]')?.getAttribute('title')).toBe(origem)
-    expect(recebida).toHaveProperty('readOnly', true)
-    fireEvent.click(screen.getByRole('button', { name: 'Editar Pauta', description: origem }))
-    const editarPauta = await screen.findByRole('dialog', { name: 'Editar Pauta' })
-    fireEvent.change(within(editarPauta).getByRole('textbox', { name: 'Pauta' }), { target: { value: 'Obras e manutenção' } })
-    fireEvent.click(within(editarPauta).getByRole('button', { name: 'Concluir' }))
+    fireEvent.click(ajustar)
+    fireEvent.change(within(painel).getByRole('textbox', { name: 'Pauta' }), { target: { value: 'Obras e manutenção' } })
+    fireEvent.click(within(painel).getByRole('button', { name: 'Concluir ajuste' }))
     expect(document.querySelector('[data-campo="recebida"]')?.getAttribute('data-procedencia')).toBe('Recepcionado · ajustado')
     expect(document.querySelector('[data-campo="local"]')?.getAttribute('data-procedencia')).toBe('Local')
     fireEvent.click(screen.getByRole('button', { name: 'Prévia' }))
     const previa = screen.getByRole('region', { name: 'Corpo' })
     expect(previa.textContent).toContain('Dízimos / Obras e manutenção')
     expect(previa.querySelector('[data-procedencia]')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Editar' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Salvar documento' }))
+    await waitFor(() => expect(salvar).toHaveBeenCalledWith('doc', expect.objectContaining({
+      versao: expect.objectContaining({ conteudo: expect.objectContaining({ valores: expect.objectContaining({
+        recebida: expect.objectContaining({ valor: 'Obras e manutenção', ajustado_manualmente: true, origem: v.conteudo.valores!.recebida.origem }),
+      }) }) }),
+    })))
   })
   it('confere a nova origem antes de trocar um valor manual e preserva o rascunho ao cancelar', async () => {
     const d = documento(), v = d.versoes[0]
@@ -801,16 +835,16 @@ describe('E04: interface da secretaria', () => {
     await escolher()
     expect(screen.getByRole('dialog').textContent).toContain('Minha edição')
     fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancelar' }))
-    expect((screen.getByLabelText('Pauta', { exact: true }) as HTMLInputElement).value).toBe('Minha edição')
+    expect(within(screen.getByRole('region', { name: 'Dados para conferência' })).getByText('Minha edição')).toBeTruthy()
     await escolher()
     fireEvent.click(screen.getByRole('button', { name: 'Confirmar substituição' }))
-    expect((screen.getByLabelText('Pauta', { exact: true }) as HTMLInputElement).value).toBe('Nova pauta')
+    expect(within(screen.getByRole('region', { name: 'Dados para conferência' })).getByText('Nova pauta')).toBeTruthy()
     expect((screen.getByLabelText('Documento anterior') as HTMLInputElement).value).toBe('Segundo edital')
     vi.mocked(secretariaApi.previaFontes).mockRejectedValue(new ApiRequestError(403, ['Origem indisponível']))
     fireEvent(window, new Event('focus'))
     await screen.findByText(/A origem está indisponível para esta conta/)
     expect(screen.queryByLabelText('Documento anterior')).toBeNull()
-    expect(screen.queryByDisplayValue('Nova pauta')).toBeNull()
+    expect(screen.queryByText('Nova pauta')).toBeNull()
     expect(screen.queryByText(/Segundo edital/)).toBeNull()
   })
   it('mantém a edição quando o servidor detecta conflito e oferece recarga explícita', async () => {
@@ -973,6 +1007,40 @@ describe('E06: livros da secretaria', () => {
 })
 
 describe('E08: resoluções e atuação', () => {
+  it('conserva a seleção da reunião B quando a prévia da reunião A chega depois', async () => {
+    const d = documento(), atual = d.versoes[0]
+    const ata = { ...modelo.versoes[0], tipo: 'ATA' as const, finalidade: 'ATA_REUNIAO' }
+    d.tipo = 'ATA'
+    atual.modelo = ata
+    atual.reuniao_id = 'A'
+    vi.mocked(secretariaApi.modelos).mockResolvedValue([{ ...modelo, versoes: [ata] }])
+    vi.mocked(secretariaApi.documento).mockResolvedValue(d)
+    vi.mocked(secretariaApi.reunioes).mockResolvedValue(['A', 'B'].map(id => ({ id, revisao: 1, data: '2026-01-10',
+      modalidade: 'AGO', participantes: [], dados: { data: '2026-01-10', modalidade: 'AGO', local: id, situacao: 'AGENDADA',
+        restrito: false, inicio: null, fim: null, pauta: '', competencia: '', fundamento_quorum: '', quorum_minimo: 0,
+        quorum_conferido: false, universo_informado: 0, resultado: '', participantes: [] } })))
+    vi.spyOn(secretariaApi, 'pessoasParaCampos').mockResolvedValue([])
+    let liberarA!: () => void
+    const atraso = new Promise<void>(resolve => { liberarA = resolve })
+    vi.mocked(secretariaApi.previaFontes).mockImplementation(async (_, entrada) => {
+      const id = entrada.reuniao_id!
+      if (id === 'A') await atraso
+      return { ...respostaFontes(entrada), comparecimento: entrada.conteudo.comparecimento ??
+        { automatico: false, listas: { geral: [id] }, nomes: { [id]: 'Pessoa ' + id } } }
+    })
+    montar(Perfil.COMUM, '/acervo/ctx/editor/documentos/doc')
+    await waitFor(() => expect(secretariaApi.previaFontes).toHaveBeenCalledWith('doc', expect.objectContaining({ reuniao_id: 'A' }), 1, false))
+    fireEvent.change(await screen.findByLabelText('Reunião da ata'), { target: { value: 'B' } })
+    fireEvent.click(await screen.findByRole('button', { name: /Lista geral de comparecentes/ }))
+    const grupo = within(await screen.findByRole('dialog', { name: 'Lista geral de comparecentes' }))
+    await grupo.findByText('Pessoa B')
+    fireEvent.click(grupo.getByRole('button', { name: /Remover/ }))
+    liberarA()
+    await waitFor(() => expect(secretariaApi.previaFontes).toHaveBeenCalledWith('doc', expect.objectContaining({ reuniao_id: 'B',
+      conteudo: expect.objectContaining({ comparecimento: expect.objectContaining({ listas: { geral: [] } }) }) }), 1, false))
+    expect(grupo.getByText('Nenhum comparecente incluído.')).toBeTruthy()
+  })
+
   it('atualiza a origem ao abrir e retomar o foco, preservando o texto, o cursor e a última prévia durante uma falha de rede', async () => {
     const d = documento(), v = d.versoes[0]
     const campo = { nome: 'Sede', tipo: 'texto', multiplo: false, origem: 'local_reuniao' } as const
@@ -1007,7 +1075,7 @@ describe('E08: resoluções e atuação', () => {
     offline = true
     fireEvent(window, new Event('focus'))
     await screen.findByText(/Exibindo a última prévia conhecida/)
-    expect(screen.getByText('Sede B', { exact: false })).toBeTruthy()
+    expect(within(screen.getByRole('region', { name: 'Dados para conferência' })).getByText('Sede B')).toBeTruthy()
     expect(teor.value).toBe('Parágrafo ainda em edição')
     offline = false
     negado = true

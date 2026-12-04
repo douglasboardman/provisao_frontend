@@ -63,7 +63,7 @@ export function PreviaPaginada({
       const resolucoes = textosResolucoesNoCorpo(dadosLeitura?.resolucoes)
       const regiao = (r: Regiao) =>
         serializer.serializeFragment(
-          carregar(valor[r], definicoes, valores, true, imagemUrl, resolucoes).content,
+          carregar(valor[r], definicoes, valores, true, { imagemUrl, resolucoes }).content,
         ) as DocumentFragment
       const blocos = { cabecalho: regiao('cabecalho'), corpo: regiao('corpo'), rodape: regiao('rodape') }
       if (dadosLeitura) {

@@ -10,41 +10,35 @@ import type { NotaPagina, TrechoNota } from '../../../api/pagina'
 import { Button } from '../../../components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '../../../components/ui/dialog'
 import type { Procedencias } from '../procedenciaCampos'
-import { InserirCampo } from './InserirCampo'
-import { InserirCampoManual } from './InserirCampoManual'
-import { carregar, schemaTexto, serializar } from './texto'
+import { DialogoCampoPagina, type CamposDoModelo, type FiltroCampo } from './DialogoCampoPagina'
+import { carregar, referenciaDoCampo, schemaTexto, serializar } from './texto'
 
-export type CampoManualNota = { tipoPessoa: 'pessoa' | 'pessoa_presente'; definir: (id: string, campo: DefinicaoCampo) => void }
 export type LinhaNota = { id: string; numero: number; texto: string; atribuida: boolean }
 
-export function EditorNota({ atual, modelo, definicoes, procedencias, campoManual, fechar, restaurar, gravar, excluir }: {
+export function EditorNota({ atual, modelo, definicoes, procedencias, camposModelo, fechar, restaurar, gravar, excluir }: {
   atual?: NotaPagina; modelo?: boolean; definicoes?: Record<string, DefinicaoCampo>; procedencias?: Procedencias
-  campoManual?: CampoManualNota; fechar: () => void; restaurar: () => void
+  camposModelo?: CamposDoModelo; fechar: () => void; restaurar: () => void
   gravar: (nota: NotaPagina) => void; excluir?: () => void
 }) {
   const [host, montar] = useState<HTMLDivElement | null>(null)
   const view = useRef<EditorView | null>(null)
   const [entrada, alterar] = useState<NotaPagina>(atual ?? { texto: '' })
-  const [campo, abrirCampo] = useState<{ from: number; to: number; manual: boolean; referencia?: ReferenciaCampo } | null>(null)
+  const [campo, abrirCampo] = useState<{ from: number; to: number; filtro: FiltroCampo; referencia?: ReferenciaCampo } | null>(null)
   useLayoutEffect(() => {
     if (!host) return
     const trechos: TrechoNota[] = atual?.trechos ?? [{ tipo: 'texto', texto: atual?.texto ?? '' }]
-    const doc = carregar([{ tipo: 'paragrafo', alinhamento: 'esquerda', trechos }], definicoes)
+    const doc = carregar([{ tipo: 'paragrafo', alinhamento: 'esquerda', trechos }], definicoes, undefined, false, { procedencias })
     function solicitarCampo(texto: string, from: number, to: number) {
-      if (!modelo || (texto !== '{' && (texto !== '[' || !campoManual))) return false
-      abrirCampo({ from, to, manual: texto === '[' })
+      if (!modelo || (texto !== '{' && (texto !== '[' || !camposModelo))) return false
+      abrirCampo({ from, to, filtro: texto === '[' ? 'manuais' : camposModelo ? 'dinamicos' : 'todos' })
       return true
     }
     const v = new EditorView(host, {
       state: EditorState.create({ doc, plugins: [history(), keymap({ 'Mod-z': undo, 'Mod-Shift-z': redo, 'Mod-y': redo }), keymap(baseKeymap)] }),
       attributes: { role: 'textbox', 'aria-label': 'Texto da nota', 'aria-multiline': 'true' },
       handleClickOn: (_v, _pos, n, pos) => {
-        if (!modelo || !campoManual || n.type !== schemaTexto.nodes.campo) return false
-        const definicao = definicoes?.[n.attrs.campo_id]
-        if (!definicao?.manual_do_modelo || !definicao.multiplo) return false
-        abrirCampo({ from: pos, to: pos + n.nodeSize, manual: true, referencia: {
-          tipo: 'campo', campo_id: n.attrs.campo_id, apresentacao: n.attrs.apresentacao, indice: n.attrs.indice,
-        } })
+        if (!modelo || n.type !== schemaTexto.nodes.campo) return false
+        abrirCampo({ from: pos, to: pos + n.nodeSize, filtro: 'todos', referencia: referenciaDoCampo(n) })
         return true
       },
       handleTextInput: (_v, from, to, texto) => solicitarCampo(texto, from, to),
@@ -76,29 +70,44 @@ export function EditorNota({ atual, modelo, definicoes, procedencias, campoManua
     v.dispatch(tr.setSelection(TextSelection.create(tr.doc, campo.from + n.nodeSize)))
     abrirCampo(null)
   }
+  function cancelarCampo() {
+    const v = view.current
+    if (v && campo) v.dispatch(v.state.tr.setSelection(TextSelection.create(v.state.doc, campo.from, campo.to)))
+    abrirCampo(null)
+  }
+  const [novasDefinicoes, definirCampo] = useState<Record<string, DefinicaoCampo>>({})
+  const [naRedacao, marcarNaRedacao] = useState<string[]>([])
+  const idsDaNota = entrada.trechos?.flatMap(t => t.tipo === 'campo' ? [t.campo_id] : []) ?? []
+  function salvarNota() {
+    for (const id of new Set(idsDaNota)) {
+      if (novasDefinicoes[id]) camposModelo?.definir(id, novasDefinicoes[id])
+      if (naRedacao.includes(id)) camposModelo?.usarNaRedacao(id)
+    }
+    gravar(entrada)
+  }
   const valido = !!(entrada.texto.trim() || entrada.trechos?.length) && entrada.texto.length <= 20000 && (entrada.trechos?.length ?? 0) <= 1000
   return <Dialog open onOpenChange={aberto => { if (!aberto) fechar() }}><DialogContent
     onOpenAutoFocus={e => { if (view.current) { e.preventDefault(); view.current.focus() } }}
     onCloseAutoFocus={e => { e.preventDefault(); restaurar() }}>
     <DialogTitle>{atual ? 'Editar entrada de nota de rodapé' : 'Criar entrada de nota de rodapé'}</DialogTitle>
-    <DialogDescription>{modelo ? 'Digite o texto da nota. Use { para inserir um campo dinâmico ou [ para um campo manual.' :
+    <DialogDescription>{modelo ? 'Use [ para procurar campos manuais e { para campos automáticos ou recebidos.' :
       'Digite o texto da nota de rodapé.'}</DialogDescription>
+    {modelo && <Button type="button" variant="outline" onClick={() => {
+      const selecao = view.current?.state.selection
+      if (selecao) abrirCampo({ from: selecao.from, to: selecao.to, filtro: 'todos' })
+    }}>Inserir campo</Button>}
     <div ref={montar} className="nota-editor rounded border p-2"/>
     <div className="flex flex-wrap justify-end gap-2">
       {excluir && <Button type="button" variant="outline" onClick={excluir}>Excluir entrada</Button>}
       <Button type="button" variant="outline" onClick={fechar}>Cancelar</Button>
-      <Button type="button" disabled={!valido} onClick={() => gravar(entrada)}>{atual ? 'Salvar entrada' : 'Inserir entrada'}</Button>
+      <Button type="button" disabled={!valido} onClick={salvarNota}>{atual ? 'Salvar entrada' : 'Inserir entrada'}</Button>
     </div>
-    {campo && (campo.manual && campoManual ? <InserirCampoManual referencia={campo.referencia}
-      campos={Object.fromEntries(Object.entries(definicoes ?? {}).filter(([id]) => procedencias?.[id]?.selo !== 'A receber'))}
-      tipoPessoa={campoManual.tipoPessoa} fechar={() => abrirCampo(null)} restaurar={() => view.current?.focus()}
-      definir={(nome, tipo) => {
-        const id = crypto.randomUUID()
-        campoManual.definir(id, { nome, tipo, origem: 'manual', multiplo: false, manual_do_modelo: true })
-        inserir({ tipo: 'campo', campo_id: id, apresentacao: 'individual' }, nome, true)
-      }}
-      reutilizar={(uso, nome) => inserir(uso, nome, true)}/>
-      : <InserirCampo procedencias={procedencias} origem="dinamica" fechar={() => abrirCampo(null)} restaurar={() => view.current?.focus()} inserir={inserir}/>)}
+    {campo && <DialogoCampoPagina atual={campo.referencia} filtroInicial={campo.filtro}
+      camposModelo={camposModelo && { ...camposModelo, usados: [...camposModelo.usados, ...idsDaNota],
+        definir: (id, d) => definirCampo(atuais => ({ ...atuais, [id]: d })),
+        usarNaRedacao: id => marcarNaRedacao(ids => [...new Set([...ids, id])]) }}
+      definicoes={{ ...definicoes, ...Object.fromEntries(naRedacao.filter(id => definicoes?.[id]).map(id => [id, { ...definicoes![id], preenchimento_manual: true }])), ...novasDefinicoes }} procedencias={procedencias} inserir={inserir}
+      fechar={cancelarCampo} restaurar={() => view.current?.focus()}/>}
   </DialogContent></Dialog>
 }
 

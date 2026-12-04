@@ -41,10 +41,10 @@ export function paragrafosPagina(blocos: BlocoPagina[]): Paragrafo[] {
   return blocos.flatMap(b => b.tipo === 'paragrafo' ? [b] : b.tipo === 'lista' ? b.itens.flat() : b.tipo === 'tabela' ? b.linhas.flat(2) : [])
 }
 
-export function idsDeCamposDaPagina(pagina?: PaginaTexto, somenteManuais = false) {
+export function idsDeCamposDaPagina(pagina?: PaginaTexto) {
   const paragrafos = pagina ? paragrafosPagina([...pagina.cabecalho, ...pagina.corpo, ...pagina.rodape]) : []
   const trechos = [...paragrafos.flatMap(p => p.trechos), ...Object.values(pagina?.notas ?? {}).flatMap(n => n.trechos ?? [])]
-  return new Set(trechos.flatMap(t => t.tipo === 'campo' && (!somenteManuais || t.preenchimento_manual) ? [t.campo_id] : []))
+  return new Set(trechos.flatMap(t => t.tipo === 'campo' ? [t.campo_id] : []))
 }
 
 export type TrechoNota = Extract<Trecho, { tipo: 'texto' | 'campo' }>

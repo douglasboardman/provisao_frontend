@@ -8,7 +8,7 @@ import { RegrasAtuacaoModelo } from './RegrasAtuacaoModelo'
 import { CamposObrigatoriosModelo } from './CamposObrigatoriosModelo'
 import { PaineisSecretaria, type AbaSecretaria } from './PaineisSecretaria'
 import { flushSync } from 'react-dom'
-import { distinguirHomonimos, origensPrevistas } from './procedenciaCampos'
+import { distinguirHomonimos, origensDaVersao, origensPrevistas } from './procedenciaCampos'
 import { Margens } from './editor/Margens'
 import { EncadeamentoModelo, FontesDeCamposModelo } from './EncadeamentoModelo'
 import { useBiblioteca } from './BibliotecaCampos'
@@ -90,19 +90,43 @@ export function ModeloForm({ contexto, modelo, modelos = [], cargos, pronto, aoS
   const b = useBiblioteca()
   const [camposManuais, definirManuais] = useState<Record<string, DefinicaoCampo>>(() => Object.fromEntries(
     Object.entries(anterior?.configuracao.definicoes ?? {}).filter(([id, campo]) => campo.manual_do_modelo && !anterior?.configuracao.listas_comparecentes?.some(l => l.id === id))))
+  const [redacaoPorCampo, definirRedacao] = useState<Record<string, boolean>>({})
+  function usarNaRedacao(id: string, usar: boolean) {
+    definirRedacao(atuais => ({ ...atuais, [id]: usar }))
+  }
   const tipoPessoaManual = tipo === 'ATA' ? 'pessoa_presente' : 'pessoa'
-  const definicoes = useMemo(() => ({
-    ...Object.fromEntries(Object.entries(anterior?.configuracao.definicoes ?? {}).filter(([id]) => !anterior?.configuracao.listas_comparecentes?.some(l => l.id === id))),
-    ...Object.fromEntries((b.data ?? []).map(c => [c.id,c])),
-    ...definicoesAplicadas,
-    ...(tipo === 'ATA' && Object.fromEntries<DefinicaoCampo>(listas.map(l => [l.id, { nome: l.nome, tipo: 'texto', multiplo: true, origem: 'manual', manual_do_modelo: true }]))),
-    ...Object.fromEntries<DefinicaoCampo>(Object.entries(camposManuais).map(([id, campo]) => [id,
-      campo.tipo === 'pessoa_presente' || campo.tipo === 'pessoa' ? { ...campo, tipo: tipoPessoaManual } : campo])),
-  }), [anterior, b.data, definicoesAplicadas, camposManuais, tipoPessoaManual, tipo, listas])
-  const procedencias = distinguirHomonimos(origensPrevistas(antecedentes, modelos), definicoes)
+  const definicoes = useMemo(() => {
+    const campos: Record<string, DefinicaoCampo> = {
+      ...Object.fromEntries(Object.entries(anterior?.configuracao.definicoes ?? {}).filter(([id]) => !anterior?.configuracao.listas_comparecentes?.some(l => l.id === id))),
+      ...Object.fromEntries((b.data ?? []).map(c => [c.id,c])),
+      ...definicoesAplicadas,
+      ...(tipo === 'ATA' && Object.fromEntries<DefinicaoCampo>(listas.map(l => [l.id, { nome: l.nome, tipo: 'texto', multiplo: true, origem: 'manual', manual_do_modelo: true }]))),
+      ...Object.fromEntries<DefinicaoCampo>(Object.entries(camposManuais).map(([id, campo]) => [id,
+        campo.tipo === 'pessoa_presente' || campo.tipo === 'pessoa' ? { ...campo, tipo: tipoPessoaManual } : campo])),
+    }
+    for (const [id, campo] of Object.entries(campos)) {
+      if (campo.origem !== 'manual' || campo.manual_do_modelo) continue
+      const usar = redacaoPorCampo[id] ?? (definicoesAplicadas?.[id] ?? anterior?.configuracao.definicoes?.[id])?.preenchimento_manual
+      if (usar) campos[id] = { ...campo, preenchimento_manual: true }
+      else if (campo.preenchimento_manual) {
+        campos[id] = { ...campo }
+        delete campos[id].preenchimento_manual
+      }
+    }
+    return campos
+  }, [anterior, b.data, definicoesAplicadas, camposManuais, tipoPessoaManual, tipo, listas, redacaoPorCampo])
+  const procedencias = distinguirHomonimos(antecedentes === anterior?.configuracao.antecedentes
+    ? origensDaVersao(anterior.usos_campos, modelos) : origensPrevistas(antecedentes, modelos), definicoes)
   const usados = useMemo(() => [...idsDeCamposDaPagina(pagina)], [pagina])
   const valoresPrevia = useMemo(() => Object.fromEntries(usados.filter(id => definicoes[id]).map(id => [id, amostra(definicoes[id], 3, contexto)])), [usados, definicoes, contexto])
   const [obrigatorios, exigir] = useState<string[]>(anterior?.configuracao.obrigatorios_biblioteca ?? [])
+  const [condicionais, definirCondicionais] = useState<Record<string, boolean>>(() => {
+    const anteriores = anterior?.configuracao.obrigatorios_no_texto
+    if (!anterior) return {}
+    return Object.fromEntries(Object.keys(anterior.configuracao.definicoes ?? {}).map(id => [id, anteriores?.includes(id) ?? false]))
+  })
+  const obrigatoriosNoTexto = usados.filter(id => !obrigatorios.includes(id) &&
+    (condicionais[id] ?? (tipo === 'ATA' && definicoes[id]?.manual_do_modelo)))
   const camposModelo = [...new Set([...usados, ...obrigatorios])]
   const [aba, selecionar] = useState(modelo ? 'editor' : 'dados')
   const [estrutura, setEstrutura] = useState<EstruturaDocumento | undefined>(anterior?.configuracao.estrutura_padrao)
@@ -130,8 +154,8 @@ export function ModeloForm({ contexto, modelo, modelos = [], cargos, pronto, aoS
     } finally { setEnviandoImagem(false) }
   }
   const [tiposCampos, setTiposCampos] = useState<Record<string, TipoCampo>>(anterior?.configuracao.tipos_campos ?? {})
-  const configuracaoAtual: ConfiguracaoModelo = { atuacao, ...(tipo === 'ATA' && { assinaturas_reuniao: assinaturasReuniao, ...(listas.length && { listas_comparecentes: listas }) }), vinculo_reuniao: politicaReuniao, perfil: codigos(perfil)[0], contexto: contexto.tipo, tipos_orgao: anterior?.configuracao.tipos_orgao ?? (contexto.tipo === 'ORGAO' && contexto.orgao ? [contexto.orgao.tipo] : []), constituicoes: anterior?.configuracao.constituicoes ?? (contexto.tipo === 'ORGAO' && contexto.orgao ? [contexto.orgao.constituicao] : []), motivador, antecedentes: antecedentes.map(r => ({ ...r, campos: Object.fromEntries(Object.entries(r.campos).filter(([id]) => camposModelo.includes(id) && definicoes[id]?.origem === 'manual' && !listas.some(l => l.id === id))) })), resolucoes, registro_livro: !finalidadeTermo(finalidade) && livro === 'OBRIGATORIO', ...(livrosHabilitados() || anterior?.configuracao.registro_em_livro ? { registro_em_livro: finalidadeTermo(finalidade) ? 'NAO_PERMITE' : livro } : {}), campos_obrigatorios: codigos(campos), obrigatorios_biblioteca: obrigatorios, papeis_obrigatorios: codigos(papeis), cargos_obrigatorios: exigidos, tipos_campos: tiposCampos, ...(pagina ? { composicao_padrao: pagina } : estrutura ? { estrutura_padrao: estrutura } : {}), definicoes: Object.fromEntries(camposModelo.filter(id => definicoes[id]).map(id => { const { nome, tipo, multiplo, origem, mapeamento, manual_do_modelo } = definicoes[id]; return [id, { nome, tipo, multiplo, origem, ...(mapeamento !== undefined ? { mapeamento } : {}), ...(manual_do_modelo && { manual_do_modelo }) }] })), ...(origemVisual ? { origem_visual: origemVisual } : {}) }
-  const conteudoAtual = JSON.stringify([nome, tipo, listas, finalidade, perfil, motivador, antecedentes, politicaReuniao, assinaturasReuniao, resolucoes, livro, campos, papeis, exigidos, atuacao, pagina, obrigatorios, estrutura, tiposCampos, origemVisual, definicoesAplicadas, camposModelo.flatMap(id => definicoes[id]?.manual_do_modelo ? [[id, definicoes[id]]] : [])])
+  const configuracaoAtual: ConfiguracaoModelo = { atuacao, ...(tipo === 'ATA' && { assinaturas_reuniao: assinaturasReuniao, ...(listas.length && { listas_comparecentes: listas }) }), vinculo_reuniao: politicaReuniao, perfil: codigos(perfil)[0], contexto: contexto.tipo, tipos_orgao: anterior?.configuracao.tipos_orgao ?? (contexto.tipo === 'ORGAO' && contexto.orgao ? [contexto.orgao.tipo] : []), constituicoes: anterior?.configuracao.constituicoes ?? (contexto.tipo === 'ORGAO' && contexto.orgao ? [contexto.orgao.constituicao] : []), motivador, antecedentes: antecedentes.map(r => ({ ...r, campos: Object.fromEntries(Object.entries(r.campos).filter(([id]) => camposModelo.includes(id) && definicoes[id]?.origem === 'manual' && !listas.some(l => l.id === id))) })), resolucoes, registro_livro: !finalidadeTermo(finalidade) && livro === 'OBRIGATORIO', ...(livrosHabilitados() || anterior?.configuracao.registro_em_livro ? { registro_em_livro: finalidadeTermo(finalidade) ? 'NAO_PERMITE' : livro } : {}), campos_obrigatorios: codigos(campos), obrigatorios_biblioteca: obrigatorios, obrigatorios_no_texto: obrigatoriosNoTexto, papeis_obrigatorios: codigos(papeis), cargos_obrigatorios: exigidos, tipos_campos: tiposCampos, ...(pagina ? { composicao_padrao: pagina } : estrutura ? { estrutura_padrao: estrutura } : {}), definicoes: Object.fromEntries(camposModelo.filter(id => definicoes[id]).map(id => { const { nome, tipo, multiplo, origem, mapeamento, manual_do_modelo, preenchimento_manual } = definicoes[id]; return [id, { nome, tipo, multiplo, origem, ...(mapeamento !== undefined ? { mapeamento } : {}), ...(manual_do_modelo && { manual_do_modelo }), ...(preenchimento_manual && { preenchimento_manual }) }] })), ...(origemVisual ? { origem_visual: origemVisual } : {}) }
+  const conteudoAtual = JSON.stringify([nome, tipo, listas, finalidade, perfil, motivador, antecedentes, politicaReuniao, assinaturasReuniao, resolucoes, livro, campos, papeis, exigidos, atuacao, pagina, obrigatorios, obrigatoriosNoTexto, estrutura, tiposCampos, origemVisual, definicoesAplicadas, camposModelo.filter(id => definicoes[id]?.preenchimento_manual), camposModelo.flatMap(id => definicoes[id]?.manual_do_modelo ? [[id, definicoes[id]]] : [])])
   const [avisoAte, definirAvisoAte] = useState(() => confirmarSalvoAte > Date.now() ? confirmarSalvoAte : 0)
   useEffect(() => {
     if (!avisoAte) return
@@ -221,10 +245,13 @@ export function ModeloForm({ contexto, modelo, modelos = [], cargos, pronto, aoS
         <option value="MESA">Presidente e secretário da mesa</option>
         <option value="PRESENTES">Todos os presentes na reunião</option>
       </Escolha>}
-      {tipo === 'ATA' && <ConfigurarListas emUso={usados} listas={listas} alterar={definirListas}/>}
+      {tipo === 'ATA' && <ConfigurarListas emUso={camposModelo} listas={listas} alterar={definirListas}/>}
       <RegrasAtuacaoModelo regra={atuacao} alterar={setAtuacao} opcoes={opcoesAtuacao.data ?? []} finalidade={finalidade} assembleia={contexto.tipo === 'ASSEMBLEIA_GERAL'}/>
       {opcoesAtuacao.isError && <p role="alert">Falha ao carregar os cargos. <button type="button" onClick={() => void opcoesAtuacao.refetch()}>Tentar novamente</button></p>}
-      <CamposObrigatoriosModelo procedencias={procedencias} ids={obrigatorios} codigosAntigos={codigos(campos)} definicoes={definicoes}
+      <CamposObrigatoriosModelo definirRedacao={usarNaRedacao} usados={usados} noTexto={obrigatoriosNoTexto} definirExigencia={(id, regra) => {
+        exigir(ids => regra === 'documento' ? [...new Set([...ids, id])] : ids.filter(k => k !== id))
+        definirCondicionais(atuais => ({ ...atuais, [id]: regra === 'no_texto' }))
+      }} procedencias={procedencias} ids={obrigatorios} codigosAntigos={codigos(campos)} definicoes={definicoes}
         incluir={id => exigir(atuais => [...new Set([...atuais, id])])} remover={id => exigir(atuais => atuais.filter(k => k !== id))}
         removerCodigo={codigo => setCampos(codigos(campos).filter(k => k !== codigo).join(', '))}/>
       <section className="grid gap-4 rounded-lg border p-3 text-sm lg:grid-cols-3" aria-label="Vínculos do documento">
@@ -270,7 +297,9 @@ export function ModeloForm({ contexto, modelo, modelos = [], cargos, pronto, aoS
       }}/>}
       {confirmarDesfazer && <Dialog open onOpenChange={setConfirmarDesfazer}><DialogContent aria-describedby={undefined}><DialogTitle>Desfazer a aplicação?</DialogTitle><p>As personalizações feitas no cabeçalho e rodapé após a aplicação serão descartadas. O texto do documento será preservado.</p><div className="flex gap-2"><Button type="button" onClick={desfazerAplicacao}>Confirmar desfazer</Button><Button type="button" variant="outline" onClick={() => setConfirmarDesfazer(false)}>Continuar editando</Button></div></DialogContent></Dialog>}
       <EditorPagina revisaoRegioes={revisaoRegioes} enviarImagem={imagensPagina.enviar} procedencias={procedencias} mostrarEstadoLocal={!sessao} imagemUrl={imagemUrl} valor={pagina} modelo definicoes={definicoes}
-        campoManual={{ tipoPessoa: tipoPessoaManual, definir: (id, campo) => definirManuais(atuais => ({ ...atuais, [id]: campo })) }} alterar={p => { setPagina(p); setEstrutura(undefined) }}/>
+        camposModelo={{ tipoPessoa: tipoPessoaManual, usados: camposModelo,
+          preenchimentoDefinido: id => id in redacaoPorCampo || !!anterior?.configuracao.definicoes?.[id] || !!definicoesAplicadas?.[id],
+          listas: tipo === 'ATA' ? listas : [], usarNaRedacao: id => usarNaRedacao(id, true), definir: (id, campo) => definirManuais(atuais => ({ ...atuais, [id]: campo })) }} alterar={p => { setPagina(p); setEstrutura(undefined) }}/>
     </>}
     {!pagina && anterior && contexto.editor_pagina !== false && <div className="space-y-2">
       <Button type="button" variant="outline" aria-expanded={conversao} onClick={() => mostrarConversao(!conversao)}>{conversao ? 'Fechar prévia de conversão' : 'Conferir conversão para o editor de página'}</Button>

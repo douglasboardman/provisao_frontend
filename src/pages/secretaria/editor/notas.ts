@@ -1,7 +1,7 @@
 import { Plugin, type Selection } from 'prosemirror-state'
 import { Decoration, DecorationSet } from 'prosemirror-view'
 import { schemaTexto } from './texto'
-import { apresentar, type DefinicaoCampo, type Valores } from '../../../api/campos'
+import { preenchidoPeloRedator, apresentar, type DefinicaoCampo, type Valores } from '../../../api/campos'
 import { paragrafosPagina, referenciasNotasPagina, type NotaPagina, type PaginaTexto } from '../../../api/pagina'
 
 export function ordemNotas(p: PaginaTexto) {
@@ -19,7 +19,7 @@ export function mostrarNota(nota: NotaPagina, definicoes?: Record<string, Defini
     else if (valores) texto = apresentar(t, valores[t.campo_id])
     else {
       const campo = definicoes?.[t.campo_id]
-      texto = (campo?.manual_do_modelo || t.preenchimento_manual) ? '[' + (campo?.nome ?? 'Campo') + ']' : '{' + (campo?.nome ?? 'Campo') + '}'
+      texto = preenchidoPeloRedator(campo) ? '[' + (campo?.nome ?? 'Campo') + ']' : '{' + (campo?.nome ?? 'Campo') + '}'
     }
     contar?.(texto.length)
     return texto

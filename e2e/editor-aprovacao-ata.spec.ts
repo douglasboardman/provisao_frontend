@@ -37,14 +37,14 @@ test('o redator registra a aprovação dos presentes e pode reabrir a minuta ant
     }
     if (pathname.endsWith('/documentos/minuta')) return responder({ id: 'minuta', contexto_id: contexto.id, estado: 'EM_EDICAO', tipo: 'ATA', revisao, versao_atual: 1,
       atuacao: { criar: false, preparar: true }, tramitacao: { pendencias: [], assinaturas: true }, encaminhado_em: aprovada ? data : null,
-      versoes: [{ id: 'versao', numero: 1, revisao_conteudo: revisao, modelo_versao_id: modelo.id, modelo, assunto: 'Ata do conselho',
+      versoes: [{ descritores: {}, id: 'versao', numero: 1, revisao_conteudo: revisao, modelo_versao_id: modelo.id, modelo, assunto: 'Ata do conselho',
         data_documento: data, reuniao_id: reuniao.id, deliberacoes: aprovada ? [{ resultado: 'APROVADA', revisao_conteudo: revisao, impressao_conferida: 'a'.repeat(64) }] : [],
         arrolados: [], anexos: [], resolucoes: [], conteudo }] })
     if (pathname.endsWith('/previa-fontes')) {
       const mesa = route.request().postDataJSON().versao.conteudo.mesa_ata
       return responder({ destino_pendencia: 'mesa-PRESIDENTE',
         pendencia_leitura: mesa.PRESIDENTE && mesa.SECRETARIO ? null : 'Confira a mesa da reunião.', numero_previa: 162, assinatura: 'a'.repeat(64),
-      impressao: { regra: 1, sha256: 'a'.repeat(64) }, valores: {}, campos_texto: {}, apresentacoes: [], pendencias: [] })
+      impressao: { regra: 1, sha256: 'a'.repeat(64) }, descritores: {}, valores: {}, campos_texto: {}, apresentacoes: [], pendencias: [] })
     }
     return responder([])
   })

@@ -1,6 +1,7 @@
+import { ListasComparecentes } from './ListasComparecentes'
 import { DataHoraIgreja } from './DataHoraIgreja'
 import { ConferirDecisao, useConferenciaDecisao } from './ConferenciaDecisao'
-import { origensDoDocumento } from './procedenciaCampos'
+import { distinguirHomonimos, origensDoDocumento } from './procedenciaCampos'
 import { usePreviaDinamica } from './AtualizarFontes'
 import { AlternarConteudo } from '../../components/shared/Workspace'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
@@ -13,11 +14,11 @@ import { Campo, Area, Check, Escolha } from './formulario'
 import { PresencaNoEditor } from './editor/PresencaNoEditor'
 import { EditorPagina, type InsercaoResolucao } from './editor/EditorPagina'
 import { AssinaturasClassicas, Compositor, LeituraEstrutura, textoComCampos } from './Compositor'
-import { EntradaCampo } from './ValoresCampos'
+import { PainelCamposDocumento } from './PainelCamposDocumento'
 import { EditarResolucoes } from './ResolucoesDocumento'
 import { dadosLeitura } from './editor/dadosLeitura'
 import { alterarResolucoesNaLateral, incluirResolucaoNoTexto, resolucoesAtivas } from './resolucoesNoTexto'
-import { idsDeCamposDaPagina, preencherPagina } from '../../api/pagina'
+import { preencherPagina } from '../../api/pagina'
 import { deliberacoesNaPagina, preencherDeliberacoes, textosDeliberacoes } from './deliberacoes'
 
 export default function MinhaAssembleia() {
@@ -130,9 +131,11 @@ function Trabalho({
   const [mensagem, avisar] = useState('')
   const [salvando, ocupado] = useState(false)
   const [geracao, renovar] = useState(0)
-  const navegar = (destino: typeof aba) => {
+  const [listaInicial, abrirLista] = useState<string>()
+  const navegar = (destino: typeof aba, lista?: string) => {
     if (destino === aba) return
     if (!pendente || window.confirm('Descartar as alterações que ainda não foram salvas?')) {
+      abrirLista(lista)
       ir(destino)
       marcar(false)
       avisar('')
@@ -157,6 +160,7 @@ function Trabalho({
       atualizar(await consultar())
       renovar((n) => n + 1)
       marcar(false)
+      abrirLista(undefined)
       avisar('Registro salvo.')
       if (acao === 'leitura') ir('ata')
     } catch (e) {
@@ -167,7 +171,7 @@ function Trabalho({
       ocupado(false)
     }
   }
-  const redator = <Redator acessoPerdido={acessoPerdido} negarPrevia={negarPrevia} s={s} salvar={salvar} mudou={() => marcar(true)} />
+  const redator = <Redator abrirPresencas={id => navegar('presencas', id)} acessoPerdido={acessoPerdido} negarPrevia={negarPrevia} s={s} salvar={salvar} mudou={() => marcar(true)} />
   return (
     <>
       {!bloqueado && <>
@@ -205,7 +209,7 @@ function Trabalho({
       {acessoPerdido && <p role="alert">Acesso à sessão indisponível. <Button onClick={() => void consultar().catch(() => undefined)}>Consultar novamente</Button></p>}
       <fieldset key={geracao} disabled={salvando} className="min-w-0">
         {aba === 'presencas' ? (
-          !bloqueado && <Presencas s={s} salvar={salvar} mudou={() => marcar(true)} />
+          !bloqueado && <Presencas listaInicial={listaInicial} s={s} salvar={salvar} mudou={() => marcar(true)} />
         ) : aba === 'ata' ? (
           !s.encaminhada && !acessoPerdido
             ? <PresencaNoEditor id={s.acesso} assembleia>{redator}</PresencaNoEditor>
@@ -219,8 +223,12 @@ function Trabalho({
 }
 
 type Props = { s: SessaoAssembleia; salvar: (acao: string, dados: object, aoFalhar?: (erro: unknown) => void) => Promise<void>; mudou: () => void }
-function Presencas({ s, salvar, mudou }: Props) {
+function Presencas({ s, salvar, mudou, listaInicial }: Props & { listaInicial?: string }) {
   const [pessoas, definir] = useState(s.pessoas)
+  const [classificacao, classificar] = useState(s.classificacao_presentes ?? {})
+  const presentes = pessoas.filter(p => p.presente)
+  const idsPresentes = new Set(presentes.map(p => p.id))
+  const listas = Object.fromEntries(Object.entries(classificacao).map(([id, ids]) => [id, ids.filter(p => idsPresentes.has(p))]))
   const [busca, buscar] = useState('')
   const [q, quorum] = useState({
     universo: s.universo,
@@ -246,8 +254,9 @@ function Presencas({ s, salvar, mudou }: Props) {
       onChange={mudou}
       onSubmit={(e) => {
         e.preventDefault()
+        const alteradas = Object.fromEntries(Object.entries(listas).filter(([id, ids]) => JSON.stringify(ids) !== JSON.stringify(s.classificacao_presentes?.[id] ?? [])))
         void salvar('presencas', {
-          ...q,
+          ...q, ...(Object.keys(alteradas).length > 0 && { listas: alteradas }),
           pessoas: pessoas.map((p) => ({
             id: p.id,
             presente: p.presente,
@@ -282,8 +291,6 @@ function Presencas({ s, salvar, mudou }: Props) {
               ))}
           </ul>
         )}
-        <p>{pessoas.filter(p => p.presente).length} pessoas presentes
-          {s.votacao?.base === 'VOTANTES_CONFIRMADOS' && ` · ${pessoas.filter(p => p.presente && p.direito_voto).length} com direito a voto`}</p>
         <ul className="divide-y">
           {pessoas.map((p) => (
             <li key={p.id} className="flex flex-wrap items-center gap-4 py-2">
@@ -310,32 +317,33 @@ function Presencas({ s, salvar, mudou }: Props) {
             </li>
           ))}
         </ul>
-        <div className="grid gap-3 md:grid-cols-2">
-          <Campo
-            label="Universo para quórum"
-            type="number"
-            value={q.universo}
-            onChange={(v) => quorum({ ...q, universo: Number(v) })}
-          />
-          <Campo
-            label="Quórum mínimo"
-            type="number"
-            value={q.minimo}
-            onChange={(v) => quorum({ ...q, minimo: Number(v) })}
-          />
-          <Campo
-            label="Competência da assembleia"
-            required={false}
-            value={q.competencia}
-            onChange={(v) => quorum({ ...q, competencia: v })}
-          />
-          <Campo
-            label="Fundamento do quórum"
-            required={false}
-            value={q.fundamento}
-            onChange={(v) => quorum({ ...q, fundamento: v })}
-          />
-        </div>
+        <section aria-label="Comparecimento e quórum" className="space-y-3">
+          <h3 className="font-semibold">Comparecimento e quórum</h3>
+          <div aria-live="polite" className="text-sm">
+            <p>Presentes na sessão · {presentes.length}</p>
+            {s.votacao?.base === 'VOTANTES_CONFIRMADOS' && <p>Presentes com voto confirmado · {presentes.filter(p => p.direito_voto).length}</p>}
+          </div>
+          {!!s.listas_comparecentes?.length && <ListasComparecentes somenteNomeadas listaInicial={s.encerrada || s.encaminhada ? undefined : listaInicial}
+            listas={s.listas_comparecentes} valor={{ automatico: false, listas }} pessoas={presentes} carregando={false}
+            alterar={registro => { mudou(); classificar(registro.listas) }}/>}
+          <div className="grid gap-3 md:grid-cols-2">
+            <Campo label="Universo para quórum" type="number" value={q.universo}
+              onChange={v => quorum({ ...q, universo: Number(v) })}/>
+            {s.regra_quorum ? <p>Quórum mínimo registrado · {s.minimo || 'A apurar'}<small className="block">
+              Regra da convocação · {s.regra_quorum}</small></p> :
+              <Campo label="Quórum mínimo" type="number" value={q.minimo} onChange={v => quorum({ ...q, minimo: Number(v) })}/>}
+            {s.regra_quorum ? <>
+              <p>Competência da assembleia · {s.competencia}</p>
+              <p>Fundamento do quórum · {s.fundamento}</p>
+            </> : <>
+              <Campo label="Competência da assembleia" required={false} value={q.competencia}
+                onChange={competencia => quorum({ ...q, competencia })}/>
+              <Campo label="Fundamento do quórum" required={false} value={q.fundamento}
+                onChange={fundamento => quorum({ ...q, fundamento })}/>
+            </>}
+          </div>
+          <p className="text-sm">Mesa da sessão · Presidência: {s.presidente} · Secretaria: {s.secretario}</p>
+        </section>
 
         {!s.encerrada && !s.encaminhada && <Button>Salvar presenças e arrolados</Button>}
       </fieldset>
@@ -343,7 +351,7 @@ function Presencas({ s, salvar, mudou }: Props) {
   )
 }
 
-function Redator({ s, salvar, mudou, acessoPerdido, negarPrevia }: Props & { acessoPerdido: boolean; negarPrevia: (valor: boolean) => void }) {
+function Redator({ s, salvar, mudou, acessoPerdido, negarPrevia, abrirPresencas }: Props & { abrirPresencas: (lista?: string) => void; acessoPerdido: boolean; negarPrevia: (valor: boolean) => void }) {
   const inserirResolucao = useRef<InsercaoResolucao>(null)
   const pessoasResolucoes = s.pessoas.filter(p => p.arrolado).map(p => ({ ...p, podePropor: p.presente && p.pode_propor }))
   const [{ pagina, registros }, atualizarDocumento] = useState({ pagina: s.composicao, registros: s.resolucoes })
@@ -353,15 +361,17 @@ function Redator({ s, salvar, mudou, acessoPerdido, negarPrevia }: Props & { ace
   const [valores, preencher] = useState(s.valores ?? {}),
     [campos, definirCampos] = useState(s.campos)
   const [previa, visualizar] = useState(s.encaminhada)
-  const idsDeCampos = useMemo(() => idsDeCamposDaPagina(pagina), [pagina])
   const leitura = s.encaminhada || previa
   const imagemUrl = (id: string) => minhaAssembleia.arquivo(s.acesso, id) + '&visualizacao=imagem'
   const nomes = new Map(s.pessoas.map((p) => [p.id, p.nome]))
+  const idsListas = useMemo(() => new Set(s.listas_comparecentes?.map(l => l.id)), [s.listas_comparecentes])
+  const codigosEditaveis = useMemo(() => Object.keys(s.descritores).filter(id =>
+    s.descritores[id].fonte === 'codigo' && s.descritores[id].acao === 'preencher'), [s.descritores])
   const edicao = useMemo(() => ({
     revisao: s.revisao, revisao_reuniao: s.revisao_reuniao, composicao: pagina, estrutura, teor, resolucoes: rs,
-    campos: Object.fromEntries(s.campos_editaveis.filter(k => campos[k] !== undefined).map(k => [k, campos[k]])),
-    manuais: Object.fromEntries(Object.entries(valores).filter(([, v]) => v.origem.tipo === 'manual')),
-  }), [s.revisao, s.revisao_reuniao, s.campos_editaveis, pagina, estrutura, teor, rs, campos, valores])
+    campos: Object.fromEntries(codigosEditaveis.filter(k => campos[k] !== undefined).map(k => [k, campos[k]])),
+    manuais: Object.fromEntries(Object.entries(valores).filter(([id, v]) => !idsListas.has(id) && v.origem.tipo === 'manual')),
+  }), [s.revisao, s.revisao_reuniao, codigosEditaveis, pagina, estrutura, teor, rs, campos, valores, idsListas])
   const fontes = usePreviaDinamica('minha-assembleia', JSON.stringify([s.acesso, s.versao, s.revisao, s.revisao_reuniao]),
     edicao, !s.encaminhada, entrada => minhaAssembleia.previa(s.acesso, entrada))
   const arrolados = fontes.previa?.arrolados ?? s.arrolados_documentais
@@ -371,11 +381,24 @@ function Redator({ s, salvar, mudou, acessoPerdido, negarPrevia }: Props & { ace
   }, [fontes.negado, negarPrevia])
   if (acessoPerdido) return null
   if (fontes.negado) return <p role="alert">Acesso à prévia indisponível. <Button onClick={fontes.conferir}>Consultar novamente</Button></p>
+  const descritores = fontes.previa?.descritores ?? s.descritores
+  const procedencias = distinguirHomonimos(origensDoDocumento(descritores), s.definicoes)
   const dinamicos = { ...s.valores, ...fontes.previa?.valores, ...edicao.manuais }
   if (!s.encaminhada) preencherDeliberacoes(dinamicos, s.definicoes, rs)
   const nomeDocumental = (id: string) => arrolados?.[id]?.nome ?? nomes.get(id) ?? ''
   const leituraDocumental = leitura ? dadosLeitura(s.signatarios, rs, nomeDocumental,
     id => arrolados?.[id]?.cargos ?? s.signatarios.find(p => p.pessoa_id === id)?.cargos ?? [], undefined, campos) : undefined
+  function localizarCampo(id: string) {
+    if (idsListas.has(id) || s.definicoes?.[id]?.origem === 'presentes') {
+      abrirPresencas(idsListas.has(id) ? id : undefined)
+      return
+    }
+    const campo = document.getElementById('valor-' + id)
+    const grupo = campo?.closest('details')
+    if (grupo) grupo.open = true
+    ;(campo?.querySelector<HTMLElement>('button, select, input:not([readonly])') ?? campo)?.focus()
+  }
+  const faltasCampos = !leitura && fontes.conferida ? fontes.previa?.pendencias?.filter(p => p.motivo === 'obrigatorio_vazio') ?? [] : []
   return (
     <div className="space-y-4">
       {fontes.erro && <p role="alert">Falha ao atualizar a prévia. A edição foi preservada.</p>}
@@ -417,8 +440,9 @@ function Redator({ s, salvar, mudou, acessoPerdido, negarPrevia }: Props & { ace
                 mudou()
                 atualizarDocumento(a => ({ ...a, registros: a.registros.map(item => item.referencia_texto_id === r.referencia_texto_id ? r : item) }))
               } } : undefined}
+              editarValor={leitura ? undefined : localizarCampo}
               valores={dinamicos}
-              procedencias={origensDoDocumento({}, dinamicos, undefined, false, false)}
+              procedencias={procedencias}
               definicoes={s.definicoes}
               mostrarEstadoLocal={false}
               imagemUrl={imagemUrl}
@@ -492,39 +516,23 @@ function Redator({ s, salvar, mudou, acessoPerdido, negarPrevia }: Props & { ace
                   }}
                 />
               </details>
-              <details>
-                <summary>Campos da ata</summary>
-                {Object.entries(s.definicoes ?? {})
-                  .filter(([id, d]) => d.origem === 'manual' && (!d.manual_do_modelo || idsDeCampos.has(id)) && valores[id]?.origem.tipo !== 'documento_anterior')
-                  .map(([id, campo]) => (
-                    <EntradaCampo
-                      key={id}
-                      id={id}
-                      campo={campo}
-                      pessoas={s.pessoas.filter(p => p.presente)}
-                      valor={valores[id]}
-                      obrigatorio={false}
-                      alterar={(v) => {
-                        mudou()
-                        preencher({ ...valores, [id]: v })
-                      }}
-                    />
-                  ))}
-                {s.campos_editaveis.map((k) => (
-                  <Campo
-                    key={k}
-                    required={false}
-                    label={k}
-                    value={campos[k] ?? ''}
-                    onChange={(t) => {
-                      mudou()
-                      definirCampos({ ...campos, [k]: t })
-                    }}
-                  />
-                ))}
-              </details>
+              {faltasCampos.map(p => <p key={p.campo_id} role="status">{p.mensagem}{' '}
+                {s.definicoes?.[p.campo_id] &&
+                  <button className="underline" type="button" onClick={() => localizarCampo(p.campo_id)}>Conferir</button>}
+              </p>)}
             </>
           )}
+          <PainelCamposDocumento campos={Object.entries(s.definicoes ?? {}).flatMap(([id, campo]) => {
+            const d = descritores[id]
+            if (!d || d.redacao && !d.no_texto && !d.obrigatorio) return []
+            return [{ id, campo, valor: dinamicos[id], indicacao: procedencias[id], acao: d.acao, obrigatorio: d.obrigatorio, exigencia: d.exigencia,
+              pendente: fontes.conferida && !leitura ? faltasCampos.some(p => p.campo_id === id) : undefined }]
+          })} codigos={Object.entries(descritores).filter(([, d]) => d.fonte === 'codigo').map(([codigo, d]) => ({
+            codigo, tipo: s.tipos_campos?.[codigo], valor: campos[codigo] ?? '', automatico: d.procedencia === 'sistema',
+            editavel: d.acao === 'preencher', obrigatorio: d.obrigatorio,
+          }))} pessoas={() => s.pessoas.filter(p => p.presente)}
+            alterar={leitura ? undefined : (id, valor) => { mudou(); preencher(atual => ({ ...atual, [id]: valor })) }}
+            alterarCodigo={leitura ? undefined : (id, valor) => { mudou(); definirCampos(atual => ({ ...atual, [id]: valor })) }}/>
           <p>Redação · {s.secretario}</p>
           {s.anexos.map((a) => (
             <a

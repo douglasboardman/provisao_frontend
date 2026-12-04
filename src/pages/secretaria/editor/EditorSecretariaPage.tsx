@@ -196,7 +196,7 @@ function Conteudo({ contexto, identidade, id, entidade, sessao }: {
       painel={<>
         {v.congelado_em && <ArtefatosDocumento documento={d} contexto={contexto} identidade={identidade} versaoId={v.id}/>}
         <details className="espaco-grupo" open={!conferencia}><summary>Dados da versão</summary>
-          <Metadados contexto={contexto} documento={d} identidade={identidade} versaoId={v.id} camposAdicionais/>
+          <Metadados contexto={contexto} documento={d} identidade={identidade} versaoId={v.id}/>
         </details>
         {conferencia && d.estado !== 'LEGADA_CONFERIDA' && <details className="espaco-grupo" open><summary>Tramitação e assinaturas</summary>
           {v.numero === d.versao_atual && <TramitacaoDocumento fluxoLeitura={d.tipo === 'ATA'} key={d.id + ':' + d.revisao} documento={d} contexto={contexto} identidade={identidade}

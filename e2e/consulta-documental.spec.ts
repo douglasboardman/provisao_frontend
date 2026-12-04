@@ -5,7 +5,7 @@ test.use({ viewport: { width: 390, height: 844 }, timezoneId: 'Asia/Tokyo' })
 test('confere o PDF pelo teclado, revê a aprovação em conflito e abre a via arquivada', async ({ page }) => {
   const contexto = { id: 'conselho', nome: 'Conselho', tipo: 'ORGAO', sigla: 'CS', pode_aprovar: true, pode_preparar: true,
     orgao: { ativo: true, tipo: 'CONSELHO', constituicao: 'OFICIAL' } }
-  const v = { id: 'v1', numero: 1, assunto: 'Ofício de homologação', data_documento: '2026-01-10', arrolados: [],
+  const v = { id: 'v1', numero: 1, assunto: 'Ofício de homologação', data_documento: '2026-01-10', descritores: {}, arrolados: [],
     deliberacoes: [], anexos: [], resolucoes: [], conteudo: { teor: 'Redação da primeira versão', campos: {}, arrolados: [], anexos: [] } }
   const d = { id: 'doc', contexto_id: contexto.id, estado: 'EM_EDICAO', revisao: 2, versao_atual: 1,
     tipo: 'OUTRO', numero: 1, ano: 2026, sigla: 'CS', encaminhado_em: '2026-01-10', versoes: [v],

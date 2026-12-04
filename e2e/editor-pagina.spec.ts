@@ -31,7 +31,7 @@ test('edita a página do modelo, pagina o corpo, reabre e conserva o texto após
     if (path.endsWith('/previa-fontes')) {
       const { versao } = req.postDataJSON() as { versao: VersaoInput }
       return route.fulfill({ headers, json: { assinatura: 'a'.repeat(64), impressao: { regra: 1, sha256: 'a'.repeat(64) },
-        valores: versao.conteudo.valores ?? {}, campos_texto: versao.conteudo.campos, apresentacoes: [], pendencias: [] } })
+        descritores: {}, valores: versao.conteudo.valores ?? {}, campos_texto: versao.conteudo.campos, apresentacoes: [], pendencias: [] } })
     }
     if (['POST', 'PATCH'].includes(req.method()) && path.includes('modelos')) {
       if (falhar) return route.fulfill({ headers, status: 409, json: { message: 'Revisão desatualizada.' } })
@@ -68,7 +68,7 @@ test('edita a página do modelo, pagina o corpo, reabre e conserva o texto após
     }
     if (path.endsWith('/documentos/documento') && edicao) return route.fulfill({ headers, json: {
       id: 'documento', contexto_id: ctx.id, versao_atual: 1, revisao: 1, estado: 'EM_EDICAO', tipo: 'OUTRO',
-      versoes: [{ ...edicao, id: 'vd1', numero: 1, deliberacoes: [], arrolados: [], anexos: [], resolucoes: [] }],
+      versoes: [{ ...edicao, descritores: {}, id: 'vd1', numero: 1, deliberacoes: [], arrolados: [], anexos: [], resolucoes: [] }],
     } })
     return route.fulfill({ headers, json: path.endsWith('/contextos') ? [ctx] : path.endsWith('/modelos') && salvo
       ? [{ id: 'modelo', nome: 'Ofício', revisao, estado: publicado ? 'PUBLICADO' : 'EM_EDICAO',
@@ -89,7 +89,7 @@ test('edita a página do modelo, pagina o corpo, reabre e conserva o texto após
   const ordemFerramentas = [
     'Salvar', 'Desfazer', 'Refazer', 'Fonte', 'Tamanho da fonte',
     'Negrito', 'Itálico', 'Sublinhado', 'Alinhar à esquerda', 'Centralizar', 'Alinhar à direita', 'Justificar',
-    'separator', 'Inserir campo', 'Inserir campo manual', 'Inserir imagem', 'Inserir linha separadora',
+    'separator', 'Inserir campo', 'Inserir imagem', 'Inserir linha separadora',
     'Criar entrada de nota de rodapé', 'Atribuir nota de rodapé', 'Ordenar notas de rodapé',
     'Numeração de linhas', 'Configuração da página',
   ]

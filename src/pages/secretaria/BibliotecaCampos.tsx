@@ -16,8 +16,8 @@ export function useBiblioteca() {
   return { ...consulta, chave, gerencia: permissoes.canEdit }
 }
 
-export function CadastroCampo({ campo, nome = '', apenasDinamico = false, concluir, cancelar }: { campo?: CampoIgreja; nome?: string; apenasDinamico?: boolean; concluir: (c: CampoIgreja) => void; cancelar: () => void }) {
-  const [d, set] = useState<DefinicaoCampo>({ nome: campo?.nome ?? nome, tipo: campo?.tipo ?? 'texto', multiplo: campo?.multiplo ?? false, origem: campo?.origem ?? (apenasDinamico ? 'igreja' : 'manual') })
+export function CadastroCampo({ campo, nome = '', concluir, cancelar }: { campo?: CampoIgreja; nome?: string; concluir: (c: CampoIgreja) => void; cancelar: () => void }) {
+  const [d, set] = useState<DefinicaoCampo>({ nome: campo?.nome ?? nome, tipo: campo?.tipo ?? 'texto', multiplo: campo?.multiplo ?? false, origem: campo?.origem ?? 'manual' })
   const [ativo, setAtivo] = useState(campo?.ativo ?? true)
   const { chave } = useBiblioteca()
   const client = useQueryClient()
@@ -31,7 +31,7 @@ export function CadastroCampo({ campo, nome = '', apenasDinamico = false, conclu
     <Escolha label="Origem do valor" value={d.origem} onChange={s => {
       const origem = s as DefinicaoCampo['origem']
       set({ ...d, origem, ...(origem === 'manual' ? {} : { multiplo: ['presentes', 'pauta_reuniao', 'deliberacoes_reuniao'].includes(origem), tipo: ['numero_documento','numero_livro','capacidade_folhas_livro'].includes(origem) ? 'numero' : ['data_documento','data_prevista_reuniao','data_encerramento_reuniao'].includes(origem) ? 'data' : 'texto' }) })
-    }}>{Object.entries(origensCampo).filter(([k]) => !apenasDinamico || k !== 'manual').map(([k,v]) => <option value={k} key={k}>{v}</option>)}</Escolha>
+    }}>{Object.entries(origensCampo).map(([k,v]) => <option value={k} key={k}>{v}</option>)}</Escolha>
     {d.origem === 'manual' ? <><Escolha label="Tipo de valor" value={d.tipo} onChange={s => set({ ...d, tipo: s as DefinicaoCampo['tipo'] })}>{Object.entries(tiposCampoBiblioteca).map(([k,v]) => <option key={k} value={k}>{v}</option>)}</Escolha>
       <Check label="Aceita vários valores" checked={d.multiplo} onChange={multiplo => set({ ...d, multiplo })}/></> : <p>{tiposCampo[d.tipo]} · {d.multiplo ? 'Vários valores' : 'Valor único'}</p>}
     {campo && <Check label="Campo ativo" checked={ativo} onChange={setAtivo}/>}

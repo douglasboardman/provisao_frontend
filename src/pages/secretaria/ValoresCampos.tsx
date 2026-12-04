@@ -6,10 +6,10 @@ import { Textarea } from '../../components/ui/textarea'
 import { ICONES } from '../../lib/icones'
 import { Button } from '../../components/ui/button'
 import { SeletorPessoa } from '../../components/shared/SeletorPessoa'
-import { ehCampoNumeracao, origensCampo, type DefinicaoCampo, type ItemCampo, type ValorCampo } from '../../api/campos'
+import type { DefinicaoCampo, ItemCampo, ValorCampo } from '../../api/campos'
 
-export function EntradaCampo({ id, campo, valor, indicacao, obrigatorio, alterar, pessoas = [], carregandoPessoas }: {
-  id: string; campo: DefinicaoCampo; indicacao?: IndicacaoCampo; valor?: ValorCampo; obrigatorio: boolean; alterar: (v: ValorCampo) => void
+export function EntradaCampo({ id, campo, valor, indicacao, exigencia, pendente, ajustarTexto, alterar, pessoas = [], carregandoPessoas }: {
+  id: string; campo: DefinicaoCampo; indicacao?: IndicacaoCampo; valor?: ValorCampo; exigencia: string; pendente: boolean; ajustarTexto?: boolean; alterar: (v: ValorCampo) => void
   pessoas?: { id: string; nome: string }[]; carregandoPessoas?: boolean
 }) {
   const [proximo, preparar] = useState<ItemCampo | null>(null)
@@ -18,6 +18,8 @@ export function EntradaCampo({ id, campo, valor, indicacao, obrigatorio, alterar
   const salvar = (v: ValorCampo['valor']) => alterar({ tipo: campo.tipo, multiplo: campo.multiplo, origem: valor?.origem.tipo === 'documento_anterior' ? valor.origem : { tipo: 'manual' }, ajustado_manualmente: true, valor: v })
   const input = (v: ItemCampo | null, definir: (v: ItemCampo | null) => void, idx: number) => {
     const label = campo.nome + (campo.multiplo ? ' · item ' + (idx+1) : '')
+    if (campo.tipo === 'texto' && ajustarTexto) return <Textarea aria-label={label} aria-describedby={'origem-'+id}
+      rows={4} maxLength={20000} value={String(v ?? '')} onChange={e => definir(e.target.value || null)}/>
     if (campo.tipo === 'texto') return <Dialog>
       <div className="flex min-w-0 flex-1">
         <Input readOnly aria-label={label} aria-describedby={indicacao ? 'origem-'+id : undefined}
@@ -48,9 +50,10 @@ export function EntradaCampo({ id, campo, valor, indicacao, obrigatorio, alterar
     alterar({ tipo: campo.tipo, multiplo: false, origem: { tipo: 'manual', ...(pessoa && { pessoa_id: pessoa.id }) },
       ajustado_manualmente: true, valor: pessoa?.nome ?? null })
   }
-  return <fieldset id={'valor-'+id} tabIndex={-1} className="space-y-1"><legend>{campo.nome}{obrigatorio ? ' (obrigatório)' : ''}</legend>
+  return <fieldset id={'valor-'+id} tabIndex={-1} className="min-w-0 space-y-1"><legend>{campo.nome} ({exigencia})</legend>
+    {pendente && <strong className="block text-sm">Pendente</strong>}
     {indicacao && <small id={'origem-'+id} className="block text-muted-foreground">{indicacao.detalhe}</small>}
-    {campo.origem !== 'manual' ? <p className="text-sm">{ehCampoNumeracao(campo.origem) ? atual ?? 'Aguardando número da minuta.' : 'Obtido de ' + origensCampo[campo.origem].toLocaleLowerCase() + '.'}</p> : campoPessoa ? <>
+    {campoPessoa ? <>
       <SeletorPessoa rotulo={campo.nome} opcoes={pessoas} value={pessoaId ?? ''} onChange={selecionarPessoa} carregando={carregandoPessoas}/>
       {pessoaId && !carregandoPessoas && !pessoas.some(p => p.id === pessoaId) && <div className="flex flex-wrap items-center gap-2">
         <p className="text-sm">Seleção indisponível{atual ? ` · ${atual}` : ''}.</p>

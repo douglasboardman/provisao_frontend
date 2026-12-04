@@ -15,8 +15,7 @@ import { AtribuirNota, EditorNota, OrdenarNotas } from './NotasDialogos'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '../../../components/ui/dropdown-menu'
 import { TooltipProvider } from '../../../components/ui/tooltip'
 import { DicaFerramenta } from './DicaFerramenta'
-import { InserirCampo } from './InserirCampo'
-import { InserirCampoManual } from './InserirCampoManual'
+import { DialogoCampoPagina, type CamposDoModelo, type FiltroCampo } from './DialogoCampoPagina'
 import { InserirResolucao, type ItemPautaResolucao, type PessoaResolucao } from './InserirResolucao'
 import type { ResolucaoInput } from '../../../api/secretaria'
 import type { DefinicaoCampo, ReferenciaCampo, Valores } from '../../../api/campos'
@@ -27,10 +26,10 @@ import { Decoration, DecorationSet, EditorView } from 'prosemirror-view'
 import { keymap } from 'prosemirror-keymap'
 import { baseKeymap, toggleMark } from 'prosemirror-commands'
 import { closeHistory, history, undo, redo } from 'prosemirror-history'
-import { AlignLeft, AlignCenter, AlignRight, AlignJustify, Bold, Brackets, Check, Italic, Underline, Settings2, ImagePlus, ListOrdered, Minus, ListFilter } from 'lucide-react'
+import { AlignLeft, AlignCenter, AlignRight, AlignJustify, Bold, Check, Italic, Underline, Settings2, ImagePlus, ListOrdered, Minus, ListFilter } from 'lucide-react'
 import { ICONES } from '../../../lib/icones'
 import { fontes, margemMinimaParaNumerarLinhas, paragrafosPagina, preencherPagina, referenciasNotasPagina, type NotaPagina, type PaginaTexto, type Regiao, type Alinhamento, type BlocoPagina, type NumeracaoLinhas } from '../../../api/pagina'
-import { carregar, schemaTexto, serializar } from './texto'
+import { carregar, referenciaDoCampo, schemaTexto, serializar } from './texto'
 import { sincronizarRegiao } from './sincronizarRegiao'
 import { Margens, rotulos } from './Margens'
 import 'prosemirror-view/style/prosemirror.css'
@@ -39,7 +38,7 @@ import './editor.css'
 export type InsercaoResolucao = (r: ResolucaoInput) => void
 
 interface Props { aoSalvar?: () => void; revisaoRegioes?: number; corpoDemonstrativo?: boolean; dadosLeitura?: DadosLeitura; enviarImagem?: EnviarImagem; procedencias?: Procedencias; mostrarEstadoLocal?: boolean; imagemUrl?: (id: string) => string | undefined; acoesDocumento?: React.ReactNode; margensConcilio?: boolean; modelo?: boolean; definicoes?: Record<string, DefinicaoCampo>; valores?: Valores; editarValor?: (id: string) => void; valor: PaginaTexto; alterar?: (p: PaginaTexto, novaResolucao?: ResolucaoInput) => void
-  campoManual?: { tipoPessoa: 'pessoa' | 'pessoa_presente'; definir: (id: string, campo: DefinicaoCampo) => void }
+  camposModelo?: CamposDoModelo
   resolucoes?: { registros: ResolucaoInput[]; pauta?: ItemPautaResolucao[]; pessoas: PessoaResolucao[]; inserir?: React.Ref<InsercaoResolucao>; editar: (r: ResolucaoInput) => void }
 }
 const regioes: Regiao[] = ['cabecalho', 'corpo', 'rodape']
@@ -53,7 +52,7 @@ export function EditorPagina(props: Props) {
   if (!props.corpoDemonstrativo && !props.alterar && props.valor.versao_formato === 2) return <PreviaPaginada {...props}/>
   return <PaginaInterativa {...props}/>
 }
-function PaginaInterativa({ aoSalvar, revisaoRegioes = 0, corpoDemonstrativo = false, enviarImagem, procedencias, mostrarEstadoLocal = true, imagemUrl, valor, alterar, modelo, definicoes, valores, editarValor, margensConcilio, acoesDocumento, campoManual, resolucoes, dadosLeitura }: Props) {
+function PaginaInterativa({ aoSalvar, revisaoRegioes = 0, corpoDemonstrativo = false, enviarImagem, procedencias, mostrarEstadoLocal = true, imagemUrl, valor, alterar, modelo, definicoes, valores, editarValor, margensConcilio, acoesDocumento, camposModelo, resolucoes, dadosLeitura }: Props) {
   const raiz = useRef<HTMLDivElement>(null)
   const palco = useRef<HTMLDivElement>(null)
   const folha = useRef<HTMLDivElement>(null)
@@ -66,8 +65,8 @@ function PaginaInterativa({ aoSalvar, revisaoRegioes = 0, corpoDemonstrativo = f
   const rotulosResolucoes = useMemo(() => !alterar ? textosResolucoesNoCorpo(impresso)
     : new Map(registros?.flatMap(r => r.referencia_texto_id ? [[r.referencia_texto_id, r.texto_deliberado || r.texto_proposta || ''] as const] : [])),
   [alterar, registros, impresso])
-  const ultimo = useRef({ valor, alterar, modelo, definicoes, valores, editarValor, imagemUrl, procedencias, enviarImagem, campoManual, resolucoes, rotulosResolucoes })
-  useLayoutEffect(() => { ultimo.current = { valor, alterar, modelo, definicoes, valores, editarValor, imagemUrl, procedencias, enviarImagem, campoManual, resolucoes, rotulosResolucoes } })
+  const ultimo = useRef({ valor, alterar, modelo, definicoes, valores, editarValor, imagemUrl, procedencias, enviarImagem, camposModelo, resolucoes, rotulosResolucoes })
+  useLayoutEffect(() => { ultimo.current = { valor, alterar, modelo, definicoes, valores, editarValor, imagemUrl, procedencias, enviarImagem, camposModelo, resolucoes, rotulosResolucoes } })
   const [resolucao, abrirResolucao] = useState<{ view: EditorView; atual?: ResolucaoInput } | null>(null)
   function editarResolucao(view: EditorView, pos: number, id: string) {
     const atual = ultimo.current.resolucoes?.registros.find(r => r.referencia_texto_id === id)
@@ -96,25 +95,24 @@ function PaginaInterativa({ aoSalvar, revisaoRegioes = 0, corpoDemonstrativo = f
     const view = vistas.current.corpo
     if (view) inserirResolucao(view, r)
   }, [])
-  const [insercao, reservar] = useState<{ view: EditorView; from: number; to: number; atual?: ReferenciaCampo; manual: boolean } | null>(null)
-  function abrirCampo(view: EditorView, from: number, to: number, atual?: ReferenciaCampo, solicitarManual = false) {
+  const [insercao, reservar] = useState<{ view: EditorView; from: number; to: number; atual?: ReferenciaCampo; filtro: FiltroCampo } | null>(null)
+  function abrirCampo(view: EditorView, from: number, to: number, atual?: ReferenciaCampo, filtro: FiltroCampo = 'todos') {
     if (corpoDemonstrativo && view === vistas.current.corpo || !ultimo.current.modelo || !ultimo.current.alterar) return false
-    const manual = solicitarManual || !!(atual && ultimo.current.definicoes?.[atual.campo_id]?.manual_do_modelo)
-    if (manual && !ultimo.current.campoManual) return false
+    if (filtro === 'manuais' && !ultimo.current.camposModelo) return false
     if (!atual) {
       const par = Decoration.widget(from, () => {
         const span = document.createElement('span')
-        span.className = manual ? 'campo-manual' : 'campo-modelo'
-        span.textContent = manual ? '[│]' : '{│}'
+        span.className = filtro === 'manuais' ? 'campo-manual' : 'campo-modelo'
+        span.textContent = filtro === 'manuais' ? '[│]' : '{│}'
         return span
       })
       view.setProps({ decorations: state => DecorationSet.create(state.doc, [par]) })
     }
-    reservar({ view, from, to, atual, manual })
+    reservar({ view, from, to, atual, filtro })
     return true
   }
   function atalhoCampo(view: EditorView, from: number, to: number, tecla: string) {
-    return (tecla === '{' || tecla === '[') && abrirCampo(view, from, to, undefined, tecla === '[')
+    return (tecla === '{' || tecla === '[') && abrirCampo(view, from, to, undefined, tecla === '[' ? 'manuais' : ultimo.current.camposModelo ? 'dinamicos' : 'todos')
   }
   function fecharCampo() {
     if (insercao && !insercao.view.isDestroyed) {
@@ -336,7 +334,7 @@ function PaginaInterativa({ aoSalvar, revisaoRegioes = 0, corpoDemonstrativo = f
           },
         }, ...ParserPM.fromSchema(schemaTexto).rules]),
         nodeViews: { imagemAncorada: n => vistaImagem(n.attrs.imagem, n.attrs.src, host, editavel) },
-        state: EditorState.create({ doc: carregar(ultimo.current.valor[r], ultimo.current.definicoes, ultimo.current.valores, !editavel, ultimo.current.imagemUrl, ultimo.current.rotulosResolucoes), plugins: [
+        state: EditorState.create({ doc: carregar(ultimo.current.valor[r], ultimo.current.definicoes, ultimo.current.valores, !editavel, { imagemUrl: ultimo.current.imagemUrl, resolucoes: ultimo.current.rotulosResolucoes, procedencias: ultimo.current.procedencias }), plugins: [
           new Plugin({ props: { decorations(state) {
             if (!editavel || !ultimo.current.procedencias) return null
             const decoracoes: Decoration[] = []
@@ -412,7 +410,7 @@ function PaginaInterativa({ aoSalvar, revisaoRegioes = 0, corpoDemonstrativo = f
           if (editavel && ofereceNotas && n.type === schemaTexto.nodes.nota) return editarEntrada(v, pos, n.attrs.id)
           if (n.type !== schemaTexto.nodes.campo) return false
           if (ultimo.current.editarValor) { ultimo.current.editarValor(n.attrs.campo_id); return true }
-          return comandos.current.abrirCampo(v, pos, pos + n.nodeSize, { tipo: 'campo', campo_id: n.attrs.campo_id, apresentacao: n.attrs.apresentacao, indice: n.attrs.indice })
+          return comandos.current.abrirCampo(v, pos, pos + n.nodeSize, referenciaDoCampo(n))
         },
         handleDOMEvents: {
           focus: v => { ativa.current = r; selecionarCorpo(protegido); indicar(v); return false },
@@ -476,11 +474,11 @@ function PaginaInterativa({ aoSalvar, revisaoRegioes = 0, corpoDemonstrativo = f
       const blocos = r === 'rodape' && paginacaoDemonstrativa
         ? preencherPagina({ ...valor, cabecalho: [], corpo: [] }, { PAGINACAO: paginacaoDemonstrativa }).rodape
         : valor[r]
-      const doc = carregar(blocos, definicoes, valores, !editavel, imagemUrl, rotulosResolucoes)
+      const doc = carregar(blocos, definicoes, valores, !editavel, { imagemUrl, resolucoes: rotulosResolucoes, procedencias })
       const proximo = reiniciar && r !== 'corpo' ? EditorState.create({ doc, plugins: view.state.plugins }) : sincronizarRegiao(view.state, doc)
       if (proximo !== view.state) view.updateState(proximo)
     }
-  }, [valor, definicoes, valores, editavel, imagemUrl, corpoDemonstrativo, revisaoRegioes, paginacaoDemonstrativa, rotulosResolucoes])
+  }, [valor, definicoes, valores, editavel, imagemUrl, corpoDemonstrativo, revisaoRegioes, paginacaoDemonstrativa, rotulosResolucoes, procedencias])
 
   useEffect(() => {
     const root = raiz.current!, corpo = visor.current!, pagina = folha.current!
@@ -642,7 +640,6 @@ function PaginaInterativa({ aoSalvar, revisaoRegioes = 0, corpoDemonstrativo = f
       <div className="pagina-tools-extras" role="group" aria-label="Outras ferramentas">
         <span className="pagina-tools-divisor" role="separator" aria-orientation="vertical"/>
         {modelo && botao('Inserir campo', <ICONES.campos/>, () => comando(v => { abrirCampo(v, v.state.selection.from, v.state.selection.to) }))}
-        {modelo && campoManual && botao('Inserir campo manual', <Brackets/>, () => comando(v => { abrirCampo(v, v.state.selection.from, v.state.selection.to, undefined, true) }))}
         {resolucoes && !corpoDemonstrativo && botao('Inserir resolução', <ICONES.pendencias/>, () => {
           const view = vistas.current.corpo
           if (view) abrirResolucao({ view })
@@ -745,7 +742,7 @@ function PaginaInterativa({ aoSalvar, revisaoRegioes = 0, corpoDemonstrativo = f
         editarImagem(null)
       }}/>}
     {ofereceNotas && nota && <EditorNota atual={nota.id ? valor.notas[nota.id] : undefined} modelo={modelo} definicoes={definicoes}
-      procedencias={procedencias} campoManual={campoManual} fechar={() => abrirNota(null)} restaurar={() => vistas.current.corpo?.focus()}
+      procedencias={procedencias} camposModelo={camposModelo} fechar={() => abrirNota(null)} restaurar={() => vistas.current.corpo?.focus()}
       gravar={salvarEntrada} excluir={nota.id ? () => excluirEntrada(nota.id!) : undefined}/>}
     {ofereceNotas && atribuicao && <AtribuirNota notas={linhasNotas} fechar={() => abrirAtribuicao(null)} restaurar={() => vistas.current.corpo?.focus()} atribuir={atribuirNota}/>}
     {ofereceNotas && ordenando && <OrdenarNotas notas={linhasNotas} fechar={() => abrirOrdem(false)} restaurar={() => vistas.current.corpo?.focus()}
@@ -755,21 +752,9 @@ function PaginaInterativa({ aoSalvar, revisaoRegioes = 0, corpoDemonstrativo = f
         abrirOrdem(false)
       }}/>}
     {excesso && <p role="alert">Reduza as margens ou as regiões fixas para que o corpo caiba na página.</p>}
-    {insercao && (insercao.manual && campoManual ? <InserirCampoManual
-      referencia={insercao.atual}
-      campos={Object.fromEntries(Object.entries(definicoes ?? {}).filter(([id]) => procedencias?.[id]?.selo !== 'A receber'))}
-      tipoPessoa={campoManual.tipoPessoa}
-      fechar={fecharCampo} restaurar={() => { if (!insercao.view.isDestroyed) insercao.view.focus() }}
-      definir={(nome, tipo) => {
-        const id = insercao.atual?.campo_id ?? crypto.randomUUID()
-        campoManual.definir(id, { nome, tipo, origem: 'manual', multiplo: false, manual_do_modelo: true })
-        inserirCampo({ tipo: 'campo', campo_id: id, apresentacao: 'individual' }, nome, true)
-      }}
-      reutilizar={(uso, nome) => inserirCampo(uso, nome, true)}/>
-      : <InserirCampo procedencias={procedencias} atual={insercao.atual} fechar={fecharCampo}
-        origem={campoManual ? insercao.atual && definicoes?.[insercao.atual.campo_id]?.origem === 'manual' &&
-          procedencias?.[insercao.atual.campo_id]?.selo !== 'A receber' ? 'manual' : 'dinamica' : undefined}
-        restaurar={() => { if (!insercao.view.isDestroyed) insercao.view.focus() }} inserir={inserirCampo}/>)}
+    {insercao && <DialogoCampoPagina atual={insercao.atual} filtroInicial={insercao.filtro} camposModelo={camposModelo}
+      definicoes={definicoes} procedencias={procedencias} inserir={inserirCampo} fechar={fecharCampo}
+      restaurar={() => { if (!insercao.view.isDestroyed) insercao.view.focus() }}/>}
     {resolucao && <InserirResolucao atual={resolucao.atual} pauta={resolucoes?.pauta} pessoas={resolucoes?.pessoas}
       fechar={() => abrirResolucao(null)} restaurar={() => { if (!resolucao.view.isDestroyed) resolucao.view.focus() }}
       aplicar={aplicarResolucao}/>}
