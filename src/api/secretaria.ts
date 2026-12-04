@@ -2,6 +2,7 @@ import type { ReatribuicaoAtos } from './referencias-ata'
 import type { CampoIgreja, DefinicaoCampo, OrigemLocal, ReferenciaCampo, Valores } from './campos'
 import type { EstiloTrecho, PaginaTexto, Regiao } from './pagina'
 import type { PaginaSelecao } from './referencias-ata'
+import type { AssinaturaEletronica } from './assinaturas'
 import { apiClient } from './client'
 export type PoliticaDocumento = 'NAO_PERMITE' | 'OPCIONAL' | 'OBRIGATORIO'
 export type TipoCampo = 'TEXTO' | 'DATA' | 'NUMERO' | 'SIM_NAO'
@@ -231,9 +232,9 @@ export interface DocumentoVersao extends Omit<VersaoInput, 'resolucoes' | 'model
   resolucoes?: ResolucaoDocumento[]
   id: string; numero: number; revisao_conteudo: number; congelado_em: string | null; retifica_versao_id: string | null; modelo: ModeloVersao | null
   modelo_versao_id: string | null; numero_original?: string | null; folhas_legadas?: string | null
-  evidencias?: { fuso_iana: string; via_final: boolean; manifesto: boolean; digitalizacao: boolean }
+  evidencias?: { fuso_iana: string; via_final: boolean; manifesto: boolean; digitalizacao: boolean; assinaturas_eletronicas?: AssinaturaEletronica[] }
   fonte_congelada: { resolucoes_somente_deliberado?: boolean; fuso_iana?: string; titulo_modelo?: string; revisao_transcricao?: { versao_anterior_id: string; revisada_em: string; operador: string }; impressao?: ImpressaoDocumental; reuniao?: ReuniaoSecretaria | null; igreja?: { nome: string }; contexto: { nome: string }; numero: string | null; registro_livro?: Pick<RegistroLivro, 'ordem' | 'posicao_inicio' | 'posicao_fim' | 'numero_visivel_inicio'> & { numero_livro: number; serie_livro: string }; arrolados?: { pessoa_id: string; retrato: { nome: string; titulo_institucional?: string; cargo: { nome: string } | null; cargos?: { id: string; nome: string }[] } }[]; legado?: { autoridade: string; evidencia: string; conferido_em: string; operador: string; arquivo_id: string; sha256: string; reuniao: ReuniaoLegada } } | null
-  arrolados: (Arrolado & { retrato: { nome: string; titulo_institucional?: string; fundamento?: string; cargo: { nome: string } | null; cargos?: { id: string; nome: string }[] } })[]
+  arrolados: (Arrolado & { id: string; retrato: { nome: string; titulo_institucional?: string; fundamento?: string; cargo: { nome: string } | null; cargos?: { id: string; nome: string }[] } })[]
   anexos: { arquivo_id: string; nome: string; arquivo: { sha256: string; tamanho: number } }[]
   deliberacoes: { impressao_conferida?: string | null; mesa?: { ordem: number; presidente_nome: string; secretario_nome: string } | null; resultado: string; data: string; autoridade: string; evidencia: string; revisao_conteudo: number }[]
 }

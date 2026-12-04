@@ -73,18 +73,27 @@ export function PreviaPaginada({
           t.innerHTML = html
           return t.content
         }
-        let assinaturas = htmlSignatarios(dadosLeitura.signatarios)
+        const signatarios = dadosLeitura.signatarios
+        const linhas = fragmento(htmlSignatarios(signatarios.map(s => s.nome)))
+        linhas.querySelectorAll('.signatario > span').forEach((linha, i) => {
+          const carimbo = signatarios[i].carimbo
+          if (!carimbo) return
+          const hora = document.createElement('time')
+          hora.className = 'carimbo-assinatura'
+          hora.dateTime = carimbo.data
+          hora.textContent = carimbo.texto
+          linha.append(hora)
+        })
         for (const bloco of Object.values(blocos))
           for (const pos of bloco.querySelectorAll('.assinaturas')) {
-            pos.replaceWith(fragmento(assinaturas))
-            assinaturas = ''
+            pos.replaceWith(linhas)
           }
         blocos.corpo.append(
           fragmento(
             htmlTermo(dadosLeitura.natureza, dadosLeitura.campos) +
-              (deliberacoesNaPagina(valor, valores) ? '' : htmlResolucoes(dadosLeitura.resolucoes)) +
-              assinaturas,
+              (deliberacoesNaPagina(valor, valores) ? '' : htmlResolucoes(dadosLeitura.resolucoes)),
           ),
+          linhas,
         )
       }
       const pagina = margensConcilio

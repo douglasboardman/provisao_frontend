@@ -13,6 +13,10 @@
 .editor-pagina { min-width:0; width:100%; color:#202027 }
 .pagina-palco { background:#e9e8ec;overflow:auto;border:1px solid #dedce2 }
 .pagina-enquadramento { margin-inline:auto;overflow:clip }
+.carimbo-assinatura { color:#1d4ed8;font:9pt/1.2 Arial,sans-serif }
+.leitura-paginada .signatario:has(.carimbo-assinatura) { margin-top:6mm;padding-top:6mm }
+.leitura-paginada .signatario > span:has(> .carimbo-assinatura) { position:relative }
+.leitura-paginada .signatario .carimbo-assinatura { position:absolute;bottom:3pt;left:50%;transform:translateX(-50%);white-space:nowrap }
 .pagina-folha { transform-origin:top left }
 .pagina-regiao .grupo-lista + .ProseMirror-trailingBreak { display:none }
 .pagina-folha { box-sizing:border-box; width:21cm; height:29.7cm; margin:auto; display:flex; flex-direction:column;background:white;line-height:1.45; box-shadow:0 1px 6px #0002 }

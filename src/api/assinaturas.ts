@@ -63,6 +63,23 @@ export const assinaturasHabilitadas = () => import.meta.env.VITE_FEATURE_SECRETA
 export const modalidadeLabel = { ELETRONICA: 'Eletrônica', FISICA: 'Física' }
 export const dataAssinatura = (data: string, fuso: string) =>
   new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'medium', timeZone: fuso }).format(new Date(data))
+
+export interface CarimboAssinatura { data: string; texto: string }
+export interface AssinaturaEletronica { arrolado_id: string; registrada_em: string }
+
+export function carimbosDasAssinaturas(evidencias?: { fuso_iana: string; assinaturas_eletronicas?: AssinaturaEletronica[] }) {
+  const carimbos = new Map<string, CarimboAssinatura>()
+  if (!evidencias?.assinaturas_eletronicas?.length) return carimbos
+  const fuso = new Intl.DateTimeFormat('pt-BR', {
+    timeZone: evidencias.fuso_iana,
+    day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+  })
+  for (const { arrolado_id, registrada_em: data } of evidencias.assinaturas_eletronicas) {
+    carimbos.set(arrolado_id, { data, texto: `[Assinado digitalmente em ${fuso.format(new Date(data)).replace(', ', ' ')}]` })
+  }
+  return carimbos
+}
+
 export const verificacaoUrl = (codigo: string) => `/assinaturas/verificar?codigo=${codigo}`
 
 export const assinaturasApi = {

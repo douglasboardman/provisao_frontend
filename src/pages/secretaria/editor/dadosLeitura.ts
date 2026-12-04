@@ -1,15 +1,18 @@
 import { resultadosResolucao, type Arrolado, type ResolucaoInput } from '../../../api/secretaria'
+import type { CarimboAssinatura } from '../../../api/assinaturas'
 import type { ResolucaoLeitura } from './complementos-leitura'
 
+export interface SignatarioLeitura { nome: string; carimbo?: CarimboAssinatura }
+
 export interface DadosLeitura {
-  signatarios: string[]
+  signatarios: SignatarioLeitura[]
   resolucoes: ResolucaoLeitura[]
   natureza?: string
   campos: Record<string, string>
   numeroVisivel?: number | null
 }
 export function dadosLeitura(
-  arrolados: Pick<Arrolado, 'assina' | 'pessoa_id'>[],
+  arrolados: (Pick<Arrolado, 'assina' | 'pessoa_id'> & { id?: string })[],
   resolucoes: ResolucaoInput[],
   nome: (id: string) => string,
   cargos: (id: string) => string[],
@@ -17,6 +20,7 @@ export function dadosLeitura(
   campos: Record<string, string>,
   numeroVisivel?: number | null,
   apenasDeliberado = true,
+  carimbos?: ReadonlyMap<string, CarimboAssinatura>,
 ): DadosLeitura {
   const nomes = (ids: string[]) =>
     ids
@@ -31,7 +35,10 @@ export function dadosLeitura(
       .sort((a, b) => a.pessoa_id.localeCompare(b.pessoa_id))
       .map((p) => {
         const titulos = cargos(p.pessoa_id)
-        return [nome(p.pessoa_id), titulos.join(', ')].filter(Boolean).join(' — ')
+        return {
+          nome: [nome(p.pessoa_id), titulos.join(', ')].filter(Boolean).join(' — '),
+          carimbo: p.id ? carimbos?.get(p.id) : undefined,
+        }
       }),
     resolucoes: [...resolucoes]
       .sort((a, b) => a.ordem - b.ordem)

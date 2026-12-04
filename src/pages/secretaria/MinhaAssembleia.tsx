@@ -481,7 +481,7 @@ function Redator({ s, salvar, mudou, acessoPerdido, negarPrevia, abrirPresencas 
                   />
                 ))}
               {leitura && !!leituraDocumental?.signatarios.length && !Object.values(estrutura ?? {}).flat().some(b => b.tipo === 'ASSINATURAS') &&
-                <AssinaturasClassicas nomes={leituraDocumental.signatarios}/>}
+                <AssinaturasClassicas signatarios={leituraDocumental.signatarios}/>}
             </div>
           )}
         </div>
