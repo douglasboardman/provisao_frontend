@@ -1,7 +1,7 @@
 import { apresentar, type DefinicaoCampo, type Valores } from '../../../api/campos'
 import type { ImagemPaginaV2 } from '../../../api/pagina-v2'
 import { Schema, type MarkSpec, type Node as PMNode } from 'prosemirror-model'
-import { alinhar, fontes, type PaginaTexto, type Alinhamento, type BlocoPagina, type Paragrafo, type Trecho } from '../../../api/pagina'
+import { alinhar, fontes, type Alinhamento, type BlocoPagina, type Paragrafo, type Trecho } from '../../../api/pagina'
 
 const chaves = Object.keys(alinhar) as Alinhamento[]
 const marcas: Record<string, MarkSpec> = {
@@ -53,36 +53,52 @@ export const schemaTexto = new Schema({
     assinaturas: { group: 'block', atom: true, toDOM: () => ['div', { class: 'assinaturas' }, 'Assinaturas'] },
     nota: {
       group: 'inline', inline: true, atom: true,
-      attrs: { id: {}, texto: {} },
-      toDOM: n => ['sup', { 'data-nota': n.attrs.id, 'data-texto': n.attrs.texto, class: 'referencia-nota' }],
-      parseDOM: [{ tag: 'sup[data-nota][data-texto]', getAttrs: el => {
-        const texto = el.dataset.texto?.trim()
-        return texto && texto.length <= 20000 ? { id: crypto.randomUUID(), texto } : false
-      } }],
+      attrs: { id: {}, campo_ancora_id: { default: null } },
+      toDOM: n => ['sup', { 'data-nota': n.attrs.id, class: 'referencia-nota' }],
+      parseDOM: [{ tag: 'sup[data-nota]', ignore: true }],
+    },
+    referenciaResolucao: {
+      group: 'inline', inline: true, atom: true,
+      attrs: { id: {}, rotulo: {} },
+      toDOM: n => ['span', { class: 'referencia-resolucao', 'data-resolucao': n.attrs.id,
+        contenteditable: 'false', role: 'button', tabindex: '0', 'aria-label': 'Editar resolução: ' + n.attrs.rotulo }, n.attrs.rotulo],
+      // Fora da mesma sessão de redação, a colagem conserva apenas o texto visível.
     },
     campo: {
       group: 'inline', inline: true, atom: true,
-      attrs: { campo_id: {}, apresentacao: {}, indice: { default: null }, rotulo: {}, modelo: { default: true } },
-      toDOM: n => ['span', { class: n.attrs.modelo ? 'campo-modelo' : 'campo-valor' + (String(n.attrs.apresentacao).startsWith('lista_') ? ' grupo-lista' : ''), 'data-campo': n.attrs.campo_id }, String(n.attrs.rotulo)],
+      attrs: { preenchimento_manual: { default: null }, campo_id: {}, apresentacao: {}, indice: { default: null }, rotulo: {}, modelo: { default: true }, manual: { default: false } },
+      toDOM: n => {
+        const classe = n.attrs.manual ? 'campo-manual' : n.attrs.modelo ? 'campo-modelo' : 'campo-valor'
+        const lista = !n.attrs.modelo && String(n.attrs.apresentacao).startsWith('lista_')
+        return ['span', { class: lista ? classe + ' grupo-lista' : classe, 'data-campo': n.attrs.campo_id }, String(n.attrs.rotulo)]
+      },
     },
   }, marks: marcas,
 })
 
-export function carregar(regiao: BlocoPagina[], definicoes?: Record<string, DefinicaoCampo>, valores?: Valores, leitura = false, notas: PaginaTexto['notas'] = {}, imagemUrl?: (id: string) => string | undefined) {
+export function carregar(regiao: BlocoPagina[], definicoes?: Record<string, DefinicaoCampo>, valores?: Valores, leitura = false, imagemUrl?: (id: string) => string | undefined, resolucoes?: ReadonlyMap<string, string>) {
   const visiveis = leitura && valores ? regiao.filter(p => p.tipo !== 'paragrafo' || !p.trechos.some(t => t.tipo === 'campo') ||
     p.trechos.some(t => t.tipo === 'campo' ? apresentar(t, valores[t.campo_id]) : t.tipo !== 'texto' || t.texto)) : regiao
   const paragrafo = (p: Paragrafo) => schemaTexto.node('paragraph', { alinhamento: p.alinhamento, estilo: p.estilo ?? 'normal' },
     p.trechos.filter(t => t.tipo !== 'texto' || t.texto.length).map(t => {
       if (t.tipo === 'imagem') return schemaTexto.nodes.imagemAncorada.create({ imagem: t, src: imagemUrl?.(t.arquivo_id) })
-      if (t.tipo === 'referencia_nota') return schemaTexto.nodes.nota.create({ id: t.nota_id, texto: notas[t.nota_id]?.texto ?? '' })
+      if (t.tipo === 'referencia_nota') return schemaTexto.nodes.nota.create({ id: t.nota_id, campo_ancora_id: t.campo_ancora_id ?? null })
       const marks = Object.keys(marcas).flatMap(k => {
         const valor = t[k as keyof Trecho]
         return valor ? [schemaTexto.mark(k, typeof valor === 'boolean' ? undefined : { valor })] : []
       })
       if (t.tipo === 'texto') return schemaTexto.text(t.texto, marks)
-      const rotulo = valores ? apresentar(t, valores[t.campo_id]) : (definicoes?.[t.campo_id]?.nome ?? 'Campo indisponível')
-      return schemaTexto.nodes.campo.create({ campo_id: t.campo_id, apresentacao: t.apresentacao, indice: t.indice, rotulo, modelo: !valores }, null, marks)
-    }),
+      if (t.tipo === 'referencia_resolucao') {
+        const rotulo = resolucoes?.get(t.referencia_id)
+        if (leitura) return rotulo ? [schemaTexto.text(rotulo, marks)] : []
+        return schemaTexto.nodes.referenciaResolucao.create({ id: t.referencia_id, rotulo: rotulo ?? 'Resolução' }, null, marks)
+      }
+      const campo = definicoes?.[t.campo_id]
+      const manual = !!(campo?.manual_do_modelo || t.preenchimento_manual) && valores?.[t.campo_id]?.origem.tipo !== 'documento_anterior' && (!leitura || !valores)
+      const exibido = apresentar(t, valores?.[t.campo_id])
+      const rotulo = manual && !exibido ? `[${campo?.nome ?? 'Campo'}]` : valores ? exibido : (campo?.nome ?? 'Campo indisponível')
+      return schemaTexto.nodes.campo.create({ preenchimento_manual: t.preenchimento_manual, campo_id: t.campo_id, apresentacao: t.apresentacao, indice: t.indice, rotulo, modelo: !valores, manual }, null, marks)
+    }).flat(),
   )
   const blocos = visiveis.map(b => {
     switch (b.tipo) {
@@ -102,12 +118,14 @@ function lerParagrafo(p: PMNode): Paragrafo {
   p.forEach(t => {
     if (t.type === schemaTexto.nodes.imagemAncorada) { trechos.push(t.attrs.imagem); return }
     if (t.type === schemaTexto.nodes.nota) {
-      trechos.push({ tipo: 'referencia_nota', nota_id: t.attrs.id })
+      trechos.push({ tipo: 'referencia_nota', nota_id: t.attrs.id, ...(t.attrs.campo_ancora_id && { campo_ancora_id: t.attrs.campo_ancora_id }) })
       return
     }
     const trecho: Trecho = t.type === schemaTexto.nodes.campo
-      ? { tipo: 'campo', campo_id: t.attrs.campo_id, apresentacao: t.attrs.apresentacao, ...(t.attrs.indice != null ? { indice: t.attrs.indice } : {}) }
-      : { tipo: 'texto', texto: t.text ?? '' }
+      ? { tipo: 'campo', campo_id: t.attrs.campo_id, ...(t.attrs.preenchimento_manual && { preenchimento_manual: true as const }), apresentacao: t.attrs.apresentacao, ...(t.attrs.indice != null ? { indice: t.attrs.indice } : {}) }
+      : t.type === schemaTexto.nodes.referenciaResolucao
+        ? { tipo: 'referencia_resolucao', referencia_id: t.attrs.id }
+        : { tipo: 'texto', texto: t.text ?? '' }
     for (const m of t.marks) Object.assign(trecho, { [m.type.name]: m.attrs.valor ?? true })
     trechos.push(trecho)
   })

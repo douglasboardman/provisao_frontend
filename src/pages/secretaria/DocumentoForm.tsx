@@ -1,9 +1,13 @@
+import { Input } from '../../components/ui/input'
+import { preencherDeliberacoes } from './deliberacoes'
 import { useReatribuicaoAtos } from './ReatribuirAtos'
 import type { ReatribuicaoAtos } from '../../api/referencias-ata'
 import { ArtefatosDocumento } from './ArtefatosDocumento'
+import { ListasComparecentes } from './ListasComparecentes'
 import { CamposEfetivosAta } from './CamposEfetivosAta'
 import { formatarValor, useFontesDocumento } from './AtualizarFontes'
 import { dadosLeitura } from './editor/dadosLeitura'
+import { alterarResolucoesNaLateral, incluirResolucaoNoTexto, resolucoesAtivas } from './resolucoesNoTexto'
 import { ConferirDataConvocada, DocumentoAnterior, valoresSemOrigem } from './DocumentoAnterior'
 import { distinguirHomonimos, origensDoDocumento, origensPrevistas } from './procedenciaCampos'
 import { EntradaCampo } from './ValoresCampos'
@@ -11,15 +15,17 @@ import { apresentar, ehCampoNumeracao, origensCampo, type Valores } from '../../
 import { pessoasApi } from '../../api/pessoas'
 import { ApiRequestError } from '../../api/client'
 import { useImagensPagina } from './editor/useImagensPagina'
-import { EditorPagina } from './editor/EditorPagina'
+import { EditorPagina, type InsercaoResolucao } from './editor/EditorPagina'
+import { DicaFerramenta } from './editor/DicaFerramenta'
 import { EspacoEditor, revelarCampo, type SessaoEditor } from './editor/EspacoEditor'
 import { flushSync } from 'react-dom'
-import { imagensAncoradas, novaPagina, paragrafosPagina, preencherPagina } from '../../api/pagina'
+import { idsDeCamposDaPagina, imagensAncoradas, novaPagina, paragrafosPagina, preencherPagina } from '../../api/pagina'
 import { SeletorAta, descreverAta } from '../../components/shared/SeletorAta'
 import { SeletorPessoa } from '../../components/shared/SeletorPessoa'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Button } from '../../components/ui/button'
+import { ICONES } from '../../lib/icones'
 import { nomeModalidade, secretariaApi, numeroDocumento, finalidadeTermo, livrosHabilitados, nomeLivro, politicaLivro, type EstadoLivro, type ReuniaoSecretaria, type ContextoSecretaria, type ModeloDocumento, type ModeloVersao, type DocumentoResumo, type DocumentoDetalhe, type VersaoInput } from '../../api/secretaria'
 import { Area, Campo, CampoPapeis, Escolha, Check, Salvar, hoje, useComando } from './formulario'
 import { Compositor, LeituraEstrutura, textoComCampos } from './Compositor'
@@ -35,9 +41,9 @@ function incluirAnexosDaEstrutura(estrutura: VersaoInput['conteudo']['estrutura'
   return anexos
 }
 
-export function DocumentoForm({ contexto, documento, reuniaoInicial, modeloInicial, retificar = false, modelos, atualizarModelos, documentos, pessoas, cargos, pronto, identidade, novoTermo, conferir, destino, sessao, recuperarAcesso }: {
+export function DocumentoForm({ contexto, documento, reuniaoInicial, modeloInicial, retificar = false, modelos, atualizarModelos, documentos, pessoas, cargos, pronto, identidade, novoTermo, conferir, aprovarAta, destino, sessao, recuperarAcesso }: {
   recuperarAcesso?: () => void; sessao?: SessaoEditor; reuniaoInicial?: ReuniaoSecretaria; modeloInicial?: ModeloVersao;
-  conferir?: (revisao: number) => void; destino?: string; contexto: ContextoSecretaria; documento?: DocumentoDetalhe; identidade?: string; novoTermo?: NovoTermo; retificar?: boolean; modelos: ModeloDocumento[]; atualizarModelos: () => void; documentos: DocumentoResumo[]; pessoas: { id: string; nome_completo: string }[]; cargos: { id: string; nome: string }[]; pronto: (id: string) => void
+  aprovarAta?: (id: string, revisao: number) => void; conferir?: (revisao: number) => void; destino?: string; contexto: ContextoSecretaria; documento?: DocumentoDetalhe; identidade?: string; novoTermo?: NovoTermo; retificar?: boolean; modelos: ModeloDocumento[]; atualizarModelos: () => void; documentos: DocumentoResumo[]; pessoas: { id: string; nome_completo: string }[]; cargos: { id: string; nome: string }[]; pronto: (id: string) => void
 }) {
   const preparando = !documento && !novoTermo && contexto.editor_pagina !== false
   const [editarPreparacao, abrirPagina] = useState(false)
@@ -57,7 +63,8 @@ export function DocumentoForm({ contexto, documento, reuniaoInicial, modeloInici
   })
   const [inicial] = useState(v)
   const form = useRef<HTMLFormElement>(null)
-  const aposSalvar = useRef(false)
+  const inserirResolucao = useRef<InsercaoResolucao>(null)
+  const aposSalvar = useRef<string | null>(null)
   useEffect(() => {
     if (!destino) return
     const secao = document.getElementById(destino)
@@ -100,7 +107,6 @@ export function DocumentoForm({ contexto, documento, reuniaoInicial, modeloInici
   const usaReuniao = !!modelo && politicaReuniao !== 'NAO_PERMITE'
   const soMinuta = modelo?.permissoes?.criar === false && modelo.permissoes.preparar
   const politicaResolucoes = modelo?.configuracao.resolucoes ?? 'NAO_PERMITE'
-  const resolucoes = v.resolucoes ?? []
   const [paginaReunioes, setPaginaReunioes] = useState(0)
   const opcoesReuniao = useQuery({ queryKey: ['secretaria', identidade, contexto.id, 'reunioes', paginaReunioes],
     queryFn: () => secretariaApi.reunioes(contexto.id, paginaReunioes), enabled: usaReuniao, gcTime: 0 })
@@ -108,9 +114,13 @@ export function DocumentoForm({ contexto, documento, reuniaoInicial, modeloInici
   const naPagina = reunioes.find(r => r.id === v.reuniao_id)
   const vinculada = useQuery({ queryKey: ['secretaria', identidade, contexto.id, 'reuniao-vinculada', v.reuniao_id],
     queryFn: () => secretariaApi.reuniao(v.reuniao_id!), enabled: !!v.reuniao_id && !naPagina && usaReuniao, gcTime: 0 })
-  const reuniao = reuniaoInicial ?? naPagina ?? vinculada.data
+  const reuniao = reuniaoInicial?.id === v.reuniao_id ? reuniaoInicial : naPagina ?? vinculada.data
+  const localRegistrado = reuniao?.local_da_sessao?.nome || reuniao?.local_previsto?.nome || reuniao?.dados.local
+  const presencasRegistradas = reuniao?.participantes?.filter(p => p.presente) ?? []
+  const comparecimento = v.conteudo.comparecimento ?? { automatico: false, listas: { geral: presencasRegistradas.map(p => p.pessoa_id) } }
   const termo = finalidadeTermo(modelo?.finalidade) ? modelo?.finalidade : undefined
   const campoAutomatico = (k: string) => !!termo && (camposLivro.has(k) || (termo === 'TERMO_ABERTURA' && ['NOME_PREPARADOR','NOME_SECRETARIO_LIVRO','TITULAR_LIVRO','CAPACIDADE_FOLHAS_LIVRO'].includes(k)) || (termo === 'TERMO_ENCERRAMENTO' && camposEncerramento.has(k)))
+  const definirNumeracao = !!modelo && !termo && !documento?.numero
   const politica = modelo ? politicaLivro(modelo.configuracao) : 'NAO_PERMITE'
   const escolherLivro = livrosHabilitados() && !novoTermo && !termo && politica !== 'NAO_PERMITE'
   const filtroLivros = { restrito, serie: modelo?.tipo === 'ATA' ? modelo.configuracao.perfil : undefined, estado: 'ABERTO' as EstadoLivro }
@@ -125,13 +135,21 @@ export function DocumentoForm({ contexto, documento, reuniaoInicial, modeloInici
   const textos = v.conteudo.estrutura ? Object.values(v.conteudo.estrutura).flat().flatMap(b => b.tipo === 'TEXTO' ? [b.texto] : b.tipo === 'LISTA' ? b.itens : b.tipo === 'TABELA' ? b.linhas.flat() : []) : []
   const obrigatorios = new Set(modelo?.configuracao.campos_obrigatorios ?? [])
   const pagina = v.conteudo.composicao
-  const textosPagina = pagina ? paragrafosPagina([...pagina.cabecalho, ...pagina.corpo, ...pagina.rodape]).map(p => p.trechos.map(t => t.tipo === 'texto' ? t.texto : '').join('')) : []
+  const resolucoes = useMemo(() => resolucoesAtivas(v.resolucoes, pagina), [v.resolucoes, pagina])
+  const podeInserirResolucao = modelo?.tipo === 'ATA' && politicaResolucoes !== 'NAO_PERMITE'
+  const paragrafosAtuais = pagina ? paragrafosPagina([...pagina.cabecalho, ...pagina.corpo, ...pagina.rodape]) : []
+  const textosPagina = paragrafosAtuais.map(p => p.trechos.map(t => t.tipo === 'texto' ? t.texto : '').join(''))
+  const referenciasPagina = idsDeCamposDaPagina(pagina)
+  const definicoes = Object.entries(modelo?.configuracao.definicoes ?? {})
   const usados = [v.conteudo.teor, ...textos, ...textosPagina].flatMap(t => [...t.matchAll(/\{\{([^{}]*)\}\}/g)].map(m => m[1]))
   const campos = [...new Set([...obrigatorios, ...Object.keys(modelo?.configuracao.tipos_campos ?? {}), ...usados.filter(k => /^[A-Z][A-Z0-9_]{0,79}$/.test(k))])]
   const usarAssunto = preparando && campos.includes('ASSUNTO') && (!modelo?.configuracao.tipos_campos?.ASSUNTO || modelo.configuracao.tipos_campos.ASSUNTO === 'TEXTO')
   const paginaAnterior = atual?.conteudo.composicao
   const entrada = useMemo(() => {
-    const versao = { ...v, livro_id: escolherLivro || termo || !livrosHabilitados() ? v.livro_id : null }
+    const versao = { ...v, ...(v.resolucoes && { resolucoes }), livro_id: escolherLivro || termo || !livrosHabilitados() ? v.livro_id : null }
+    if (definirNumeracao && !versao.conteudo.numeracao_minuta) {
+      versao.conteudo = { ...versao.conteudo, numeracao_minuta: { modo: 'SEQUENCIAL', numero: null } }
+    }
     if (paginaAnterior && pagina) {
       const imagensAntigas = imagensAncoradas(paginaAnterior)
       const blocos = [...pagina.cabecalho, ...pagina.corpo, ...pagina.rodape]
@@ -142,7 +160,7 @@ export function DocumentoForm({ contexto, documento, reuniaoInicial, modeloInici
     if (usarAssunto) versao.conteudo = { ...versao.conteudo, campos: { ...versao.conteudo.campos, ASSUNTO: v.assunto } }
     if (preparando && !versao.conteudo.composicao && !versao.conteudo.estrutura) versao.conteudo = { ...versao.conteudo, composicao: novaPagina() }
     return versao
-  }, [v, escolherLivro, termo, paginaAnterior, pagina, usarAssunto, preparando])
+  }, [v, definirNumeracao, resolucoes, escolherLivro, termo, paginaAnterior, pagina, usarAssunto, preparando])
   const [previaAberta, abrirPrevia] = useState(false)
   const fontes = useFontesDocumento(entrada, contexto.id, identidade, documento?.id, revisaoInicial, restrito, !!soMinuta,
     !!modelo && !retificar && (!documento || !!v.assunto.trim()) && !!v.data_documento && (!documento || documento.estado === 'EM_EDICAO') &&
@@ -192,8 +210,9 @@ export function DocumentoForm({ contexto, documento, reuniaoInicial, modeloInici
   const valores: Valores = { ...resolvida?.valores }
   for (const [id, campo] of Object.entries(v.conteudo.valores ?? {})) {
     const origemAtual = campo.origem.tipo === 'documento_anterior' ? campo.origem.versao_id === v.motivador_id : mesmasOrigens
-    if (campo.origem.tipo === 'manual' || (!fontes.negado && origemAtual && (campo.ajustado_manualmente || !resolvida))) valores[id] = campo
+    if (campo.origem.tipo === 'manual' && !modelo?.configuracao.listas_comparecentes?.some(l => l.id === id) || (!fontes.negado && origemAtual && (campo.ajustado_manualmente || !resolvida))) valores[id] = campo
   }
+  preencherDeliberacoes(valores, modelo?.configuracao.definicoes, resolucoes)
   for (const id of modelo?.configuracao.obrigatorios_biblioteca ?? []) {
     const d = modelo?.configuracao.definicoes?.[id]
     if (d?.origem === 'manual' && ![valores[id]?.valor].flat().some(x => x != null && String(x).trim())) pendentes.push(d.nome)
@@ -203,12 +222,27 @@ export function DocumentoForm({ contexto, documento, reuniaoInicial, modeloInici
     if (campoAutomatico(codigo)) camposPrevia[codigo] = valor
   }
   if (usarAssunto) camposPrevia.ASSUNTO = v.assunto
+  const usosManuais = idsDeCamposDaPagina(pagina, true)
+  const manuaisDoModelo = definicoes.filter(([id, campo]) => !modelo?.configuracao.listas_comparecentes?.some(l => l.id === id) && (campo.manual_do_modelo || usosManuais.has(id)) && referenciasPagina.has(id) && valores[id]?.origem.tipo !== 'documento_anterior')
+  const catalogoPessoas = useQuery({
+    queryKey: ['secretaria', identidade, contexto.id, v.modelo_versao_id, 'pessoas-para-campos'],
+    queryFn: () => secretariaApi.pessoasParaCampos(contexto.id, v.modelo_versao_id),
+    enabled: modelo?.tipo === 'ATA' || manuaisDoModelo.some(([, campo]) => campo.tipo === 'pessoa'),
+    gcTime: 0,
+  })
+  const pessoasCadastradas = catalogoPessoas.data?.map(p => ({ id: p.id, nome: p.nome_completo }))
+  const nomesComparecentes = new Map([...presencasRegistradas.map(p => ({ id: p.pessoa_id, nome: p.retrato.nome })), ...pessoasCadastradas ?? []].map(p => [p.id, p.nome]))
+  const pessoasPresentes = [...new Set(Object.values(comparecimento.listas).flat())].map(id => ({ id, nome: nomesComparecentes.get(id) ?? v.conteudo.comparecimento?.nomes?.[id] ?? '' }))
+  for (const l of modelo?.configuracao.listas_comparecentes ?? []) if (referenciasPagina.has(l.id)) {
+    valores[l.id] = { origem: { tipo: 'manual' }, tipo: 'texto', multiplo: true, ajustado_manualmente: true,
+      valor: (comparecimento.listas[l.id] ?? []).flatMap(id => nomesComparecentes.get(id) ?? v.conteudo.comparecimento?.nomes?.[id] ?? []) }
+  }
   const mudancas = Object.entries(resolvida?.valores ?? {}).filter(([id, campo]) => campo.origem.tipo === 'sistema' &&
     !!atual && (JSON.stringify(campo.valor) !== JSON.stringify(atual.conteudo.valores?.[id]?.valor ?? (campo.multiplo ? [] : null)) ||
       campo.origem.cadastro === 'legado' || (!!atual.conteudo.valores?.[id] &&
         campo.origem.registro_id !== ('registro_id' in atual.conteudo.valores[id].origem ? atual.conteudo.valores[id].origem.registro_id : undefined))))
   const mudouPlanejamento = !!resolvida?.planejamento_origem && resolvida.planejamento_origem !== atual?.conteudo.planejamento_origem
-  const exigeGravacao = v !== inicial || mudancas.length > 0 || mudouPlanejamento
+  const exigeGravacao = !!(definirNumeracao && !atual?.conteudo.numeracao_minuta) || v !== inicial || mudancas.length > 0 || mudouPlanejamento
   const procedencias = distinguirHomonimos(origensDoDocumento(origensPrevistas(modelo?.configuracao.antecedentes, modelos),
     valores, v.conteudo.antecedente, !!v.motivador_id, modelo?.configuracao.motivador === 'OPCIONAL'), modelo?.configuracao.definicoes)
   const editar = <K extends keyof VersaoInput>(k: K, valor: VersaoInput[K]) => set(s => ({ ...s, [k]: valor }))
@@ -218,7 +252,7 @@ export function DocumentoForm({ contexto, documento, reuniaoInicial, modeloInici
     setPaginaLivros(0)
     set(s => ({ ...s, livro_id: null, ...(!valor && {
       reuniao_id: reuniao?.dados.restrito ? null : s.reuniao_id,
-      motivador_id: null, confirmar_troca_origem: true, conteudo: { ...s.conteudo, efetivos:undefined, antecedente: undefined, valores: valoresSemOrigem(s.conteudo.valores) }
+      motivador_id: null, confirmar_troca_origem: true, conteudo: { ...s.conteudo, ...(reuniao?.dados.restrito && { efetivos: undefined, mesa_ata: undefined, comparecimento: undefined }), antecedente: undefined, valores: valoresSemOrigem(s.conteudo.valores) }
     }) }))
   }
   const conteudo = <K extends keyof VersaoInput['conteudo']>(k: K, valor: VersaoInput['conteudo'][K]) => set(s => ({ ...s, conteudo: { ...s.conteudo, [k]: valor } }))
@@ -230,7 +264,7 @@ export function DocumentoForm({ contexto, documento, reuniaoInicial, modeloInici
     return secretariaApi.criarDocumento({ ...pedido, ...(novoTermo?.previa && { conferencia_abertura: novoTermo.previa.conferencia }),
       ...(soMinuta && { acao: 'preparar' }), ...(preparando && { usar_modelo_vigente: true }), contexto_id: contexto.id, restrito })
   }, r => {
-    const concluir = () => { if (aposSalvar.current && conferir && r.revisao) conferir(r.revisao); else pronto(r.id) }
+    const concluir = () => { if (aposSalvar.current === 'aprovar-ata' && aprovarAta && r.revisao) aprovarAta(r.id, r.revisao); else if (aposSalvar.current === 'salvar-conferir' && conferir && r.revisao) conferir(r.revisao); else pronto(r.id) }
     if (sessao) sessao.gravou(concluir)
     else concluir()
   }, `${documento?.id}:${documento?.revisao}:${contexto.id}:${retificar}:${restrito}:${autoridade}:${evidencia}`)
@@ -242,29 +276,48 @@ export function DocumentoForm({ contexto, documento, reuniaoInicial, modeloInici
   }
   const imagensPagina = useImagensPagina(documento && atual ? (id: string) => secretariaApi.anexoUrl(documento.id, atual.id, id) + '?visualizacao=imagem' : modelo ? (id: string) => secretariaApi.imagemModeloUrl(modelo.id, id) : undefined)
   const imagemUrl = imagensPagina.url
-  const menu = documento && !retificar && conferir && <button type="button" disabled={imagensPagina.enviando || upload || enviar.isPending || documento.revisao !== revisaoInicial} onClick={() => {
+  const conferenciaDesabilitada = imagensPagina.enviando || upload || enviar.isPending || documento?.revisao !== revisaoInicial
+  const rotuloConferencia = exigeGravacao ? 'Salvar e conferir tramitação' : 'Conferir tramitação'
+  function conferirTramitacao() {
+    if (!documento || !conferir) return
     if (!exigeGravacao) conferir(documento.revisao)
     else {
       const botao = form.current?.querySelector<HTMLButtonElement>('button[name="salvar-conferir"]')
       if (botao) form.current?.requestSubmit(botao)
     }
-  }}>{exigeGravacao ? 'Salvar e conferir tramitação' : 'Conferir tramitação'}</button>
+  }
+  const menu = documento && !retificar && conferir &&
+    <button type="button" disabled={conferenciaDesabilitada} onClick={conferirTramitacao}>{rotuloConferencia}</button>
+  const rotuloAtalho = sessao ? 'Tramitação' : rotuloConferencia
+  function abrirTramitacao() {
+    const alvo = document.getElementById('conferir-minuta')
+    if (alvo) { flushSync(() => revelarCampo(alvo)); alvo.focus() }
+  }
+  const atalhoTramitacao = menu && <DicaFerramenta rotulo={rotuloAtalho} desabilitado={!sessao && conferenciaDesabilitada}>
+    <button type="button" aria-label={rotuloAtalho} disabled={!sessao && conferenciaDesabilitada} onClick={sessao ? abrirTramitacao : conferirTramitacao}>
+      <ICONES.pendencias aria-hidden="true"/>
+    </button>
+  </DicaFerramenta>
   const folha = (!preparando || editarPreparacao || ataNoEditor) && pagina && <div id="teor" tabIndex={-1}><EditorPagina enviarImagem={imagensPagina.enviar} mostrarEstadoLocal={!sessao} imagemUrl={imagemUrl} definicoes={modelo?.configuracao.definicoes} procedencias={procedencias}
-    acoesDocumento={sessao && menu ? <button type="button" onClick={() => {
-      const alvo = document.getElementById('conferir-minuta')
-      if (alvo) { flushSync(() => revelarCampo(alvo)); alvo.focus() }
-    }}>Tramitação</button> : menu} margensConcilio={livroDaPagina?.perfil === 'CONCILIO_IPB_2025'} valor={pagina} valores={valores} editarValor={id => {
+    acoesDocumento={atalhoTramitacao} margensConcilio={livroDaPagina?.perfil === 'CONCILIO_IPB_2025'} valor={pagina} valores={valores} editarValor={id => {
       const origem = modelo?.configuracao.definicoes?.[id]?.origem
-      const campo = document.getElementById(origem === 'deliberacoes_reuniao' ? 'resolucoes' : origem === 'redator_ata' ? 'redator-ata' : 'valor-'+id)
+      const campo = document.getElementById(origem === 'deliberacoes_reuniao' ? 'resolucoes' : origem === 'redator_ata' ? 'redator-ata' : origem === 'nome_presidente_mesa' ? 'mesa-PRESIDENTE' : origem === 'nome_secretario_mesa' ? 'mesa-SECRETARIO' : 'valor-'+id)
       if (campo && sessao) flushSync(() => revelarCampo(campo))
       ;(campo?.querySelector<HTMLElement>('input,select,button') ?? campo)?.focus()
-    }} alterar={p => conteudo('composicao', p)} /></div>
+    }} resolucoes={podeInserirResolucao ? { registros: v.resolucoes ?? [], pessoas: pessoasResolucoes, inserir: inserirResolucao, pauta: reuniao?.itens_pauta, editar: r => {
+      set(s => ({ ...s, resolucoes: s.resolucoes?.map(item => item.referencia_texto_id === r.referencia_texto_id ? r : item) }))
+    } } : undefined} alterar={(p, nova) => set(s => ({
+      ...s, conteudo: { ...s.conteudo, composicao: p },
+      ...(nova && { resolucoes: incluirResolucaoNoTexto(s.resolucoes ?? [], nova) }),
+    }))} /></div>
   const cargosDaPessoa = (id:string) => {
     if (resolvida?.arrolados?.[id]) return resolvida.arrolados[id].cargos
     const p = v.conteudo.arrolados.find(a=>a.pessoa_id===id)
-    const gravados = atual?.arrolados.find(a=>a.pessoa_id===id)?.retrato.cargos ?? []
-    return [...new Set([...(p?.cargos_ids ?? []),...(p?.cargo_id ? [p.cargo_id] : [])])].map(c=>
+    const retrato = atual?.arrolados.find(a=>a.pessoa_id===id)?.retrato
+    const gravados = retrato?.cargos ?? []
+    const nomes = [...new Set([...(p?.cargos_ids ?? []),...(p?.cargo_id ? [p.cargo_id] : [])])].map(c=>
       cargos.find(a=>a.id===c)?.nome ?? gravados.find(a=>a.id===c)?.nome ?? '').filter(Boolean)
+    return [...new Set(retrato?.titulo_institucional ? [retrato.titulo_institucional, ...nomes] : nomes)]
   }
   const folhaPrevia = pagina ? <EditorPagina dadosLeitura={dadosLeitura(v.conteudo.arrolados,resolucoes,nomeArrolado,cargosDaPessoa,termo,camposPrevia)} imagemUrl={imagemUrl} valor={preencherPagina(pagina, camposPrevia, modelo?.configuracao.tipos_campos)} valores={valores} margensConcilio={livroDaPagina?.perfil === 'CONCILIO_IPB_2025'}/> :
     resolvida?.html ? <iframe sandbox="" title="Prévia do documento" className="min-h-[75vh] w-full bg-white" srcDoc={resolvida.html}/> :
@@ -315,7 +368,7 @@ export function DocumentoForm({ contexto, documento, reuniaoInicial, modeloInici
           reuniao_id: escolhido?.tipo === 'ATA' || escolhido?.finalidade === 'CONVOCACAO' || escolhido?.configuracao.vinculo_reuniao && escolhido.configuracao.vinculo_reuniao !== 'NAO_PERMITE' ? atual.reuniao_id : null,
           confirmar_troca_origem: trocar || atual.confirmar_troca_origem,
           motivador_id: trocar || escolhido?.configuracao.motivador === 'NAO_PERMITE' ? null : atual.motivador_id,
-          conteudo: { ...atual.conteudo, redator_ata: escolhido?.tipo === 'ATA' ? atual.conteudo.redator_ata : undefined, ...(preparando && { campos: Object.fromEntries(Object.entries(atual.conteudo.campos).filter(([k]) => escolhido?.configuracao.campos_obrigatorios.includes(k) && anterior?.tipos_campos?.[k] === escolhido.configuracao.tipos_campos?.[k])) }), antecedente: undefined, estrutura, anexos, composicao, valores: Object.fromEntries(Object.entries(atual.conteudo.valores ?? {}).filter(([id, v]) => {
+          conteudo: { ...atual.conteudo, mesa_ata: undefined, comparecimento: undefined, redator_ata: escolhido?.tipo === 'ATA' ? atual.conteudo.redator_ata : undefined, ...(preparando && { campos: Object.fromEntries(Object.entries(atual.conteudo.campos).filter(([k]) => escolhido?.configuracao.campos_obrigatorios.includes(k) && anterior?.tipos_campos?.[k] === escolhido.configuracao.tipos_campos?.[k])) }), antecedente: undefined, estrutura, anexos, composicao, valores: Object.fromEntries(Object.entries(atual.conteudo.valores ?? {}).filter(([id, v]) => {
             const d = escolhido?.configuracao.definicoes?.[id]
             return d && d.tipo === v.tipo && d.multiplo === v.multiplo && d.origem === 'manual' && v.origem.tipo === 'manual'
           })) },
@@ -343,7 +396,7 @@ export function DocumentoForm({ contexto, documento, reuniaoInicial, modeloInici
           !window.confirm('Trocar a reunião e remover os campos recepcionados ajustados?')) return
       set(s => ({ ...s, reuniao_id: id || null, resolucoes: s.resolucoes?.map(r => ({ ...r, item_pauta_id: null })), ...(modelo?.tipo === 'ATA' && {
         ...(prepararAta && selecionada && { data_documento: selecionada.data.slice(0,10), assunto: 'Ata de ' + nomeModalidade(contexto, selecionada.modalidade) }),
-        motivador_id: null, confirmar_troca_origem: true, conteudo: { ...s.conteudo, efetivos:undefined, antecedente: undefined, valores: valoresSemOrigem(s.conteudo.valores) }
+        motivador_id: null, confirmar_troca_origem: true, conteudo: { ...s.conteudo, efetivos:undefined, mesa_ata: undefined, comparecimento: undefined, antecedente: undefined, valores: valoresSemOrigem(s.conteudo.valores) }
       }) }))
     }}>
       <option value="">Selecione a reunião</option>
@@ -385,7 +438,52 @@ export function DocumentoForm({ contexto, documento, reuniaoInicial, modeloInici
       return campo.origem === ('nome_' + papel) && (!atual.conteudo.regra_resolucao ||
         origem?.tipo === 'sistema' && origem.cadastro === 'legado')
     })) : []
+  const metadados = definicoes.filter(([id, campo]) => !campo.manual_do_modelo && !manuaisDoModelo.some(([manual]) => manual === id)).flatMap(([id,c]) => {
+    if (c.origem === 'redator_ata' || c.origem === 'deliberacoes_reuniao') return []
+    const valor = valores[id]
+    if (preparando && c.origem !== 'manual') {
+      const origem = origensCampo[c.origem]
+      return <p key={id} className="text-sm"><strong>{c.nome}</strong> · {apresentar({ tipo: 'campo', campo_id: id, apresentacao: 'em_linha' }, valor) || (ehCampoNumeracao(c.origem) ? 'Aguardando número da minuta' : 'A preencher')} <small>({origem})</small></p>
+    }
+    if (preparando && !procedencias[id] && !modelo?.configuracao.obrigatorios_biblioteca?.includes(id)) return []
+    return <EntradaCampo key={id} id={id} campo={c} indicacao={procedencias[id]} obrigatorio={!!modelo?.configuracao.obrigatorios_biblioteca?.includes(id)} valor={valores[id]} alterar={valor => conteudo('valores', { ...v.conteudo.valores, [id]: valor })}/>
+  })
+  const metadadosAta = modelo?.tipo === 'ATA' && !aguardaAnterior && metadados.length > 0 && <section className="space-y-3" aria-label="Metadados da ata">
+    <h3 className="font-semibold">Metadados da ata</h3>{metadados}
+  </section>
+  const escolhaNumero = entrada.conteudo.numeracao_minuta
+  const opcoesMesa = new Map(presencasRegistradas.map(p => [p.pessoa_id, p.retrato.nome]))
+  for (const pessoa of pessoasPresentes) opcoesMesa.set(pessoa.id, pessoa.nome)
+  const painelMesa = modelo?.tipo === 'ATA' && v.reuniao_id && <details className="espaco-grupo">
+    <summary>Presença e mesa</summary>
+    <div id="mesa" tabIndex={-1} className="space-y-3">
+      {reuniao?.instalacao_formal ? <p>A mesa desta assembleia é definida na instalação da sessão.</p> :
+        !opcoesMesa.size && <p>Inclua as pessoas nas listas de comparecentes em Campos manuais para indicar quem presidiu e quem secretariou.</p>}
+      {(['PRESIDENTE', 'SECRETARIO'] as const).map(papel => {
+        const registrados = presencasRegistradas.filter(p => p.papeis.includes(papel))
+        const escolhido = v.conteudo.mesa_ata?.[papel]
+        const valor = escolhido === undefined && registrados.length === 1 ? registrados[0].pessoa_id : escolhido ?? ''
+        return <div key={papel} id={'mesa-' + papel}><Escolha label={papel === 'PRESIDENTE' ? 'Presidente efetivo da mesa' : 'Secretário efetivo da mesa'}
+          value={valor} required={false} disabled={!reuniao || reuniao.instalacao_formal}
+          onChange={id => conteudo('mesa_ata', { ...v.conteudo.mesa_ata, [papel]: id || null })}>
+          <option value="">Selecione entre os presentes</option>
+          {Array.from(opcoesMesa, ([id, nome]) => <option key={id} value={id}>{nome}</option>)}
+        </Escolha></div>
+      })}
+    </div>
+  </details>
+  const rotuloNumero = modelo?.tipo === 'ATA' ? 'Número da ata' : 'Número do documento'
   const dados = <div className="space-y-4">
+    {modelo && !termo && <fieldset id="numero-minuta" className="space-y-2">
+      <label className="grid gap-1 text-sm">{rotuloNumero}
+        <Input type="number" min={1} max={2147483647}
+          readOnly={!!documento?.numero || escolhaNumero?.modo !== 'MANUAL'}
+          value={documento?.numero ?? (escolhaNumero?.modo === 'MANUAL' ? escolhaNumero.numero : resolvida?.numero_previa) ?? ''}
+          onChange={e => conteudo('numeracao_minuta', { modo: 'MANUAL', numero: e.target.value ? Number(e.target.value) : null })}/>
+      </label>
+      {!documento?.numero && <Check label="Assumir número sequencial" checked={escolhaNumero?.modo === 'SEQUENCIAL'}
+        onChange={auto => conteudo('numeracao_minuta', { modo: auto ? 'SEQUENCIAL' : 'MANUAL', numero: auto ? null : resolvida?.numero_previa ?? null })}/>}
+    </fieldset>}
     {(!preparando || modelo) && <>
     {seletorReuniao}
     {seletorRedator}
@@ -396,9 +494,11 @@ export function DocumentoForm({ contexto, documento, reuniaoInicial, modeloInici
         opcoes={pessoas.map(p => ({ id: p.id, nome: p.nome_completo }))}
         onChange={id => editar('vincular_autores', { ...v.vincular_autores, [papel]: id || undefined })} />
     </label>)}
-    {modelo?.tipo === 'ATA' && reuniao && !v.conteudo.efetivos?.local && !reuniao.local_da_sessao &&
-      <p role="status">Local previsto: {reuniao.local_previsto?.nome ?? reuniao.dados.local}. Confirme abaixo onde a reunião ocorreu.</p>}
-    {modelo?.tipo==='ATA' && <CamposEfetivosAta localRegistrado={reuniao?.local_da_sessao?.nome} minimoDeclarado={!reuniao?.dados.modelo_reuniao || reuniao.dados.modelo_reuniao.configuracao.primeira==='Pendente'} valor={v.conteudo.efetivos ?? {}} alterar={valor=>conteudo('efetivos',valor)} conselho={contexto.orgao?.tipo==='CONSELHO'}/>}
+    {modelo?.tipo==='ATA' && <CamposEfetivosAta fuso={contexto.fuso_iana} localRegistrado={localRegistrado}
+      automatico={comparecimento.automatico} definirAutomatico={automatico => conteudo('comparecimento', { ...comparecimento, automatico })}
+      contagem={fontes.conferida ? resolvida?.efetivos : undefined} quorum={fontes.conferida ? resolvida?.quorum_apurado : undefined} minimoDeclarado={!reuniao?.dados.modelo_reuniao || reuniao.dados.modelo_reuniao.configuracao[reuniao.dados.convocacao === 'Segunda' ? 'segunda' : 'primeira']==='Pendente'} valor={{ ...v.conteudo.efetivos, local: v.conteudo.local_conforme_reuniao ? localRegistrado : v.conteudo.efetivos?.local }}
+      alterar={valor => set(atual => ({ ...atual, conteudo: { ...atual.conteudo, efetivos: valor,
+        local_conforme_reuniao: valor.local && valor.local !== localRegistrado ? undefined : true } }))} conselho={contexto.orgao?.tipo==='CONSELHO'}/>}
     {!documento && !novoTermo && modelo && (modelo.tipo === 'ATA' ? contexto.pode_classificar_ata : contexto.pode_consultar_restritos) && <Check label={modelo.tipo === 'ATA' ? 'Ata restrita' : 'Documento restrito'} checked={restrito} onChange={classificarMinuta} />}
     {seletorLivro}
     {termo === 'TERMO_ENCERRAMENTO' && <p>Os totais do encerramento vêm do inventário do livro.</p>}
@@ -414,23 +514,38 @@ export function DocumentoForm({ contexto, documento, reuniaoInicial, modeloInici
       if (tipo === 'NUMERO') return <label key={k} id={'campo-'+k} className="grid gap-1 text-sm">{label}<input className="rounded border p-2" type="number" step="any" value={valor} onChange={e => alterar(e.target.value)} /></label>
       return <div key={k} id={'campo-'+k}><Campo label={label} required={false} type={tipo === 'DATA' ? 'date' : 'text'} value={valor} onChange={alterar} /></div>
     })}
-    {Object.entries(modelo?.configuracao.definicoes ?? {}).map(([id,c]) => {
-      if (c.origem === 'redator_ata' || c.origem === 'deliberacoes_reuniao') return null
-      const valor = valores[id]
-      if (preparando && c.origem !== 'manual') {
-        const origem = origensCampo[c.origem]
-        return <p key={id} className="text-sm"><strong>{c.nome}</strong> · {apresentar({ tipo: 'campo', campo_id: id, apresentacao: 'em_linha' }, valor) || (ehCampoNumeracao(c.origem) ? 'Atribuído no primeiro encaminhamento' : 'A preencher')} <small>({origem})</small></p>
-      }
-      if (preparando && !procedencias[id] && !modelo?.configuracao.obrigatorios_biblioteca?.includes(id)) return null
-      return <EntradaCampo key={id} id={id} campo={c} indicacao={procedencias[id]} obrigatorio={!!modelo?.configuracao.obrigatorios_biblioteca?.includes(id)} valor={valores[id]} alterar={valor => conteudo('valores', { ...v.conteudo.valores, [id]: valor })}/>
-    })}
-    {pendentes.length > 0 && <p className="text-sm">Preencha antes de encaminhar: {pendentes.join(', ')}.</p>}
+    {(modelo?.tipo === 'ATA' || manuaisDoModelo.length > 0) && <section className="space-y-3" aria-label="Campos manuais">
+      <h3 className="font-semibold">Campos manuais</h3>
+      {catalogoPessoas.isError && <p role="alert">Falha ao carregar as pessoas cadastradas. <button type="button" onClick={() => void catalogoPessoas.refetch()}>Tentar novamente</button></p>}
+      {modelo?.tipo === 'ATA' && <ListasComparecentes listas={modelo.configuracao.listas_comparecentes ?? []} valor={comparecimento}
+        pessoas={pessoasCadastradas ?? []} carregando={catalogoPessoas.isFetching} alterar={valor => {
+          const presentes = new Set([...presencasRegistradas.map(p => p.pessoa_id), ...Object.values(valor.listas).flat()])
+          set(atual => {
+            const mesa = atual.conteudo.mesa_ata && { ...atual.conteudo.mesa_ata }
+            for (const papel of ['PRESIDENTE', 'SECRETARIO'] as const) {
+              if (mesa?.[papel] && !presentes.has(mesa[papel])) mesa[papel] = null
+            }
+            return { ...atual, conteudo: { ...atual.conteudo, comparecimento: valor, mesa_ata: mesa } }
+          })
+        }}/>}
+      {manuaisDoModelo.map(([id, campo]) => <EntradaCampo key={id} id={id} campo={campo} valor={valores[id]}
+        pessoas={campo.tipo === 'pessoa_presente' ? pessoasPresentes : pessoasCadastradas}
+        carregandoPessoas={campo.tipo === 'pessoa_presente' ? vinculada.isFetching : campo.tipo === 'pessoa' && catalogoPessoas.isFetching}
+        obrigatorio={!!modelo?.configuracao.obrigatorios_biblioteca?.includes(id)}
+        alterar={valor => conteudo('valores', { ...v.conteudo.valores, [id]: valor })}/>)}
+    </section>}
+    {modelo?.tipo !== 'ATA' && metadados}
     </>}
     </>}
   </div>
-  const painelResolucoes = !preparando && (politicaResolucoes !== 'NAO_PERMITE' || resolucoes.length > 0) && <div id="resolucoes" tabIndex={-1}><EditarResolucoes
+  const painelResolucoes = (!preparando || ataNoEditor) && (politicaResolucoes !== 'NAO_PERMITE' || resolucoes.length > 0) && <div id="resolucoes" tabIndex={-1}><EditarResolucoes
+      inserirNoCorpo={podeInserirResolucao && pagina && !definicoes.some(([id, campo]) => referenciasPagina.has(id) && campo.origem === 'deliberacoes_reuniao')
+        ? r => inserirResolucao.current?.(r) : undefined}
       valor={resolucoes} pauta={reuniao?.itens_pauta} pessoas={pessoasResolucoes} permitido={politicaResolucoes !== 'NAO_PERMITE'}
-      obrigatorio={politicaResolucoes === 'OBRIGATORIO'} alterar={r => editar('resolucoes', r)}
+      obrigatorio={politicaResolucoes === 'OBRIGATORIO'} alterar={r => set(s => {
+        const alteradas = alterarResolucoesNaLateral(s.resolucoes ?? [], s.conteudo.composicao, r)
+        return { ...s, resolucoes: alteradas.registros, conteudo: { ...s.conteudo, composicao: alteradas.pagina } }
+      })}
     /></div>
   const participantesEAtos = !preparando && <div className="space-y-4">
     <fieldset id="arrolados" tabIndex={-1} className="space-y-3"><legend className="font-semibold">Arrolados, responsáveis e signatários</legend><p className="text-sm">Uma pessoa pode exercer vários papéis. Participar não implica assinar. Documente o fundamento de quem assina ou responde pelo documento.</p>
@@ -449,18 +564,33 @@ export function DocumentoForm({ contexto, documento, reuniaoInicial, modeloInici
     <Area label="Fundamento e evidência da retificação" value={evidencia} onChange={setEvidencia} />
     <p>A versão anterior permanece preservada. Documento já expedido gera um novo ato.</p>
   </div>
-  const avisos = <>
+  const pendenciaLeitura = !retificar && resolvida?.pendencia_leitura
+  const destinoMesa = resolvida?.destino_pendencia
+  const revisaoDesatualizada = documento && documento.revisao !== revisaoInicial
+  const conflito = enviar.error instanceof ApiRequestError && enviar.error.statusCode === 409
+  const temAvisos = !!(resolvida || fontes.erro || fontes.pendente || pendentes.length || revisaoDesatualizada || conflito)
+  const avisos = temAvisos && <details className="espaco-grupo" open={!!(pendentes.length || pendenciaLeitura || fontes.erro || revisaoDesatualizada || conflito)}>
+    <summary>Pendências</summary>
+    {pendentes.length > 0 && <p>Campos a preencher antes de encaminhar: {pendentes.join(', ')}.</p>}
+    {pendenciaLeitura && <p role="status">{pendenciaLeitura}</p>}
+    {pendenciaLeitura && painelMesa && destinoMesa && ['mesa', 'mesa-PRESIDENTE', 'mesa-SECRETARIO'].includes(destinoMesa) &&
+      <Button type="button" variant="outline" onClick={() => {
+        const alvo = document.getElementById(destinoMesa)?.querySelector('select')
+        if (alvo) { revelarCampo(alvo); alvo.focus() }
+      }}>Conferir mesa da reunião</Button>}
+    {!pendentes.length && !pendenciaLeitura && !fontes.erro && !fontes.pendente && !revisaoDesatualizada && !conflito && !!resolvida && <p>Nenhuma pendência identificada na prévia.</p>}
     {fontes.erro && <p role="alert">{fontes.negado ? 'A origem está indisponível para esta conta.' : (resolvida ? 'Exibindo a última prévia conhecida. ' : 'Não foi possível atualizar a prévia. ') + fontes.erro.message}
       {' '}<Button type="button" variant="outline" onClick={fontes.conferir}>Consultar novamente</Button></p>}
     {fontes.pendente && <small role="status">Atualizando a prévia…</small>}
     {!!mudancas.length && <details open={!!v.vincular_autores || (!!atual && !atual.conteudo.regra_resolucao) || undefined}><summary>Alterações nos dados de origem ({mudancas.length})</summary>
+      <p>A prévia já usa os novos valores. Salve a minuta para registrá-los.</p>
       <ul>{mudancas.map(([id, campo]) => <li key={id}>{modelo?.configuracao.definicoes?.[id]?.nome} · {formatarValor(atual?.conteudo.valores?.[id])} → {formatarValor(campo)}{campo.origem.tipo === 'sistema' && campo.origem.cadastro === 'legado' && ' · Valor preservado sem vínculo'}</li>)}</ul></details>}
 
     {documento && documento.revisao !== revisaoInicial && <p role="alert">Outra revisão foi salva. Copie as suas alterações antes de recarregar o documento.</p>}
     {sessao && documento && (documento.revisao !== revisaoInicial || enviar.error instanceof ApiRequestError && enviar.error.statusCode === 409) &&
       <Button type="button" variant="outline" onClick={() => window.location.reload()}>Recarregar documento</Button>}
     {preparando && enviar.error instanceof ApiRequestError && enviar.error.statusCode === 409 && <Button type="button" variant="outline" onClick={atualizarModelos}>Atualizar modelos</Button>}
-  </>
+  </details>
   const preparacaoAta = prepararAta && !ataNoEditor ? <div className="surface mx-auto my-6 max-w-2xl space-y-4">
     {selecionarModelo}
     {modelo && <>{seletorReuniao}
@@ -469,14 +599,22 @@ export function DocumentoForm({ contexto, documento, reuniaoInicial, modeloInici
       {seletorLivro}{selecionarAnterior}
       {v.reuniao_id && <><details><summary>Redator da ata (opcional na preparação)</summary>{seletorRedator}</details><Campo label="Assunto" value={v.assunto} onChange={s => editar('assunto', s)}/>
         <Campo label="Data do ato" type="date" value={v.data_documento} onChange={s => editar('data_documento', s)}/>
-        {v.livro_id && <p>Ao confirmar, a ata receberá o próximo número deste livro.</p>}</>}
+        {v.livro_id && <p>O número da minuta será reservado ao encaminhar a ata.</p>}</>}
     </>}
+    {avisos}
   </div> : undefined
+  const salvarMinutaAta = prepararAta || documento?.tipo === 'ATA'
   const acoes = <>
     {preparando && !prepararAta && pagina && !editarPreparacao && <Button type="button" variant="outline" onClick={() => abrirPagina(true)}>Editar página antes de criar</Button>}
-    {avisos}
-    <Salvar pending={reatribuicao.carregando || reatribuicao.aberto || enviar.isPending || upload || imagensPagina.enviando} disabled={!!documento && documento.revisao !== revisaoInicial || !modelo || !documento && modelo?.tipo === 'ATA' && restrito && !contexto.pode_classificar_ata || prepararAta && (!v.reuniao_id || escolherLivro && politica === 'OBRIGATORIO' && !v.livro_id) || !!novoTermo && todasVersoes.length === 0 || modelo?.configuracao.motivador === 'OBRIGATORIO' && !v.motivador_id} error={enviar.error} success={enviar.isSuccess} label={retificar ? 'Criar retificação' : prepararAta ? 'Preparar ata' : !documento && soMinuta ? 'Preparar minuta' : preparando ? 'Criar documento' : 'Salvar documento'} />
-    {menu && <button hidden type="submit" name="salvar-conferir" />}
+    <Salvar pending={reatribuicao.carregando || reatribuicao.aberto || enviar.isPending || upload || imagensPagina.enviando} disabled={!!documento && documento.revisao !== revisaoInicial || !modelo || !documento && modelo?.tipo === 'ATA' && restrito && !contexto.pode_classificar_ata || prepararAta && (!v.reuniao_id || escolherLivro && politica === 'OBRIGATORIO' && !v.livro_id) || !!novoTermo && todasVersoes.length === 0 || modelo?.configuracao.motivador === 'OBRIGATORIO' && !v.motivador_id} error={enviar.error} success={enviar.isSuccess} label={retificar ? 'Criar retificação' : salvarMinutaAta ? 'Salvar minuta da ata' : !documento && soMinuta ? 'Preparar minuta' : preparando ? 'Criar documento' : 'Salvar documento'} />
+    {salvarMinutaAta && aprovarAta && !retificar && <>
+      <Button type="submit" name="aprovar-ata" variant="outline"
+        disabled={conferenciaDesabilitada || !v.assunto.trim() || fontes.pendente || !fontes.conferida || !resolvida || !!resolvida.pendencia_leitura}
+        onClick={e => { if (documento && !exigeGravacao) { e.preventDefault(); aprovarAta(documento.id, documento.revisao) } }}>
+        Aprovar ata
+      </Button>
+    </>}
+    {menu && <button hidden type="submit"  name="salvar-conferir" />}
   </>
   if (fontes.negado || recuperarAcesso) {
     const aviso = <p role="alert">A origem está indisponível para esta conta. <Button type="button" variant="outline" onClick={() => { recuperarAcesso?.(); fontes.conferir() }}>Consultar novamente</Button></p>
@@ -487,7 +625,7 @@ export function DocumentoForm({ contexto, documento, reuniaoInicial, modeloInici
     if (sessao && e.target instanceof HTMLElement) flushSync(() => revelarCampo(e.target as HTMLElement))
   }} onSubmit={e => { e.preventDefault(); if (!upload && !imagensPagina.enviando && modelo) {
     if (documento && documento.revisao !== revisaoInicial || prepararAta && !v.reuniao_id) return
-    aposSalvar.current = (e.nativeEvent as SubmitEvent).submitter?.getAttribute('name') === 'salvar-conferir'
+    aposSalvar.current = (e.nativeEvent as SubmitEvent).submitter?.getAttribute('name') ?? null
     const versao = entrada
     if (retificar && documento?.tipo === 'ATA') {
       void reatribuicao.confirmar(documento.id, reatribuicao_atos => enviar.mutate({ versao, reatribuicao_atos }, { onError: sessao?.falhou }))
@@ -499,12 +637,15 @@ export function DocumentoForm({ contexto, documento, reuniaoInicial, modeloInici
       painel={<>
         {retificar && <details className="espaco-grupo" open><summary>Retificação</summary>{fundamentoRetificacao}</details>}
         <details className="espaco-grupo" open={!documento}><summary>Modelo e documento anterior</summary>{vinculos}</details>
+        {painelMesa}
         {(!preparando || modelo) && <details className="espaco-grupo" open><summary>Dados e campos</summary>{dados}</details>}
         {painelResolucoes && <details className="espaco-grupo"><summary>Deliberações da reunião</summary>{painelResolucoes}</details>}
         {participantesEAtos && <details className="espaco-grupo"><summary>Participantes e anexos</summary>{participantesEAtos}</details>}
         {menu && <details className="espaco-grupo"><summary>Tramitação e assinaturas</summary><div id="conferir-minuta" tabIndex={-1}>{menu}</div></details>}
+        {avisos}
+        {metadadosAta}
       </>}/> :
-      <><h3 className="font-semibold">{retificar ? 'Retificar documento' : documento ? 'Editar documento' : 'Novo documento'}</h3>{folha || editorClassico}{vinculos}{dados}{painelResolucoes}{participantesEAtos}{fundamentoRetificacao}{acoes}</>}
+      <><h3 className="font-semibold">{retificar ? 'Retificar documento' : documento ? 'Editar documento' : 'Novo documento'}</h3>{folha || editorClassico}{vinculos}{dados}{painelMesa}{avisos}{painelResolucoes}{participantesEAtos}{fundamentoRetificacao}{metadadosAta}{acoes}</>}
     {reatribuicao.modal}
   </form>
 }

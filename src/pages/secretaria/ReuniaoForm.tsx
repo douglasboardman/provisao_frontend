@@ -1,3 +1,4 @@
+import { DataHoraIgreja } from './DataHoraIgreja'
 import { PaineisSecretaria } from './PaineisSecretaria'
 import { LocalDaReuniao } from './LocalDaReuniao'
 import { SeletorPessoa } from '../../components/shared/SeletorPessoa'
@@ -9,15 +10,7 @@ import { modalidadesParaContexto, nomeModalidade, secretariaApi, situacoesReunia
 import { Area, Campo, Escolha, Check, Salvar, hoje, CampoPapeis, useComando } from './formulario'
 type LinhaPauta = { id?: string; chave: string; descricao: string; proponente_id: string | null }
 const linhaPauta = (descricao = '', proponente_id: string | null = null, id?: string): LinhaPauta => ({ id, chave: id ?? crypto.randomUUID(), descricao, proponente_id })
-function instanteLocal(valor: string) {
-  if (!valor) return null
-  const deslocamento = -new Date(valor).getTimezoneOffset()
-  const absoluto = Math.abs(deslocamento)
-  const hh = String(Math.floor(absoluto / 60)).padStart(2, '0')
-  const mm = String(absoluto % 60).padStart(2, '0')
-  const dataHora = valor.length === 16 ? valor + ':00' : valor
-  return dataHora + (deslocamento < 0 ? '-' : '+') + hh + ':' + mm
-}
+
 
 type EntradaReuniao = { local_efetivo_id?: string | null; local_id?: string; dados: Omit<DadosReuniao, 'pauta' | 'local' | 'quorum_conferido'> & { local?: string; itens_pauta: { descricao: string; proponente_id: string | null }[] } }
 
@@ -108,7 +101,7 @@ export function ReuniaoForm({ contexto, reuniao, pessoas, pronto, gerarEdital }:
       </Escolha>
       <LocalDaReuniao efetivo reuniao={reuniao} valor={localEfetivo} alterar={selecionarEfetivo} />
       {localEfetivo === 'livre' && <Campo label="Onde a reunião ocorreu" value={v.local_efetivo ?? ''} onChange={s => editar('local_efetivo', s)} />}
-      {(['inicio', 'fim'] as const).map(k => <Campo key={k} label={k === 'inicio' ? 'Abertura efetiva' : 'Encerramento efetivo'} type="datetime-local" required={false} value={v[k] ? (() => { const d = new Date(v[k]!); return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16) })() : ''} onChange={s => editar(k, instanteLocal(s))} />)}
+      {(['inicio', 'fim'] as const).map(k => <DataHoraIgreja key={k} label={k === 'inicio' ? 'Abertura efetiva' : 'Encerramento efetivo'} fuso={contexto.fuso_iana} valor={v[k]} alterar={iso => editar(k, iso)} />)}
     </div>
     <Area label="Competência para os assuntos da pauta" required={false} value={v.competencia} onChange={s => editar('competencia', s)} />
     <fieldset className="space-y-3"><legend className="font-semibold">Presença e mesa</legend>

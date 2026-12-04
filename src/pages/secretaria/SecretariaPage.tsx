@@ -140,7 +140,6 @@ function ContextoConteudo({ identidade, contexto, contextos = [contexto], admin,
   const selecionada = d?.versoes.find(v => v.id === versaoLida) ?? atual
   const lendoAtual = selecionada?.id === atual?.id
   function editar(destino = '') {
-    if (destino === 'mesa' && atual?.reuniao_id) { setForm('reuniao'); return }
     abrirEditor('documentos', docId, destino ? { campo: destino } : undefined)
   }
   const editando = modo === 'institucional' && !!d && (d.estado === 'LEGADA_CONFERIDA'
@@ -206,7 +205,7 @@ function ContextoConteudo({ identidade, contexto, contextos = [contexto], admin,
       {operacoesDocumentais && vinculos.canView && detalhe.data.tipo === 'ATA' && <RegistrosVinculados key={`RegistrosVinculados:${detalhe.data.id}`} id={detalhe.data.id} identidade={identidade} />}
 
       {operacoesDocumentais && selecionada?.congelado_em && detalhe.data.tramitacao?.assinaturas !== false && detalhe.data.estado !== 'LEGADA_CONFERIDA' && assinaturasHabilitadas() && !editando && <AssinaturasDocumento versaoId={selecionada.id} key={`AssinaturasDocumento:${selecionada.id}:${detalhe.data.revisao}`} documento={detalhe.data} contexto={contexto} identidade={identidade} />}
-      {operacoesDocumentais && d && !(local.state?.revisaoSalva > d.revisao) && atual && lendoAtual && d.estado !== 'LEGADA_CONFERIDA' && <TramitacaoDocumento key={d.id+':'+d.revisao} documento={d} contexto={contexto} identidade={identidade} corrigir={editar} retificar={() => setModo('institucional')}/>}
+      {operacoesDocumentais && d && !(local.state?.revisaoSalva > d.revisao) && atual && lendoAtual && d.estado !== 'LEGADA_CONFERIDA' && <TramitacaoDocumento fluxoLeitura={d.tipo === 'ATA' && !!atual.conteudo.numeracao_minuta} key={d.id+':'+d.revisao} documento={d} contexto={contexto} identidade={identidade} corrigir={editar} retificar={() => setModo('institucional')}/>}
       {!contexto.somente_consulta_documental && <HistoricoDocumento key={`HistoricoDocumento:${detalhe.data.id}`} id={detalhe.data.id} identidade={identidade} revisao={detalhe.data.revisao} />}
       </>}
       {lendoAtual && detalhe.data.estado === 'EM_EDICAO' && contexto.pode_preparar && (!detalhe.data.atuacao || detalhe.data.atuacao.criar || detalhe.data.atuacao.preparar) && <Button variant="outline" onClick={() => editando ? setModo(null) : editar()}>{editando ? 'Sair da edição' : 'Editar conteúdo'}</Button>}

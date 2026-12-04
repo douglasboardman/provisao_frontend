@@ -12,7 +12,7 @@ export interface EstiloTrecho {
   fonte?: Fonte
   tamanho_pt?: number
 }
-export type Trecho = EstiloTrecho & ({ tipo: 'texto'; texto: string } | ReferenciaCampo | { tipo: 'referencia_nota'; nota_id: string } | ImagemPaginaV2)
+export type Trecho = EstiloTrecho & ({ tipo: 'texto'; texto: string } | ReferenciaCampo | { tipo: 'referencia_nota'; nota_id: string; campo_ancora_id?: string } | { tipo: 'referencia_resolucao'; referencia_id: string } | ImagemPaginaV2)
 export interface Paragrafo {
   tipo: 'paragrafo'
   alinhamento: Alinhamento
@@ -41,11 +41,30 @@ export function paragrafosPagina(blocos: BlocoPagina[]): Paragrafo[] {
   return blocos.flatMap(b => b.tipo === 'paragrafo' ? [b] : b.tipo === 'lista' ? b.itens.flat() : b.tipo === 'tabela' ? b.linhas.flat(2) : [])
 }
 
+export function idsDeCamposDaPagina(pagina?: PaginaTexto, somenteManuais = false) {
+  const paragrafos = pagina ? paragrafosPagina([...pagina.cabecalho, ...pagina.corpo, ...pagina.rodape]) : []
+  const trechos = [...paragrafos.flatMap(p => p.trechos), ...Object.values(pagina?.notas ?? {}).flatMap(n => n.trechos ?? [])]
+  return new Set(trechos.flatMap(t => t.tipo === 'campo' && (!somenteManuais || t.preenchimento_manual) ? [t.campo_id] : []))
+}
+
+export type TrechoNota = Extract<Trecho, { tipo: 'texto' | 'campo' }>
+export interface NotaPagina { texto: string; trechos?: TrechoNota[] }
+
+export function referenciasNotasPagina(pagina?: PaginaTexto) {
+  return paragrafosPagina(pagina?.corpo ?? []).flatMap(p => p.trechos.flatMap(t => t.tipo === 'referencia_nota' ? [t.nota_id] : []))
+}
+
+export function notasSemAtribuicao(pagina?: PaginaTexto) {
+  const usadas = new Set(referenciasNotasPagina(pagina))
+  return pagina?.ordem_notas?.flatMap((id, i) => usadas.has(id) ? [] : [i + 1]) ?? []
+}
+
 export interface PaginaTexto extends Record<Regiao, BlocoPagina[]> {
   versao_formato: 1 | 2
   pagina: ConfigPagina
   notas_ativas?: boolean
-  notas: Record<string, { texto: string }>
+  ordem_notas?: string[]
+  notas: Record<string, NotaPagina>
 }
 export function novaPagina(texto = ''): PaginaTexto {
   const espaco = () => ({ superior: 0, inferior: 0 })

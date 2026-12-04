@@ -1,7 +1,8 @@
+import { AcoesAprovacaoAta, aprovadaPelosPresentes } from '../AcoesAprovacaoAta'
 import { ConjuntoEditor } from './ConjuntoEditor'
 import { useEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
-import { useBlocker, useLocation, useNavigate, useParams, useSearchParams } from 'react-router'
+import { Navigate, useBlocker, useLocation, useNavigate, useParams, useSearchParams } from 'react-router'
 import { useIsMutating, useQuery } from '@tanstack/react-query'
 import { useAuthStore } from '../../../stores/auth'
 import { Perfil } from '../../../types/enums'
@@ -12,6 +13,7 @@ import { pessoasApi } from '../../../api/pessoas'
 import { Button } from '../../../components/ui/button'
 import { Dialog, DialogContent, DialogTitle } from '../../../components/ui/dialog'
 import { ModeloForm } from '../ModeloForm'
+import { PresencaNoEditor } from './PresencaNoEditor'
 import { DocumentoForm } from '../DocumentoForm'
 import { modelosDeAtaParaReuniao } from '../modelos-ata'
 import { LeituraEstrutura } from '../Compositor'
@@ -179,6 +181,8 @@ function Conteudo({ contexto, identidade, id, entidade, sessao }: {
   const retornoLista = local.state?.estadoOrigem?.retorno ??
     (local.state?.origem?.startsWith('/acervo?') ? local.state.origem.slice('/acervo'.length) : '?contexto=' + encodeURIComponent(contexto.id))
   const ficha = '/acervo/' + encodeURIComponent(contexto.id) + '/documentos/' + encodeURIComponent(id)
+  if (!ler && d && d.estado === 'EM_EDICAO' && aprovadaPelosPresentes(d) && !sessao.alterado.current)
+    return <Navigate replace to={caminhoEditor(contexto.id, entidade, id, { painel: 'tramitacao' })} state={local.state}/>
   if (ler && d) {
     const v = d.versoes.find(r => conferencia ? r.numero === d.versao_atual : r.id === versao)
     if (conferencia && local.state?.revisaoSalva > d.revisao) return <div className="surface space-y-3">
@@ -188,15 +192,15 @@ function Conteudo({ contexto, identidade, id, entidade, sessao }: {
     </div>
     if (!v) return aviso('Versão do documento indisponível.')
     const irParaFicha = (acaoEditor: string) => navegar(ficha, { state: { retorno: retornoLista, acaoEditor } })
-    return <EspacoEditor key={conferencia ? 'tramitacao' : v.id} sessao={sessao} mostrarPainelInicial={conferencia} nome={v.assunto} funcao={'Consultando documento · ' + (numeroDaVersao(d, v))} situacao={estadosDocumento[d.estado]}
+    return <EspacoEditor key={conferencia ? 'tramitacao' : v.id} sessao={sessao} mostrarPainelInicial={conferencia} nome={v.assunto} funcao={'Consultando documento · ' + (numeroDaVersao(d, v))} situacao={d.estado === 'EM_EDICAO' && aprovadaPelosPresentes(d) ? 'Aprovada pelos presentes' : estadosDocumento[d.estado]}
       painel={<>
         {v.congelado_em && <ArtefatosDocumento documento={d} contexto={contexto} identidade={identidade} versaoId={v.id}/>}
         <details className="espaco-grupo" open={!conferencia}><summary>Dados da versão</summary>
           <Metadados contexto={contexto} documento={d} identidade={identidade} versaoId={v.id} camposAdicionais/>
         </details>
         {conferencia && d.estado !== 'LEGADA_CONFERIDA' && <details className="espaco-grupo" open><summary>Tramitação e assinaturas</summary>
-          {v.numero === d.versao_atual && <TramitacaoDocumento key={d.id + ':' + d.revisao} documento={d} contexto={contexto} identidade={identidade}
-            corrigir={campo => campo === 'mesa' && v.reuniao_id ? irParaFicha('mesa') : trocar(caminhoEditor(contexto.id, entidade, id, { campo }))}
+          {v.numero === d.versao_atual && <TramitacaoDocumento fluxoLeitura={d.tipo === 'ATA'} key={d.id + ':' + d.revisao} documento={d} contexto={contexto} identidade={identidade}
+            corrigir={campo => trocar(caminhoEditor(contexto.id, entidade, id, { campo }))}
             retificar={() => irParaFicha('retificar')}/>}
           {!v.congelado_em && <ArtefatosDocumento documento={d} contexto={contexto} identidade={identidade} versaoId={v.id}/>}
           {v.congelado_em && d.tramitacao?.assinaturas !== false && assinaturasHabilitadas() && <AssinaturasDocumento key={v.id + ':' + d.revisao}
@@ -204,7 +208,11 @@ function Conteudo({ contexto, identidade, id, entidade, sessao }: {
         </details>}
       </>}
       acoes={conferencia
-        ? contexto.pode_preparar && (!d.atuacao || d.atuacao.criar || d.atuacao.preparar) && d.estado === 'EM_EDICAO' && <Button onClick={() => trocar(caminhoEditor(contexto.id, entidade, id))}>Retomar edição</Button>
+        ? contexto.pode_preparar && (!d.atuacao || d.atuacao.criar || d.atuacao.preparar) && d.estado === 'EM_EDICAO' && (d.tipo === 'ATA'
+          ? <AcoesAprovacaoAta key={d.id+':'+d.revisao} documento={d} identidade={identidade} abrirLeitura={busca.get('acao') === 'aprovar'}
+              assinaturas={d.tramitacao?.assinaturas !== false && assinaturasHabilitadas()}
+              editar={async () => { await detalhe.refetch(); trocar(caminhoEditor(contexto.id, entidade, id)) }} atualizado={() => { void detalhe.refetch(); trocar(caminhoEditor(contexto.id, entidade, id, { painel: 'tramitacao' })) }}/>
+          : <Button onClick={() => trocar(caminhoEditor(contexto.id, entidade, id))}>Retomar edição</Button>)
         : !contexto.somente_consulta_documental && v.numero === d.versao_atual && d.estado !== 'LEGADA_CONFERIDA' && <Button onClick={() => trocar(caminhoEditor(contexto.id, entidade, id, { painel: 'tramitacao' }))}>Conferir tramitação</Button>}
       previa={d.estado === 'LEGADA_CONFERIDA' ? <article className="doc-sheet"><AtaLegadaLeitura documento={d} versaoId={v.id}/></article> :
         <DocumentoLeitura documento={d} versaoAberta={v.id} mudarVersao={versao => setBusca({ versao }, { replace: true, state: local.state })} menuAtivo={false}/>}/>
@@ -221,13 +229,15 @@ function Conteudo({ contexto, identidade, id, entidade, sessao }: {
   const modeloAta = ataDaReuniao ? modelosDeAtaParaReuniao(modelos.data ?? [], contexto).find(m => m.id === candidato) : undefined
   if (ataDaReuniao && contexto.registro_livro === false && reuniao.data?.mesa_atual_id) return aviso('A redação desta ata está com a mesa da reunião.')
   if (ataDaReuniao && !modeloAta) return aviso('O modelo de ata selecionado está indisponível para esta conta.')
-  return <DocumentoForm recuperarAcesso={recuperarAcesso} reuniaoInicial={reuniao.data} modeloInicial={modeloAta}
+  const formulario = <DocumentoForm recuperarAcesso={recuperarAcesso} reuniaoInicial={reuniao.data} modeloInicial={modeloAta}
     key={[id, salvandoRevisao, reuniaoId, modeloAta?.id].join(':')} contexto={contexto} identidade={identidade} modelos={modelos.data ?? []} documento={d}
     novoTermo={l && finalidade ? { livro: l, finalidade, ...previaTermo.data } : undefined} atualizarModelos={() => void modelos.refetch()} sessao={sessao}
     destino={busca.get('campo') ?? undefined} documentos={documentos.data ?? []} pessoas={pessoas.data ?? []} cargos={cargos.data ?? []}
+    aprovarAta={(doc, revisao) => navegar(caminhoEditor(contexto.id, entidade, doc, { painel: 'tramitacao', acao: 'aprovar' }), { replace: true, state: { ...local.state, revisaoSalva: revisao } })}
     conferir={d ? revisao => navegar(caminhoEditor(contexto.id, entidade, id, { painel: 'tramitacao' }), { replace: true, state: { ...local.state, revisaoSalva: revisao } }) : undefined}
     pronto={async salvo => {
       if (novo) trocar(caminhoEditor(contexto.id, entidade, salvo))
       else { const resultado = await detalhe.refetch(); if (resultado.isSuccess) definirRevisao(n => n + 1) }
     }}/>
+  return d ? <PresencaNoEditor key={d.id} id={d.id}>{formulario}</PresencaNoEditor> : formulario
 }

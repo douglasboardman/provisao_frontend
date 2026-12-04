@@ -1,13 +1,15 @@
-import { useRef, type MouseEventHandler, type ReactNode } from 'react'
+import { useRef, useState, type MouseEventHandler, type ReactNode } from 'react'
 import { Portal as TooltipPortal } from '@radix-ui/react-tooltip'
-import { useQuery } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Eye, FileText, Pencil, type LucideIcon } from 'lucide-react'
 import { useSearchParams } from 'react-router'
 import { AlternarConteudo, dataCivil } from '../../components/shared/Workspace'
 import { Button } from '../../components/ui/button'
+import { ICONES } from '../../lib/icones'
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } from '../../components/ui/dialog'
 import { Input } from '../../components/ui/input'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '../../components/ui/tooltip'
-import { estadosDocumento, numeroDocumento, secretariaApi, type ContextoSecretaria, type ModeloDocumento } from '../../api/secretaria'
+import { estadosDocumento, numeroDocumento, secretariaApi, type ContextoSecretaria, type DocumentoResumo, type ModeloDocumento } from '../../api/secretaria'
 import { useAbrirEditor } from './editor/navegacao'
 import { FichaDocumento } from './FichaDocumento'
 
@@ -37,6 +39,16 @@ export function ListaDocumentos({ contexto, identidade, modelos, abrir, acoes }:
   contexto: ContextoSecretaria; identidade: string; modelos: ModeloDocumento[]; abrir: (id: string, editar?: boolean) => void; acoes?: ReactNode
 }) {
   const [url, navegar] = useSearchParams()
+  const cache = useQueryClient()
+  const [minuta, selecionarMinuta] = useState<DocumentoResumo | null>(null)
+  const excluir = useMutation({
+    mutationFn: (d: DocumentoResumo) => secretariaApi.excluirMinuta(d.id, d.revisao),
+    onSuccess: async () => {
+      selecionarMinuta(null)
+      await cache.invalidateQueries({ queryKey: ['secretaria', identidade] })
+    },
+    onError: () => { void consulta.refetch() },
+  })
   const abrirEditor = useAbrirEditor(contexto.id)
   const ficha = url.get('ficha')
   const mostrarFicha = (id: string) => navegar(anterior => {
@@ -108,7 +120,7 @@ export function ListaDocumentos({ contexto, identidade, modelos, abrir, acoes }:
                 <td data-label="Tipo">{d.tipo === 'ATA' ? 'Ata' : 'Outro'}</td>
                 <td data-label="Modelo">{d.modelo_nome ?? '—'}</td>
                 <td data-label="Assunto">{d.versoes[0]?.assunto} {d.restrito && <small>Restrito</small>}</td>
-                <td data-label="Situação">{d.estado === 'EM_EDICAO' && d.encaminhado_em ? situacoes.ENCAMINHADO : estadosDocumento[d.estado]}</td>
+                <td data-label="Situação">{d.aprovada_pelos_presentes ? 'Aprovada pelos presentes' : d.estado === 'EM_EDICAO' && d.encaminhado_em ? situacoes.ENCAMINHADO : estadosDocumento[d.estado]}</td>
                 <td data-label="Ações">
                   <div className="flex w-max items-center gap-1">
                     <AcaoDocumento rotulo="Visualizar ficha" icone={Eye} onClick={e => {
@@ -118,6 +130,10 @@ export function ListaDocumentos({ contexto, identidade, modelos, abrir, acoes }:
                     <AcaoDocumento rotulo="Abrir documento" icone={FileText} onClick={() => abrir(d.id)} />
                     {contexto.pode_preparar && d.estado === 'EM_EDICAO' &&
                       <AcaoDocumento rotulo="Retomar edição" icone={Pencil} onClick={() => abrir(d.id, true)} />}
+                    {contexto.pode_preparar && d.pode_excluir && <AcaoDocumento rotulo="Excluir minuta" icone={ICONES.excluir} onClick={() => {
+                      excluir.reset()
+                      selecionarMinuta(d)
+                    }} />}
                   </div>
                 </td>
               </tr>)}
@@ -131,6 +147,17 @@ export function ListaDocumentos({ contexto, identidade, modelos, abrir, acoes }:
         <Button size="sm" variant="outline" disabled={!consulta.data?.tem_proxima} onClick={() => alterar({ pagina: String(pagina + 1) })}>Próxima</Button>
       </nav>
     </div>
+    <Dialog open={!!minuta} onOpenChange={aberto => { if (!aberto && !excluir.isPending) selecionarMinuta(null) }}>
+      <DialogContent>
+        <DialogTitle>Excluir minuta?</DialogTitle>
+        <DialogDescription>A minuta “{minuta?.versoes[0]?.assunto}” será removida do acervo.</DialogDescription>
+        {excluir.error && <p role="alert">{excluir.error.message}</p>}
+        <DialogFooter>
+          <Button variant="outline" disabled={excluir.isPending} onClick={() => selecionarMinuta(null)}>Voltar</Button>
+          <Button variant="destructive" disabled={excluir.isPending} onClick={() => minuta && excluir.mutate(minuta)}>Excluir minuta</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
     {ficha && <FichaDocumento id={ficha} contexto={contexto} abrirPrevia={contexto.somente_atas ? undefined : versao => abrirEditor('documentos', ficha, { versao })} identidade={identidade} fechar={() => mostrarFicha('')} origem={origem.current}/>}
   </>
 }

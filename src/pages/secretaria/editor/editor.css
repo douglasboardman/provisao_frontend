@@ -33,6 +33,18 @@
 .pagina-tools button:hover,.pagina-tools button[aria-pressed=true],.pagina-tools button[data-numeracao-ativa=true] { background:#e5dff0 }
 .pagina-tools svg { width:17px;height:17px }
 .pagina-tools select,.margens-editor input { background:white;border:1px solid #d6d1da }
+.pagina-tools-edicao { --pagina-tamanho-ferramenta:2rem }
+.pagina-tools-edicao :is(button,select) { block-size:var(--pagina-tamanho-ferramenta) }
+.pagina-tools-edicao button {
+  display:inline-grid;place-items:center;inline-size:var(--pagina-tamanho-ferramenta);padding:0;
+}
+.pagina-ferramenta-inativa { display:inline-flex }
+.pagina-ferramenta-inativa > :disabled { pointer-events:none }
+.pagina-tools-extras { display:flex;flex-wrap:wrap;align-items:center;gap:inherit;min-inline-size:0;max-inline-size:100% }
+.pagina-tools-divisor { flex:none;inline-size:1px;block-size:1.4rem;margin-inline:4px;background:#d6d1da }
+@media (max-width:800px) {
+  .pagina-tools-edicao { --pagina-tamanho-ferramenta:2.25rem }
+}
 .pagina-navegacao { font-size:.8rem;justify-content:center }
 .pagina-navegacao button:disabled { opacity:.45;cursor:default }
 .margens-painel { display:flex;align-items:start;justify-content:space-between;gap:10px }
@@ -44,7 +56,9 @@
 .margens-mini span { background:#f6ebca;overflow:hidden }
 .margens-mini .corpo { flex:1;background:#dbe9f5 }
 .campo-modelo { background: #e9e2f5; color: #4c3372; border-radius: .2em; padding-inline: .22em; cursor: pointer; }
-.campo-valor.grupo-lista:not(:empty) { display:block; white-space:pre-line; margin-inline-start:1.3em; }
+.campo-manual { background:#fff1bc;color:#4f410e;border-radius:.2em;padding-inline:.22em;cursor:pointer }
+.referencia-resolucao { background:#e8efe3;color:#304429;border-radius:.2em;padding-inline:.22em;cursor:pointer }
+:is(.campo-valor, .campo-manual).grupo-lista:not(:empty) { display:block; white-space:pre-line; margin-inline-start:1.3em; }
 .referencia-nota {font-size:.72em;line-height:0;vertical-align:baseline;position:relative;top:-.45em;cursor:pointer}
 .referencia-nota::before {content:"\2060"}
 .referencia-nota::after {content:attr(data-numero)}
@@ -53,6 +67,11 @@
 .medidor-notas,.notas-da-folha {position:absolute;left:0;right:0}
 .medidor-notas {visibility:hidden;pointer-events:none;top:0}
 .notas-da-folha {bottom:0;background:white}
+.notas-sem-atribuicao {max-height:4cm;overflow:auto;text-align:left;font-size:10pt;line-height:1.35;padding-top:2px}
+.notas-sem-atribuicao::before {content:"";display:block;width:33%;border-top:1px solid #777;margin-bottom:2px}
+.notas-sem-atribuicao p {margin:0}
+.nota-texto,.notas-sem-atribuicao button {text-align:left;white-space:pre-wrap;overflow-wrap:anywhere;color:inherit}
+.nota-editor .ProseMirror {min-height:7.5em;max-height:40dvh;overflow:auto;white-space:pre-wrap;outline:none}
 .pagina-folha:not(.leitura-paginada) .numeros-da-folha {position:absolute;right:calc(100% + .5cm);pointer-events:none;user-select:none}
 .pagina-folha:not(.leitura-paginada) .numeros-da-folha span {position:absolute;right:0;transform:translateY(-50%);font-size:8pt;line-height:1;white-space:nowrap}
 .pagina-regiao.com-notas.sem-espaco .pagina-visor {overflow:auto;clip-path:none}

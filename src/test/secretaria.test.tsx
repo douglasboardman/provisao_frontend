@@ -33,6 +33,8 @@ function respostaFontes(v: VersaoInput): PreviaFontes {
     pendencias: [], apresentacoes: [], impressao: { regra: 1, sha256: 'b'.repeat(64) } }
 }
 beforeEach(() => {
+  vi.spyOn(secretariaApi, 'abrirEditor').mockResolvedValue()
+  vi.spyOn(secretariaApi, 'fecharEditor').mockResolvedValue()
   vi.spyOn(secretariaApi, 'previaFontes').mockImplementation(async (_, v) => respostaFontes(v))
   vi.spyOn(secretariaApi, 'previaPreparacao').mockImplementation(async (_, v) => respostaFontes(v))
   vi.spyOn(orgaosApi, 'relogio').mockResolvedValue({ data_operacional: '2026-12-01', data_utc: '2026-12-01', fuso_iana: 'America/Sao_Paulo', data_no_fuso: '2026-12-01' })
@@ -58,11 +60,17 @@ afterEach(() => { cleanup(); vi.restoreAllMocks() })
 describe('Reuniões na ficha do órgão', () => {
   it('permite confirmar na ata o local da sessão ou declarar outro local', () => {
     const alterar = vi.fn()
-    render(<CamposEfetivosAta valor={{}} alterar={alterar} localRegistrado="Auditório" conselho={false} minimoDeclarado={false}/>)
-    fireEvent.click(screen.getByRole('button', { name: 'Usar local da sessão · Auditório' }))
-    expect(alterar).toHaveBeenLastCalledWith({ local: 'Auditório' })
+    render(<CamposEfetivosAta valor={{}} alterar={alterar} localRegistrado="Auditório" automatico={false} definirAutomatico={vi.fn()} conselho={false} minimoDeclarado={false}/>)
+    const local = screen.getByLabelText('Local efetivo')
+    expect((local as HTMLInputElement).value).toBe('Auditório')
+    expect(local.hasAttribute('readonly')).toBe(true)
+    fireEvent.click(screen.getByRole('button', { name: 'Editar local efetivo' }))
+    expect(document.activeElement).toBe(local)
+    expect(local.hasAttribute('readonly')).toBe(false)
     fireEvent.change(screen.getByLabelText('Local efetivo'), { target: { value: 'Videoconferência' } })
     expect(alterar).toHaveBeenLastCalledWith({ local: 'Videoconferência' })
+    fireEvent.blur(local)
+    expect(local.hasAttribute('readonly')).toBe(true)
   })
   it('cadastra um local nas configurações do Conselho e o oferece nas reuniões de outra unidade', async () => {
     const conselho: ContextoSecretaria = { ...contexto, id: 'conselho', nome: 'Conselho', sigla: '', tipo: 'ORGAO', orgao_id: 'conselho', pode_agendar: false,
@@ -225,6 +233,23 @@ describe('Edição de ata legada por atuação institucional', () => {
 })
 
 describe('E04: interface da secretaria', () => {
+  it('confirma a exclusão de uma minuta e permite repetir após outro redator sair', async () => {
+    const d = { ...documento(), pode_excluir: true }
+    const listar = vi.mocked(secretariaApi.consultarDocumentos).mockResolvedValue({ itens: [d], tem_proxima: false })
+    const excluir = vi.spyOn(secretariaApi, 'excluirMinuta').mockRejectedValueOnce(new Error('Outro usuário está editando esta minuta.'))
+      .mockImplementationOnce(async () => { listar.mockResolvedValue({ itens: [], tem_proxima: false }) })
+    montar()
+    await selecionarContexto()
+    fireEvent.click(await screen.findByRole('button', { name: 'Excluir minuta' }))
+    const modal = await screen.findByRole('dialog', { name: 'Excluir minuta?' })
+    expect(excluir).not.toHaveBeenCalled()
+    fireEvent.click(within(modal).getByRole('button', { name: 'Excluir minuta' }))
+    expect((await within(modal).findByRole('alert')).textContent).toContain('Outro usuário')
+    fireEvent.click(within(modal).getByRole('button', { name: 'Excluir minuta' }))
+    await screen.findByText('Nenhum documento encontrado.')
+    expect(excluir).toHaveBeenLastCalledWith('doc', 1)
+  })
+
   it('mostra a classificação ao mandatário autorizado e preserva a leitura de atas sem consultas aos demais cadastros', async () => {
     vi.mocked(secretariaApi.contextos).mockResolvedValue([{ ...contexto, somente_atas: true, pode_preparar: false, pode_classificar_ata: true }])
     const ata = { ...documento(), tipo: 'ATA' as const }
@@ -377,6 +402,10 @@ describe('E04: interface da secretaria', () => {
   })
   it('reúne as ações e abre a ata no editor com o modelo escolhido e os campos da reunião', async () => {
     const reuniao = { id: 'reuniao-ata', contexto_id: 'ctx', data: '2027-01-10', modalidade: 'AGO' as const, revisao: 1, participantes: [],
+      dados_das_atas: [
+        { documento_id: 'ata-expedida-1', versao: 1, assunto: 'Ata da manhã', campos: [{ id: 'hora', nome: 'Horário informado', valor: '09:30' }] },
+        { documento_id: 'ata-expedida-2', versao: 2, assunto: 'Ata da tarde', campos: [{ id: 'hora', nome: 'Horário informado', valor: '19:30' }] },
+      ],
       dados: { data: '2027-01-10', modalidade: 'AGO' as const, situacao: 'AGENDADA' as const, local: 'Salão', restrito: false, inicio: null, fim: null,
         pauta: 'Visitas', competencia: '', universo_informado: 0, quorum_minimo: 0, quorum_conferido: false, fundamento_quorum: '', resultado: '', participantes: [] } }
     vi.spyOn(secretariaApi, 'reuniao').mockResolvedValue(reuniao)
@@ -398,6 +427,11 @@ describe('E04: interface da secretaria', () => {
     const criar = vi.spyOn(secretariaApi, 'criarDocumento').mockResolvedValue({ id: 'doc' })
     montar(Perfil.COMUM, '/orgaos?orgao=assembleia&secao=reunioes&reuniao=' + reuniao.id)
     const acoes = await screen.findByRole('region', { name: /^Ações$/ })
+    const dadosDaAta = await screen.findByRole('region', { name: 'Dados registrados nas atas' })
+    expect(within(dadosDaAta).getByText('Ata da manhã · Versão 1')).toBeTruthy()
+    expect(within(dadosDaAta).getByText('09:30')).toBeTruthy()
+    expect(within(dadosDaAta).getByText('Ata da tarde · Versão 2')).toBeTruthy()
+    expect(within(dadosDaAta).getByText('19:30')).toBeTruthy()
     expect(screen.getByText('Realização').compareDocumentPosition(acoes) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(within(acoes).getByRole('button', { name: 'Editar reunião' })).toBeTruthy()
     fireEvent.click(within(acoes).getByRole('button', { name: 'Criar ata da reunião' }))
@@ -413,7 +447,7 @@ describe('E04: interface da secretaria', () => {
       modelo_versao_id: ata.id, reuniao_id: reuniao.id, conteudo: expect.objectContaining({ composicao: pagina }),
     }), false, 'criar', false)
     expect(criar).not.toHaveBeenCalled()
-    fireEvent.click(screen.getByRole('button', { name: 'Preparar ata' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Salvar minuta da ata' }))
     await waitFor(() => expect(criar).toHaveBeenCalledWith(expect.objectContaining({ versao: expect.objectContaining({ reuniao_id: reuniao.id, modelo_versao_id: ata.id }) })))
   })
   it('muda de órgão na aba Reuniões e renumera os itens com seus proponentes', async () => {
@@ -472,7 +506,7 @@ describe('E04: interface da secretaria', () => {
     expect((seletor as HTMLInputElement).value).toBe('')
     fireEvent.focus(seletor)
     fireEvent.click(await screen.findByRole('option', { name: 'Pessoa da igreja' }))
-    fireEvent.click(screen.getByRole('button', {name:'Preparar ata'}))
+    fireEvent.click(screen.getByRole('button', {name:'Salvar minuta da ata'}))
     await waitFor(() => expect(criar).toHaveBeenCalledWith(expect.objectContaining({ versao: expect.objectContaining({
       conteudo: expect.objectContaining({ redator_ata: { pessoa_id: 'p', nome: 'Pessoa da igreja' }, arrolados: [] }) }) })))
   })
@@ -683,10 +717,15 @@ describe('E04: interface da secretaria', () => {
     vi.mocked(secretariaApi.modelos).mockResolvedValue([m, edital])
     vi.spyOn(secretariaApi, 'camposBiblioteca').mockResolvedValue(campos)
     montar(Perfil.COMUM, '/acervo/ctx/editor/modelos/m')
-    fireEvent.click(await screen.findByRole('button', { name: 'Inserir campo' }))
+    fireEvent.click(await screen.findByRole('button', { name: /^Inserir campo$/ }))
     fireEvent.change(await screen.findByRole('combobox', { name: 'Pesquisar campo' }), { target: { value: 'pauta' } })
-    expect(screen.getByRole('option', { name: 'Pauta · Campo local do modelo' })).toBeDefined()
+    expect(screen.queryByRole('option', { name: 'Pauta · Campo local do modelo' })).toBeNull()
     expect(screen.getByRole('option', { name: 'Pauta · A receber de Edital de convocação' })).toBeDefined()
+    fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }))
+    fireEvent.click(screen.getByRole('button', { name: /^Inserir campo manual$/ }))
+    const manual = await screen.findByRole('dialog', { name: 'Inserir campo manual' })
+    fireEvent.click(within(manual).getByText('Usar campo manual existente'))
+    expect(within(manual).getByRole('option', { name: /^Pauta$/ })).toBeDefined()
     cleanup()
     vi.mocked(secretariaApi.modelos).mockResolvedValue([{ ...m, estado: 'PUBLICADO', rascunho: null }, edital])
     montar(Perfil.COMUM, '/acervo/ctx/editor/documentos/novo')
@@ -720,7 +759,11 @@ describe('E04: interface da secretaria', () => {
     const recebida = await screen.findByRole('textbox', { name: 'Pauta', description: origem })
     expect(screen.getByRole('textbox', { name: 'Pauta', description: 'Campo local do modelo' })).toHaveProperty('value', 'Dízimos')
     expect(document.querySelector('[data-campo="recebida"]')?.getAttribute('title')).toBe(origem)
-    fireEvent.change(recebida, { target: { value: 'Obras e manutenção' } })
+    expect(recebida).toHaveProperty('readOnly', true)
+    fireEvent.click(screen.getByRole('button', { name: 'Editar Pauta', description: origem }))
+    const editarPauta = await screen.findByRole('dialog', { name: 'Editar Pauta' })
+    fireEvent.change(within(editarPauta).getByRole('textbox', { name: 'Pauta' }), { target: { value: 'Obras e manutenção' } })
+    fireEvent.click(within(editarPauta).getByRole('button', { name: 'Concluir' }))
     expect(document.querySelector('[data-campo="recebida"]')?.getAttribute('data-procedencia')).toBe('Recepcionado · ajustado')
     expect(document.querySelector('[data-campo="local"]')?.getAttribute('data-procedencia')).toBe('Local')
     fireEvent.click(screen.getByRole('button', { name: 'Prévia' }))
@@ -949,6 +992,8 @@ describe('E08: resoluções e atuação', () => {
     montar(Perfil.COMUM, '/acervo/ctx/editor/documentos/doc')
     const teor = await screen.findByLabelText('Teor') as HTMLTextAreaElement
     const alteracoes = await screen.findByText('Alterações nos dados de origem (1)', { selector: 'summary' })
+    expect(alteracoes.closest('aside')).toBeTruthy()
+    expect(alteracoes.closest('footer')).toBeNull()
     const comparacao = within(alteracoes.closest('details')!)
     expect(comparacao.getByText('Sede · Sede antiga → Sede A')).toBeTruthy()
     fireEvent.change(teor, { target: { value: 'Parágrafo ainda em edição' } })
@@ -991,22 +1036,25 @@ describe('E08: resoluções e atuação', () => {
     vi.mocked(secretariaApi.documento).mockResolvedValue(d)
     vi.mocked(secretariaApi.previaFontes).mockImplementation(async (_, entrada) => ({
       ...respostaFontes(entrada), valores: { decisoes: { tipo: 'texto', multiplo: true, ajustado_manualmente: false,
-        origem: { tipo: 'sistema', chave: 'deliberacoes_reuniao' }, valor: (entrada.resolucoes ?? []).map(r => r.assunto + ' — Aprovada') } },
+        origem: { tipo: 'sistema', chave: 'deliberacoes_reuniao' }, valor: (entrada.resolucoes ?? []).map(r => r.texto_deliberado!) } },
     }))
     montar(Perfil.COMUM, '/acervo/ctx/editor/documentos/doc')
     const adicionar = await screen.findByRole('button', { name: 'Adicionar resolução' })
-    fireEvent.click(adicionar)
-    fireEvent.change(screen.getByLabelText('Assunto da resolução'), { target: { value: 'Orçamento' } })
-    fireEvent.click(adicionar)
-    fireEvent.change(screen.getAllByLabelText('Assunto da resolução')[1], { target: { value: 'Obras' } })
+    for (const assunto of ['Orçamento', 'Obras']) {
+      fireEvent.click(adicionar)
+      const modal = within(screen.getByRole('dialog'))
+      fireEvent.change(modal.getByLabelText('Assunto da resolução'), { target: { value: assunto } })
+      fireEvent.change(modal.getByLabelText('Texto deliberado'), { target: { value: assunto + ' aprovado' } })
+      fireEvent.click(modal.getByRole('button', { name: 'Inserir resolução' }))
+    }
     const folha = () => document.querySelector('[data-campo="decisoes"]')?.textContent
-    await waitFor(() => expect(folha()).toBe('Orçamento — Aprovada e Obras — Aprovada'))
+    await waitFor(() => expect(folha()).toBe('Orçamento aprovado e Obras aprovado'))
     fireEvent.click(screen.getAllByRole('button', { name: 'Mover para cima' })[1])
-    await waitFor(() => expect(folha()).toBe('Obras — Aprovada e Orçamento — Aprovada'))
+    await waitFor(() => expect(folha()).toBe('Obras aprovado e Orçamento aprovado'))
     fireEvent.click(screen.getAllByRole('button', { name: 'Retirar resolução' })[0])
-    await waitFor(() => expect(folha()).toBe('Orçamento — Aprovada'))
+    await waitFor(() => expect(folha()).toBe('Orçamento aprovado'))
     fireEvent.click(screen.getByRole('button', { name: 'Prévia' }))
-    expect(screen.getByRole('region', { name: 'Corpo' }).textContent).toContain('Orçamento — Aprovada')
+    expect(screen.getByRole('region', { name: 'Corpo' }).textContent).toContain('Orçamento aprovado')
   })
 
   it('salva uma resolução rejeitada com apuração secreta e autoria vazia', async () => {
@@ -1019,11 +1067,13 @@ describe('E08: resoluções e atuação', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Adicionar resolução' }))
     fireEvent.change(screen.getByLabelText('Assunto da resolução'), { target: { value: 'Relatório mensal' } })
     fireEvent.change(screen.getByLabelText('Resultado da resolução'), { target: { value: 'REJEITADA' } })
-    fireEvent.change(screen.getByLabelText('Texto proposto'), { target: { value: 'Texto submetido' } })
+    fireEvent.change(screen.getByLabelText('Texto deliberado'), { target: { value: 'O relatório foi rejeitado.' } })
+    fireEvent.click(screen.getByText('Votação, apuração e eficácia'))
     fireEvent.click(screen.getByLabelText('Votação secreta'))
     fireEvent.change(screen.getByLabelText('Contrários'), { target: { value: '4' } })
     expect(screen.getByText('Sem proponente informado')).toBeTruthy()
     expect(screen.queryByLabelText('Registrar eficácia da decisão')).toBeNull()
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Inserir resolução' }))
     fireEvent.click(screen.getByRole('button', { name: 'Salvar documento' }))
     await waitFor(() => expect(editar).toHaveBeenCalledWith('doc', expect.objectContaining({
       versao: expect.objectContaining({ resolucoes: [expect.objectContaining({

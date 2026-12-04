@@ -368,7 +368,7 @@ export function HistoricoMembresiaDialog({
         mudForm.setValue("motivacao_evento", "");
       }
     }
-  }, [mudMotivacoes]);
+  }, [mudMotivacoes, mudForm]);
 
   return (
     <>

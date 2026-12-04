@@ -1,21 +1,24 @@
+import { DataHoraIgreja } from './DataHoraIgreja'
 import { ConferirDecisao, useConferenciaDecisao } from './ConferenciaDecisao'
 import { origensDoDocumento } from './procedenciaCampos'
 import { usePreviaDinamica } from './AtualizarFontes'
 import { AlternarConteudo } from '../../components/shared/Workspace'
-import { useEffect, useLayoutEffect, useMemo, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { useSearchParams } from 'react-router'
 import { ApiRequestError } from '../../api/client'
 import { minhaAssembleia, type Presente, type SessaoAssembleia } from '../../api/minha-assembleia'
 import { Button } from '../../components/ui/button'
 import { Campo, Area, Check, Escolha } from './formulario'
-import { EditorPagina } from './editor/EditorPagina'
+import { PresencaNoEditor } from './editor/PresencaNoEditor'
+import { EditorPagina, type InsercaoResolucao } from './editor/EditorPagina'
 import { AssinaturasClassicas, Compositor, LeituraEstrutura, textoComCampos } from './Compositor'
 import { EntradaCampo } from './ValoresCampos'
 import { EditarResolucoes } from './ResolucoesDocumento'
 import { dadosLeitura } from './editor/dadosLeitura'
-import { preencherPagina } from '../../api/pagina'
-import { deliberacoesNaPagina, textosDeliberacoes } from './deliberacoes'
+import { alterarResolucoesNaLateral, incluirResolucaoNoTexto, resolucoesAtivas } from './resolucoesNoTexto'
+import { idsDeCamposDaPagina, preencherPagina } from '../../api/pagina'
+import { deliberacoesNaPagina, preencherDeliberacoes, textosDeliberacoes } from './deliberacoes'
 
 export default function MinhaAssembleia() {
   const [params, setParams] = useSearchParams()
@@ -164,6 +167,7 @@ function Trabalho({
       ocupado(false)
     }
   }
+  const redator = <Redator acessoPerdido={acessoPerdido} negarPrevia={negarPrevia} s={s} salvar={salvar} mudou={() => marcar(true)} />
   return (
     <>
       {!bloqueado && <>
@@ -203,7 +207,9 @@ function Trabalho({
         {aba === 'presencas' ? (
           !bloqueado && <Presencas s={s} salvar={salvar} mudou={() => marcar(true)} />
         ) : aba === 'ata' ? (
-          <Redator acessoPerdido={acessoPerdido} negarPrevia={negarPrevia} s={s} salvar={salvar} mudou={() => marcar(true)} />
+          !s.encaminhada && !acessoPerdido
+            ? <PresencaNoEditor id={s.acesso} assembleia>{redator}</PresencaNoEditor>
+            : redator
         ) : (
           !bloqueado && <Decisao s={s} salvar={salvar} ler={() => navegar('ata')} />
         )}
@@ -338,13 +344,16 @@ function Presencas({ s, salvar, mudou }: Props) {
 }
 
 function Redator({ s, salvar, mudou, acessoPerdido, negarPrevia }: Props & { acessoPerdido: boolean; negarPrevia: (valor: boolean) => void }) {
-  const [pagina, paginar] = useState(s.composicao),
-    [estrutura, estruturar] = useState(s.estrutura),
-    [teor, redigir] = useState(s.teor),
-    [rs, resolver] = useState(s.resolucoes)
+  const inserirResolucao = useRef<InsercaoResolucao>(null)
+  const pessoasResolucoes = s.pessoas.filter(p => p.arrolado).map(p => ({ ...p, podePropor: p.presente && p.pode_propor }))
+  const [{ pagina, registros }, atualizarDocumento] = useState({ pagina: s.composicao, registros: s.resolucoes })
+  const [estrutura, estruturar] = useState(s.estrutura), [teor, redigir] = useState(s.teor)
+  const rs = useMemo(() => resolucoesAtivas(registros, pagina), [registros, pagina])
+  const semReferencia = rs.filter(r => !r.referencia_texto_id)
   const [valores, preencher] = useState(s.valores ?? {}),
     [campos, definirCampos] = useState(s.campos)
   const [previa, visualizar] = useState(s.encaminhada)
+  const idsDeCampos = useMemo(() => idsDeCamposDaPagina(pagina), [pagina])
   const leitura = s.encaminhada || previa
   const imagemUrl = (id: string) => minhaAssembleia.arquivo(s.acesso, id) + '&visualizacao=imagem'
   const nomes = new Map(s.pessoas.map((p) => [p.id, p.nome]))
@@ -363,6 +372,7 @@ function Redator({ s, salvar, mudou, acessoPerdido, negarPrevia }: Props & { ace
   if (acessoPerdido) return null
   if (fontes.negado) return <p role="alert">Acesso à prévia indisponível. <Button onClick={fontes.conferir}>Consultar novamente</Button></p>
   const dinamicos = { ...s.valores, ...fontes.previa?.valores, ...edicao.manuais }
+  if (!s.encaminhada) preencherDeliberacoes(dinamicos, s.definicoes, rs)
   const nomeDocumental = (id: string) => arrolados?.[id]?.nome ?? nomes.get(id) ?? ''
   const leituraDocumental = leitura ? dadosLeitura(s.signatarios, rs, nomeDocumental,
     id => arrolados?.[id]?.cargos ?? s.signatarios.find(p => p.pessoa_id === id)?.cargos ?? [], undefined, campos) : undefined
@@ -391,18 +401,22 @@ function Redator({ s, salvar, mudou, acessoPerdido, negarPrevia }: Props & { ace
       <div className="grid min-w-0 items-start gap-4 xl:grid-cols-[minmax(0,1fr)_22rem]">
         <div className="min-w-0 overflow-auto">
           {pagina ? (
-            <EditorPagina
+            <EditorPagina aoSalvar={() => { if (!s.encaminhada) void salvar('salvar', edicao) }}
               dadosLeitura={leituraDocumental}
               margensConcilio={s.margens_concilio}
               valor={leitura ? preencherPagina(pagina, campos, s.tipos_campos) : pagina}
               alterar={
                 leitura
                   ? undefined
-                  : (v) => {
+                  : (v, nova) => {
                       mudou()
-                      paginar(v)
+                      atualizarDocumento(a => ({ pagina: v, registros: nova ? incluirResolucaoNoTexto(a.registros, nova) : a.registros }))
                     }
               }
+              resolucoes={!leitura && s.politica !== 'NAO_PERMITE' ? { registros, pauta: s.pauta, pessoas: pessoasResolucoes, inserir: inserirResolucao, editar: r => {
+                mudou()
+                atualizarDocumento(a => ({ ...a, registros: a.registros.map(item => item.referencia_texto_id === r.referencia_texto_id ? r : item) }))
+              } } : undefined}
               valores={dinamicos}
               procedencias={origensDoDocumento({}, dinamicos, undefined, false, false)}
               definicoes={s.definicoes}
@@ -451,11 +465,11 @@ function Redator({ s, salvar, mudou, acessoPerdido, negarPrevia }: Props & { ace
           {leitura &&
             pagina?.versao_formato !== 2 &&
             !deliberacoesNaPagina(pagina, dinamicos) &&
-            rs.length > 0 && (
+            semReferencia.length > 0 && (
               <section>
                 <h3 className="font-semibold">Deliberações</h3>
                 <ol className="list-decimal pl-5">
-                  {textosDeliberacoes(rs, nomeDocumental).map((texto, i) => (
+                  {textosDeliberacoes(semReferencia).map((texto, i) => (
                     <li key={i}>{texto}</li>
                   ))}
                 </ol>
@@ -468,26 +482,26 @@ function Redator({ s, salvar, mudou, acessoPerdido, negarPrevia }: Props & { ace
                 <EditarResolucoes
                   valor={rs}
                   pauta={s.pauta}
-                  pessoas={s.pessoas
-                    .filter((p) => p.arrolado)
-                    .map((p) => ({ ...p, podePropor: p.presente && p.pode_propor }))}
+                  pessoas={pessoasResolucoes}
+                  inserirNoCorpo={pagina && !deliberacoesNaPagina(pagina, dinamicos) ? r => inserirResolucao.current?.(r) : undefined}
                   permitido={s.politica !== 'NAO_PERMITE'}
                   obrigatorio={s.politica === 'OBRIGATORIO'}
                   alterar={(v) => {
                     mudou()
-                    resolver(v)
+                    atualizarDocumento(a => alterarResolucoesNaLateral(a.registros, a.pagina, v))
                   }}
                 />
               </details>
               <details>
                 <summary>Campos da ata</summary>
                 {Object.entries(s.definicoes ?? {})
-                  .filter(([id, d]) => d.origem === 'manual' && valores[id]?.origem.tipo !== 'documento_anterior')
+                  .filter(([id, d]) => d.origem === 'manual' && (!d.manual_do_modelo || idsDeCampos.has(id)) && valores[id]?.origem.tipo !== 'documento_anterior')
                   .map(([id, campo]) => (
                     <EntradaCampo
                       key={id}
                       id={id}
                       campo={campo}
+                      pessoas={s.pessoas.filter(p => p.presente)}
                       valor={valores[id]}
                       obrigatorio={false}
                       alterar={(v) => {
@@ -545,7 +559,7 @@ function Decisao({ s, salvar, ler }: Omit<Props, 'mudou'> & { ler: () => void })
           className="space-y-3"
           onSubmit={(e) => {
             e.preventDefault()
-            void salvar('leitura', { local,presentes:Number(presentes),fim: s.fim ?? (agora ? new Date() : new Date(fim)).toISOString() })
+            void salvar('leitura', { local,presentes:Number(presentes),fim: s.fim ?? (agora ? new Date().toISOString() : fim) })
           }}
         >
           <p>
@@ -557,12 +571,8 @@ function Decisao({ s, salvar, ler }: Omit<Props, 'mudou'> & { ler: () => void })
             <>
               <Check label="Usar o horário atual como encerramento" checked={agora} onChange={usarAgora} />
               {!agora && (
-                <Campo
-                  label="Encerramento da reunião (hora local)"
-                  type="datetime-local"
-                  value={fim}
-                  onChange={definir}
-                />
+                <DataHoraIgreja label="Encerramento da reunião" required
+                  valor={fim} fuso={s.fuso_iana} alterar={iso => definir(iso ?? '')}/>
               )}
             </>
           )}

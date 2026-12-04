@@ -2,7 +2,7 @@ import type { Paragrafo } from '../api/pagina'
 import type { Valores } from '../api/campos'
 import { carregar, serializar } from '../pages/secretaria/editor/texto'
 import { afterEach, expect, it, vi } from 'vitest'
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { ModeloForm } from '../pages/secretaria/ModeloForm'
 import { secretariaApi, type ContextoSecretaria } from '../api/secretaria'
@@ -73,7 +73,12 @@ it('salva o mesmo rascunho e só publica quando o secretário escolhe publicar',
     expect(pronto).not.toHaveBeenCalled()
     expect((screen.getByRole('button', { name: 'Publicar modelo' }) as HTMLButtonElement).disabled).toBe(true)
     fireEvent.click(screen.getByRole('tab', { name: 'Regras' }))
-    fireEvent.click((await screen.findAllByLabelText('Presidente'))[0])
+    const criacao = screen.getByRole('group', { name: 'Quem pode criar este documento?' })
+    fireEvent.click(await within(criacao).findByRole('checkbox', { name: 'Presidente' }))
+    expect((screen.getByRole('button', { name: 'Publicar modelo' }) as HTMLButtonElement).disabled).toBe(true)
+    fireEvent.click(screen.getByText(/^Assinantes obrigatórios \(/, { selector: 'summary' }))
+    const assinaturas = screen.getByRole('group', { name: 'Assinantes obrigatórios' })
+    fireEvent.click(within(assinaturas).getByRole('checkbox', { name: 'Presidente' }))
     await waitFor(() => expect((screen.getByRole('button', { name: 'Publicar modelo' }) as HTMLButtonElement).disabled).toBe(false))
     fireEvent.click(screen.getByRole('button', { name: 'Publicar modelo' }))
     await waitFor(() => expect(pronto).toHaveBeenCalledOnce())

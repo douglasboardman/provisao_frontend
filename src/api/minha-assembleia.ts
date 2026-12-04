@@ -7,6 +7,7 @@ import type { PaginaTexto } from './pagina'
 export type Presente = { direito_voto?: boolean | null; id: string; nome: string; presente: boolean; arrolado: boolean; pode_propor: boolean }
 type ArroladosDocumentais = Record<string, { nome: string; cargos: string[] }>
 export interface SessaoAssembleia {
+  fuso_iana?: string
   acesso: string
   versao: string
   revisao: number
@@ -65,6 +66,8 @@ export const minhaAssembleia = {
   pessoas: (id: string, busca: string) =>
     apiClient.get<{ id: string; nome: string; direito_voto?: boolean | null }[]>(rota(id, '/pessoas') + '&busca=' + encodeURIComponent(busca)),
   conferencia: (id: string, revisao: number, revisao_reuniao: number) => apiClient.post<PreviaDecisao>(rota(id, '/conferencia'), { revisao, revisao_reuniao }),
+  abrirEditor: (id: string, aba: string) => apiClient.put<void>(rota(id, '/editor/' + aba)),
+  fecharEditor: (id: string, aba: string) => apiClient.delete<void>(rota(id, '/editor/' + aba), true),
   previa: (id: string, dados: unknown) => apiClient.post<{ valores: Valores; arrolados: ArroladosDocumentais }>(rota(id, '/previa'), dados),
   gravar: (id: string, acao: string, dados: unknown) => apiClient.post(rota(id, '/' + acao), dados),
   arquivo: (id: string, arquivo: string) =>

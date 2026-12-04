@@ -16,6 +16,7 @@ export interface Signatario {
   } | null
 }
 export interface Expedicao {
+  pode_operar_coleta?: boolean
   versao_id: string
   modalidade: ModalidadeAssinatura
   estado: EstadoExpedicao

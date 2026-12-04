@@ -1,4 +1,7 @@
-export const tiposCampo = { texto: 'Texto', numero: 'Número', data: 'Data', sim_nao: 'Sim ou não' }
+export const tiposCampoManual = { texto: 'Texto', horario: 'Horário', pessoa_presente: 'Pessoa presente', pessoa: 'Pessoa' } as const
+export type TipoCampoManual = keyof typeof tiposCampoManual
+export const tiposCampoBiblioteca = { texto: 'Texto', numero: 'Número', data: 'Data', sim_nao: 'Sim ou não' }
+export const tiposCampo = { ...tiposCampoBiblioteca, ...tiposCampoManual }
 export const camposEndereco = {
   endereco_logradouro: 'Logradouro do local da reunião',
   endereco_numero: 'Número do local da reunião',
@@ -15,6 +18,9 @@ export const camposDataHoraReuniao = {
   horario_inicio_reuniao_por_extenso: 'Horário de início da reunião por extenso',
   horario_encerramento_reuniao: 'Horário de encerramento da reunião',
   horario_encerramento_reuniao_por_extenso: 'Horário de encerramento da reunião por extenso',
+  data_encerramento_reuniao: 'Data efetiva de encerramento da reunião',
+  data_encerramento_reuniao_por_extenso: 'Data efetiva de encerramento da reunião por extenso',
+  data_reuniao_por_extenso: 'Data da reunião por extenso',
   dia_reuniao_por_extenso: 'Dia da reunião por extenso',
   mes_reuniao_por_extenso: 'Mês da reunião por extenso',
   ano_reuniao_por_extenso: 'Ano da reunião por extenso',
@@ -53,13 +59,13 @@ export const origensCampo = {
   nome_presidente_mesa: 'Presidente efetivo da mesa',
   nome_secretario_mesa: 'Secretário eleito da mesa',
  redator_ata: 'Redator da ata', numero_documento: 'Número do documento', numero_documento_por_extenso: 'Número do documento por extenso', ...camposEndereco, ...camposDataHoraReuniao, manual: 'Preenchimento manual', igreja: 'Nome da igreja', assunto: 'Assunto', data_documento: 'Data do documento', local_reuniao: 'Local da reunião', deliberacoes_reuniao: 'Deliberações da reunião', pauta_reuniao: 'Itens da reunião vinculada', presentes: 'Presentes na reunião' }
-export interface DefinicaoCampo { mapeamento?: { cadastro: string; propriedade: string; transformacao: string | null } | null; nome: string; tipo: keyof typeof tiposCampo; origem: keyof typeof origensCampo; multiplo: boolean }
+export interface DefinicaoCampo { mapeamento?: { cadastro: string; propriedade: string; transformacao: string | null } | null; nome: string; tipo: keyof typeof tiposCampo; origem: keyof typeof origensCampo; multiplo: boolean; manual_do_modelo?: true }
 export interface CampoIgreja extends DefinicaoCampo { id: string; codigo: string | null; ativo: boolean; revisao: number }
-export type Apresentacao = 'individual' | 'em_linha' | 'lista_numerada' | 'lista_marcadores'
-export interface ReferenciaCampo { tipo: 'campo'; campo_id: string; apresentacao: Apresentacao; indice?: number }
+export type Apresentacao = 'individual' | 'em_linha' | 'em_linha_numerada' | 'lista_numerada' | 'lista_marcadores'
+export interface ReferenciaCampo { preenchimento_manual?: true; tipo: 'campo'; campo_id: string; apresentacao: Apresentacao; indice?: number }
 export type ItemCampo = string | number | boolean
 export type OrigemLocal = 'cadastro_previsto' | 'texto_previsto' | 'registro_efetivo' | 'texto_efetivo' | 'registro_historico'
-export interface ValorCampo { tipo: DefinicaoCampo['tipo']; multiplo: boolean; valor: ItemCampo | ItemCampo[] | null; origem: { tipo: 'manual' | 'sistema'; chave?: string; cadastro?: string; origem_data?: 'prevista' | 'efetiva'; origem_local?: OrigemLocal; registro_id?: string; revisao?: number; atualizado_em?: string } | { tipo: 'documento_anterior'; versao_id: string; campo_id: string }; ajustado_manualmente: boolean }
+export interface ValorCampo { tipo: DefinicaoCampo['tipo']; multiplo: boolean; valor: ItemCampo | ItemCampo[] | null; origem: { tipo: 'manual' | 'sistema'; pessoa_id?: string; chave?: string; cadastro?: string; origem_data?: 'prevista' | 'efetiva'; origem_local?: OrigemLocal; registro_id?: string; revisao?: number; atualizado_em?: string } | { tipo: 'documento_anterior'; versao_id: string; campo_id: string }; ajustado_manualmente: boolean }
 export type Valores = Record<string, ValorCampo>
 export function amostra(d: DefinicaoCampo, quantidade = 3, contexto?: ContextoDocumental): ValorCampo {
   const exemploContexto = valorDoContexto(d.origem, contexto ?? { nome: 'Conselho', sigla: 'CON', por_extenso: 'Conselho da Igreja Exemplo' })
@@ -67,8 +73,13 @@ export function amostra(d: DefinicaoCampo, quantidade = 3, contexto?: ContextoDo
   const exemploData = {
     horario_inicio_reuniao: '19:30', horario_inicio_reuniao_por_extenso: 'dezenove horas e trinta minutos',
     horario_encerramento_reuniao: '22:01', horario_encerramento_reuniao_por_extenso: 'vinte e duas horas e um minuto',
-    dia_reuniao_por_extenso: 'vinte e dois', mes_reuniao_por_extenso: 'novembro', ano_reuniao_por_extenso: 'dois mil e vinte e seis' }
-  const itens = { texto: d.origem === 'deliberacoes_reuniao' ? ['Reforma do salão — Aprovada', 'Calendário de visitas — Aprovada', 'Compra de equipamento — Adiada'] : d.origem === 'numero_documento_por_extenso' ? ['doze'] : ehCampoDataHoraReuniao(d.origem) ? [exemploData[d.origem]] : ['Ana','Bruno','Carla'], data: ['2026-11-22','2026-11-23','2026-11-24'], numero: d.origem === 'numero_documento' ? [12] : [1,2,3], sim_nao: [true,false,true] }[d.tipo]
+    data_encerramento_reuniao: '2026-11-23',
+    data_encerramento_reuniao_por_extenso: 'vinte e três de novembro de dois mil e vinte e seis',
+    data_reuniao_por_extenso: 'vinte e dois de novembro de dois mil e vinte e seis',
+    dia_reuniao_por_extenso: 'vinte e dois', mes_reuniao_por_extenso: 'novembro', ano_reuniao_por_extenso: 'dois mil e vinte e seis',
+  }
+  const itens = { texto: d.origem === 'deliberacoes_reuniao' ? ['Reforma do salão — Aprovada', 'Calendário de visitas — Aprovada', 'Compra de equipamento — Adiada'] : d.origem === 'numero_documento_por_extenso' ? ['doze'] : ehCampoDataHoraReuniao(d.origem) ? [exemploData[d.origem]] : ['Ana','Bruno','Carla'], data: d.origem === 'data_encerramento_reuniao' ? [exemploData[d.origem]] : ['2026-11-22','2026-11-23','2026-11-24'], numero: d.origem === 'numero_documento' ? [12] : [1,2,3], sim_nao: [true,false,true],
+    horario: ['19:30'], pessoa: ['Ana Souza'], pessoa_presente: ['Ana Souza'] }[d.tipo]
   return { tipo: d.tipo, multiplo: d.multiplo, valor: d.multiplo ? itens.slice(0, quantidade) : itens[0], origem: { tipo: 'manual' }, ajustado_manualmente: false }
 }
 export function apresentar(c: ReferenciaCampo, v?: ValorCampo) {
@@ -76,6 +87,7 @@ export function apresentar(c: ReferenciaCampo, v?: ValorCampo) {
   const itens = (Array.isArray(v.valor) ? v.valor : [v.valor]).map(x => v.tipo === 'data' ? String(x).split('-').reverse().join('/') : typeof x === 'number' ? x.toLocaleString('pt-BR', { maximumFractionDigits: 15 }) : typeof x === 'boolean' ? (x ? 'Sim' : 'Não') : x.trim())
   if (c.apresentacao === 'individual') return itens[c.indice ?? 0] ?? ''
   const preenchidos = itens.filter(Boolean)
+  if (c.apresentacao === 'em_linha_numerada') return preenchidos.map((item, i) => (i + 1) + ') ' + item).join('; ')
   if (c.apresentacao === 'em_linha') return preenchidos.length < 2 ? preenchidos.join('') : preenchidos.slice(0,-1).join(', ') + ' e ' + preenchidos[preenchidos.length-1]
   return preenchidos.map((x,i) => (c.apresentacao === 'lista_numerada' ? (i+1) + '. ' : '• ') + x).join('\n')
 }

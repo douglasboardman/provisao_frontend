@@ -16,6 +16,7 @@ export function dadosLeitura(
   finalidade: string | undefined,
   campos: Record<string, string>,
   numeroVisivel?: number | null,
+  apenasDeliberado = true,
 ): DadosLeitura {
   const nomes = (ids: string[]) =>
     ids
@@ -35,6 +36,8 @@ export function dadosLeitura(
     resolucoes: [...resolucoes]
       .sort((a, b) => a.ordem - b.ordem)
       .map((r) => ({
+        somente_deliberado: apenasDeliberado,
+        referencia_texto_id: r.referencia_texto_id,
         ordem: r.ordem,
         assunto: r.assunto,
         proposta: r.texto_proposta,

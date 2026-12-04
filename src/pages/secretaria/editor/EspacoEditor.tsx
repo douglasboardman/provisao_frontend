@@ -31,7 +31,9 @@ export function EspacoEditor({ sessao, funcao, nome, situacao, alterado = false,
   const lateral = useRef<HTMLElement>(null)
   const botaoDados = useRef<HTMLButtonElement>(null)
   const emPreparacao = Boolean(preparacao)
+  const temAcoes = Boolean(acoes)
   const folha = useRef<HTMLElement>(null)
+  const rodape = useRef<HTMLElement>(null)
   const rolagem = useRef(0)
   function alternarPrevia(abrir: boolean) {
     if (abrir === visualizar) return
@@ -42,6 +44,24 @@ export function EspacoEditor({ sessao, funcao, nome, situacao, alterado = false,
   useLayoutEffect(() => {
     if (folha.current) folha.current.scrollTop = visualizar ? 0 : rolagem.current
   }, [visualizar])
+  useLayoutEffect(() => {
+    if (typeof ResizeObserver === 'undefined') return
+    const elementos = [folha.current, lateral.current, rodape.current]
+    function ajustarRecuo(elemento: HTMLElement) {
+      // Quando a barra ocupa espaço no layout, ela faz parte do recuo lateral.
+      const largura = elemento.offsetWidth - elemento.clientWidth
+      elemento.style.setProperty('--espaco-barra', `${largura}px`)
+    }
+    const observador = new ResizeObserver(entradas => {
+      for (const { target } of entradas) ajustarRecuo(target as HTMLElement)
+    })
+    for (const elemento of elementos) {
+      if (!elemento) continue
+      ajustarRecuo(elemento)
+      observador.observe(elemento)
+    }
+    return () => observador.disconnect()
+  }, [emPreparacao, temAcoes])
   const alteracaoPendente = sessao.alterado
   useLayoutEffect(() => {
     alteracaoPendente.current = alterado
@@ -74,7 +94,7 @@ export function EspacoEditor({ sessao, funcao, nome, situacao, alterado = false,
         opcoes={[{ id: 'editar', nome: 'Editar' }, { id: 'previa', nome: 'Prévia' }] as const} />}
       {!preparacao && <Button ref={botaoDados} type="button" variant="outline" aria-controls="editor-dados" aria-expanded={aberto} onClick={alternarPainel}><PanelRight/>Dados</Button>}
     </div>
-    {preparacao ? <section className="espaco-trabalho block overflow-auto"><div className="min-w-0 flex-1 overflow-auto px-4">{preparacao}</div></section> :
+    {preparacao ? <section ref={folha} className="espaco-trabalho espaco-preparacao"><div className="espaco-preparacao-conteudo">{preparacao}</div></section> :
     <div className="espaco-trabalho" data-aberto={aberto}>
       <section ref={folha} inert={compacto && aberto} tabIndex={-1} className="espaco-folha" aria-label="Página de trabalho">
         {editor && <div hidden={visualizar}><PainelImagem.Provider value={painelImagem}>{editor}</PainelImagem.Provider></div>}
@@ -89,6 +109,6 @@ export function EspacoEditor({ sessao, funcao, nome, situacao, alterado = false,
         {painel}
       </aside>
     </div>}
-    {acoes && <footer className="espaco-acoes" aria-label="Ações do editor">{acoes}</footer>}
+    {acoes && <footer ref={rodape} className="espaco-acoes" aria-label="Ações do editor">{acoes}</footer>}
   </main>
 }

@@ -1,9 +1,9 @@
 import type { Node } from 'prosemirror-model'
 import { EditorState } from 'prosemirror-state'
 
-// Rótulos de campos, notas e URLs de imagens dependem dos dados externos à página.
+// Rótulos de campos e URLs de imagens dependem dos dados externos à página.
 const atributosCalculados: Record<string, string[]> = {
-  campo: ['rotulo', 'modelo'], nota: ['texto'], imagem: ['src'], imagemAncorada: ['src'],
+  campo: ['rotulo', 'modelo', 'manual'], referenciaResolucao: ['rotulo'], imagem: ['src'], imagemAncorada: ['src'],
 }
 
 export function sincronizarRegiao(estado: EditorState, documento: Node) {

@@ -6,6 +6,7 @@ import { apiClient } from './client'
 export type PoliticaDocumento = 'NAO_PERMITE' | 'OPCIONAL' | 'OBRIGATORIO'
 export type TipoCampo = 'TEXTO' | 'DATA' | 'NUMERO' | 'SIM_NAO'
 export interface ContextoSecretaria {
+  fuso_iana?: string
   registro_livro?: boolean
   por_extenso?: string
   editor_pagina?: boolean
@@ -21,6 +22,11 @@ export interface ImpressaoDocumental { regra: 1; sha256: string }
 export interface ConferenciaDecisao { sha256: string; partes: { signatarios: string; anexos: string; livro: string } }
 export interface PreviaDecisao { conferencia: ConferenciaDecisao; numero: string; pdf: string; anexos: { nome: string; sha256: string }[] }
 export interface PreviaFontes {
+  destino_pendencia?: string
+  pendencia_leitura?: string | null
+  numero_previa?: number | null
+  efetivos?: EfetivosAta
+  quorum_apurado?: { minimo: number; atingido: boolean } | null
   data_efetiva_reuniao?: string
   html?: string
   campos_texto: Record<string, string>
@@ -33,10 +39,14 @@ export interface PreviaFontes {
   planejamento_origem?: string
 }
 export interface PreviaOrigem { antecedente: Antecedente; valores: Valores }
-export interface RegraAtuacao { criar: string[]; preparar: string[]; assinar: string[]; substituicao_assinatura?: { titular: string; substituto: string } }
+export interface RegraAtuacao { criar: string[]; preparar: string[]; assinar: string[]; assinar_opcional?: string[]; substituicao_assinatura?: { titular: string; substituto: string } }
 export interface PermissoesModelo { criar: boolean; preparar: boolean; sem_pessoa_vinculada?: boolean }
 export interface PapelModelo { id: string; nome: string; codigo: string }
+export interface ListaComparecentes { id: string; nome: string }
+export const listaGeral: ListaComparecentes = { id: 'geral', nome: 'Lista geral de comparecentes' }
+export interface ComparecimentoAta { automatico: boolean; listas: Record<string, string[]>; nomes?: Record<string, string> }
 export interface ConfiguracaoModelo {
+  listas_comparecentes?: ListaComparecentes[]
   origem_visual?: { aplicacao_id: string; versao_id: string; nome?: string; numero?: number }
   assinaturas_reuniao?: 'CARGOS' | 'MESA' | 'PRESENTES'
   vinculo_reuniao?: PoliticaDocumento
@@ -85,7 +95,7 @@ export interface ModeloReuniao { id: string; finalidade: string; revisao: number
 export interface EfetivosAta {
   minimo_declarado?: number
   inicio?: string; fim?: string; local?: string; presentes?: number; habilitados_presentes?: number; universo?: number | null
-  pastores_presentes?: number; regentes_presentes?: number; regentes_exercicio?: number
+  membros_presentes?: number; pastores_presentes?: number; regentes_presentes?: number; regentes_exercicio?: number
 }
 export interface DadosReuniao {
   modelo_reuniao_id?: string; modelo_reuniao?: Omit<ModeloReuniao,'id'>; primeira_reuniao_id?: string | null
@@ -107,6 +117,7 @@ export interface LocalDocumental {
   nome: string; endereco: (EnderecoLocal & { descritivo: string }) | null; origem: OrigemLocal; registro_id: string | null; revisao?: number
 }
 export interface ReuniaoSecretaria {
+  dados_das_atas?: { documento_id: string; versao: number; assunto: string; campos: { id: string; nome: string; valor: string }[] }[]
   local_previsto?: LocalDocumental
   local_da_sessao?: LocalDocumental | null
   instalacao_formal?: boolean
@@ -135,6 +146,7 @@ export const rotulosApuracao = {
 } as const
 export type ResultadoResolucao = keyof typeof resultadosResolucao
 export interface ResolucaoInput {
+  referencia_texto_id?: string
   item_pauta_id?: string | null
   ordem: number; assunto: string; texto_proposta: string | null; texto_deliberado: string | null
   resultado: ResultadoResolucao; eficaz: boolean; data_efeito: string | null; votacao_secreta: boolean
@@ -172,7 +184,7 @@ export interface PreviaAbertura {
   presidente: { pessoa_id: string; nome: string } | null
   pendencias: string[]
 }
-export interface VersaoInput { vincular_autores?: { preparador?: string; convocante?: string }; atualizar_fontes?: string; confirmar_troca_origem?: boolean; confirmar_troca_livro?: boolean; resolucoes?: ResolucaoInput[]; modelo_versao_id: string; livro_id?: string | null; reuniao_id: string | null; motivador_id: string | null; assunto: string; data_documento: string; conteudo: { autores_origem?: { preparador: string | null; convocante: string | null }; regra_resolucao?: 1; efetivos?: EfetivosAta; planejamento_origem?: string; redator_ata?: { pessoa_id: string; nome?: string } | null; antecedente?: Antecedente; valores?: Valores; teor: string; campos: Record<string, string>; arrolados: Arrolado[]; anexos: { arquivo_id: string; nome: string }[]; estrutura?: EstruturaDocumento; composicao?: PaginaTexto } }
+export interface VersaoInput { vincular_autores?: { preparador?: string; convocante?: string }; atualizar_fontes?: string; confirmar_troca_origem?: boolean; confirmar_troca_livro?: boolean; resolucoes?: ResolucaoInput[]; modelo_versao_id: string; livro_id?: string | null; reuniao_id: string | null; motivador_id: string | null; assunto: string; data_documento: string; conteudo: { numeracao_minuta?: { modo: 'MANUAL' | 'SEQUENCIAL'; numero: number | null }; autores_origem?: { preparador: string | null; convocante: string | null }; regra_resolucao?: 1; local_conforme_reuniao?: true; mesa_ata?: Partial<Record<'PRESIDENTE' | 'SECRETARIO', string | null>>; comparecimento?: ComparecimentoAta; efetivos?: EfetivosAta; planejamento_origem?: string; redator_ata?: { pessoa_id: string; nome?: string } | null; antecedente?: Antecedente; valores?: Valores; teor: string; campos: Record<string, string>; arrolados: Arrolado[]; anexos: { arquivo_id: string; nome: string }[]; estrutura?: EstruturaDocumento; composicao?: PaginaTexto } }
 export interface ReuniaoLegada {
   data: string | null; local: string | null; modalidade: DadosReuniao['modalidade'] | null
   inicio: string | null; fim: string | null; pauta: string | null
@@ -192,12 +204,12 @@ export interface DocumentoVersao extends Omit<VersaoInput, 'resolucoes' | 'model
   id: string; numero: number; revisao_conteudo: number; congelado_em: string | null; retifica_versao_id: string | null; modelo: ModeloVersao | null
   modelo_versao_id: string | null; numero_original?: string | null; folhas_legadas?: string | null
   evidencias?: { fuso_iana: string; via_final: boolean; manifesto: boolean; digitalizacao: boolean }
-  fonte_congelada: { fuso_iana?: string; titulo_modelo?: string; revisao_transcricao?: { versao_anterior_id: string; revisada_em: string; operador: string }; impressao?: ImpressaoDocumental; reuniao?: ReuniaoSecretaria | null; igreja?: { nome: string }; contexto: { nome: string }; numero: string | null; registro_livro?: Pick<RegistroLivro, 'ordem' | 'posicao_inicio' | 'posicao_fim' | 'numero_visivel_inicio'> & { numero_livro: number; serie_livro: string }; arrolados?: { pessoa_id: string; retrato: { nome: string; cargo: { nome: string } | null; cargos?: { id: string; nome: string }[] } }[]; legado?: { autoridade: string; evidencia: string; conferido_em: string; operador: string; arquivo_id: string; sha256: string; reuniao: ReuniaoLegada } } | null
-  arrolados: (Arrolado & { retrato: { nome: string; fundamento?: string; cargo: { nome: string } | null; cargos?: { id: string; nome: string }[] } })[]
+  fonte_congelada: { resolucoes_somente_deliberado?: boolean; fuso_iana?: string; titulo_modelo?: string; revisao_transcricao?: { versao_anterior_id: string; revisada_em: string; operador: string }; impressao?: ImpressaoDocumental; reuniao?: ReuniaoSecretaria | null; igreja?: { nome: string }; contexto: { nome: string }; numero: string | null; registro_livro?: Pick<RegistroLivro, 'ordem' | 'posicao_inicio' | 'posicao_fim' | 'numero_visivel_inicio'> & { numero_livro: number; serie_livro: string }; arrolados?: { pessoa_id: string; retrato: { nome: string; titulo_institucional?: string; cargo: { nome: string } | null; cargos?: { id: string; nome: string }[] } }[]; legado?: { autoridade: string; evidencia: string; conferido_em: string; operador: string; arquivo_id: string; sha256: string; reuniao: ReuniaoLegada } } | null
+  arrolados: (Arrolado & { retrato: { nome: string; titulo_institucional?: string; fundamento?: string; cargo: { nome: string } | null; cargos?: { id: string; nome: string }[] } })[]
   anexos: { arquivo_id: string; nome: string; arquivo: { sha256: string; tamanho: number } }[]
   deliberacoes: { impressao_conferida?: string | null; mesa?: { ordem: number; presidente_nome: string; secretario_nome: string } | null; resultado: string; data: string; autoridade: string; evidencia: string; revisao_conteudo: number }[]
 }
-export interface DocumentoResumo { numero_formatado?: string | null; criado_em?: string; identificacao_livro?: string | null; modelo_nome?: string | null; id: string; revisao: number; estado: 'EM_EDICAO' | 'APROVADO' | 'EXPEDIDO' | 'CANCELADO' | 'ANULADO' | 'LEGADA_CONFERIDA'; versao_atual: number; restrito: boolean; tipo: string; numero: number | null; ano: number | null; sigla: string | null; encaminhado_em: string | null; versoes: { id: string; numero: number; assunto: string; data_documento: string; numero_original?: string | null }[] }
+export interface DocumentoResumo { aprovada_pelos_presentes?: boolean; pode_excluir?: boolean; numero_formatado?: string | null; criado_em?: string; identificacao_livro?: string | null; modelo_nome?: string | null; id: string; revisao: number; estado: 'EM_EDICAO' | 'APROVADO' | 'EXPEDIDO' | 'CANCELADO' | 'ANULADO' | 'LEGADA_CONFERIDA'; versao_atual: number; restrito: boolean; tipo: string; numero: number | null; ano: number | null; sigla: string | null; encaminhado_em: string | null; versoes: { id: string; numero: number; assunto: string; data_documento: string; numero_original?: string | null }[] }
 export const estadosDocumento: Record<DocumentoResumo['estado'], string> = {
   EM_EDICAO: 'Em edição', APROVADO: 'Aprovado', EXPEDIDO: 'Expedido', CANCELADO: 'Cancelado', ANULADO: 'Anulado',
   LEGADA_CONFERIDA: 'Ata legada conferida',
@@ -310,6 +322,8 @@ export const secretariaApi = {
   medirLivro: (id: string, revisao: number) => apiClient.post<ArtefatoDocumento>(`${base}/documentos/${id}/medicao-livro`, { revisao }),
   papeisModelo: (c: string) => apiClient.get<PapelModelo[]>(`${base}/contextos/${c}/papeis-modelo`),
   pessoasDoContexto: (c: string) => apiClient.get<{ id: string; nome_completo: string }[]>(`${base}/contextos/${c}/pessoas`),
+  pessoasParaCampos: (contexto: string, versao: string) =>
+    apiClient.get<{ id: string; nome_completo: string }[]>(`${base}/contextos/${contexto}/modelos/${versao}/pessoas-para-campos`),
   cargos: (c: string) => apiClient.get<{ id: string; nome: string }[]>(`${base}/contextos/${c}/cargos`),
   contextos: () => apiClient.get<ContextoSecretaria[]>(`${base}/contextos`),
   competencias: () => apiClient.get<CompetenciaSecretaria[]>(`${base}/competencias`),
@@ -347,6 +361,9 @@ export const secretariaApi = {
   extrairTeorLegado: (d: { contexto_id: string; arquivo_id: string }) => apiClient.post<{ teor: string }>(`${base}/atas-legadas/teor`, d),
   vincularLivroLegado: (id: string, d: { idempotencia: string; revisao: number; livro_id: string | null; folhas: string | null; autoridade: string; evidencia: string }) =>
     apiClient.post<ResultadoSecretaria>(`${base}/atas-legadas/${id}/livro`, d),
+  abrirEditor: (id: string, aba: string) => apiClient.put<void>(`${base}/documentos/${id}/editor/${aba}`),
+  fecharEditor: (id: string, aba: string) => apiClient.delete<void>(`${base}/documentos/${id}/editor/${aba}`, true),
+  excluirMinuta: (id: string, revisao: number) => apiClient.delete<void>(`${base}/documentos/${id}?revisao=${revisao}`),
   editarDocumento: (id: string, d: unknown) => apiClient.patch<ResultadoSecretaria>(`${base}/documentos/${id}`, d),
   comando: (id: string, acao: string, d: unknown) => apiClient.post<ResultadoSecretaria>(`${base}/documentos/${id}/${acao}`, d),
   logoParaDocumento: async (signal: AbortSignal) => {

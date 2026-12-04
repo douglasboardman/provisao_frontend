@@ -1,3 +1,4 @@
+import { ConfigurarListas } from './ListasComparecentes'
 import { AplicarConjunto } from './AplicarConjunto'
 import { restaurarRegioes, retratoRegioes } from './editor/aplicacaoConjunto'
 import type { ConfiguracaoModelo } from '../../api/secretaria'
@@ -9,14 +10,14 @@ import { PaineisSecretaria, type AbaSecretaria } from './PaineisSecretaria'
 import { flushSync } from 'react-dom'
 import { distinguirHomonimos, origensPrevistas } from './procedenciaCampos'
 import { Margens } from './editor/Margens'
-import { EncadeamentoModelo } from './EncadeamentoModelo'
+import { EncadeamentoModelo, FontesDeCamposModelo } from './EncadeamentoModelo'
 import { useBiblioteca } from './BibliotecaCampos'
-import { amostra } from '../../api/campos'
+import { amostra, type DefinicaoCampo } from '../../api/campos'
 import type { Trecho } from '../../api/pagina'
 import { useImagensPagina } from './editor/useImagensPagina'
 import { EditorPagina } from './editor/EditorPagina'
 import { converterModelo } from '../../api/converter-modelo'
-import { novaPagina, paragrafosPagina } from '../../api/pagina'
+import { idsDeCamposDaPagina, notasSemAtribuicao, novaPagina, paragrafosPagina } from '../../api/pagina'
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { secretariaApi, finalidadeTermo, livrosHabilitados, politicaLivro, type ContextoSecretaria, type ModeloDocumento, type PoliticaDocumento, type EstruturaDocumento, type TipoCampo } from '../../api/secretaria'
 import { Campo, Escolha, Check, Salvar, codigos, useComando } from './formulario'
@@ -63,12 +64,13 @@ export function ModeloForm({ contexto, modelo, modelos = [], cargos, pronto, aoS
   const [configurarPagina, abrirConfiguracao] = useState(false)
   const [vinculo, setVinculo] = useState<PoliticaDocumento | undefined>(anterior?.configuracao.vinculo_reuniao)
   const politicaReuniao = tipo === 'ATA' ? 'OBRIGATORIO' : vinculo ?? (finalidade === 'CONVOCACAO' ? 'OBRIGATORIO' : 'NAO_PERMITE')
+  const [listas, definirListas] = useState(anterior?.configuracao.listas_comparecentes ?? [])
   const [assinaturasReuniao, setAssinaturasReuniao] = useState(anterior?.configuracao.assinaturas_reuniao ?? 'CARGOS')
   const [resolucoes, setResolucoes] = useState<PoliticaDocumento>(anterior?.configuracao.resolucoes ?? 'OPCIONAL')
   const [livro, setLivro] = useState<PoliticaDocumento>(anterior ? politicaLivro(anterior.configuracao) : 'NAO_PERMITE')
   const [campos, setCampos] = useState(anterior?.configuracao.campos_obrigatorios.join(', ') ?? '')
   const opcoesAtuacao = useQuery({ queryKey: ['secretaria','papeis-modelo',contexto.id], queryFn: () => secretariaApi.papeisModelo(contexto.id), gcTime: 0 })
-  const [atuacao, setAtuacao] = useState(anterior?.configuracao.atuacao ?? { criar: [], preparar: [], assinar: [] })
+  const [atuacao, setAtuacao] = useState(anterior?.configuracao.atuacao ?? { criar: [], preparar: [], assinar: [], assinar_opcional: [] })
   const [papeis, setPapeis] = useState(anterior?.configuracao.papeis_obrigatorios.join(', ') ?? '')
   const [exigidos, setExigidos] = useState(anterior?.configuracao.cargos_obrigatorios ?? [])
   const [pagina, setPagina] = useState(anterior ? anterior.configuracao.composicao_padrao : contexto.editor_pagina !== false ? novaPagina() : undefined)
@@ -86,9 +88,19 @@ export function ModeloForm({ contexto, modelo, modelos = [], cargos, pronto, aoS
     setRevisaoRegioes(n => n + 1); setDesfazer(undefined); setConfirmarDesfazer(false)
   }
   const b = useBiblioteca()
-  const definicoes = useMemo(() => ({ ...anterior?.configuracao.definicoes, ...Object.fromEntries((b.data ?? []).map(c => [c.id,c])), ...definicoesAplicadas }), [anterior, b.data, definicoesAplicadas])
+  const [camposManuais, definirManuais] = useState<Record<string, DefinicaoCampo>>(() => Object.fromEntries(
+    Object.entries(anterior?.configuracao.definicoes ?? {}).filter(([id, campo]) => campo.manual_do_modelo && !anterior?.configuracao.listas_comparecentes?.some(l => l.id === id))))
+  const tipoPessoaManual = tipo === 'ATA' ? 'pessoa_presente' : 'pessoa'
+  const definicoes = useMemo(() => ({
+    ...Object.fromEntries(Object.entries(anterior?.configuracao.definicoes ?? {}).filter(([id]) => !anterior?.configuracao.listas_comparecentes?.some(l => l.id === id))),
+    ...Object.fromEntries((b.data ?? []).map(c => [c.id,c])),
+    ...definicoesAplicadas,
+    ...(tipo === 'ATA' && Object.fromEntries<DefinicaoCampo>(listas.map(l => [l.id, { nome: l.nome, tipo: 'texto', multiplo: true, origem: 'manual', manual_do_modelo: true }]))),
+    ...Object.fromEntries<DefinicaoCampo>(Object.entries(camposManuais).map(([id, campo]) => [id,
+      campo.tipo === 'pessoa_presente' || campo.tipo === 'pessoa' ? { ...campo, tipo: tipoPessoaManual } : campo])),
+  }), [anterior, b.data, definicoesAplicadas, camposManuais, tipoPessoaManual, tipo, listas])
   const procedencias = distinguirHomonimos(origensPrevistas(antecedentes, modelos), definicoes)
-  const usados = useMemo(() => [...new Set(paragrafosPagina([...(pagina?.cabecalho ?? []), ...(pagina?.corpo ?? []), ...(pagina?.rodape ?? [])]).flatMap(p => p.trechos.flatMap(t => t.tipo === 'campo' ? [t.campo_id] : [])))], [pagina])
+  const usados = useMemo(() => [...idsDeCamposDaPagina(pagina)], [pagina])
   const valoresPrevia = useMemo(() => Object.fromEntries(usados.filter(id => definicoes[id]).map(id => [id, amostra(definicoes[id], 3, contexto)])), [usados, definicoes, contexto])
   const [obrigatorios, exigir] = useState<string[]>(anterior?.configuracao.obrigatorios_biblioteca ?? [])
   const camposModelo = [...new Set([...usados, ...obrigatorios])]
@@ -118,8 +130,8 @@ export function ModeloForm({ contexto, modelo, modelos = [], cargos, pronto, aoS
     } finally { setEnviandoImagem(false) }
   }
   const [tiposCampos, setTiposCampos] = useState<Record<string, TipoCampo>>(anterior?.configuracao.tipos_campos ?? {})
-  const configuracaoAtual: ConfiguracaoModelo = { atuacao, ...(tipo === 'ATA' && { assinaturas_reuniao: assinaturasReuniao }), vinculo_reuniao: politicaReuniao, perfil: codigos(perfil)[0], contexto: contexto.tipo, tipos_orgao: anterior?.configuracao.tipos_orgao ?? (contexto.tipo === 'ORGAO' && contexto.orgao ? [contexto.orgao.tipo] : []), constituicoes: anterior?.configuracao.constituicoes ?? (contexto.tipo === 'ORGAO' && contexto.orgao ? [contexto.orgao.constituicao] : []), motivador, antecedentes: antecedentes.map(r => ({ ...r, campos: Object.fromEntries(Object.entries(r.campos).filter(([id]) => camposModelo.includes(id) && definicoes[id]?.origem === 'manual')) })), resolucoes, registro_livro: !finalidadeTermo(finalidade) && livro === 'OBRIGATORIO', ...(livrosHabilitados() || anterior?.configuracao.registro_em_livro ? { registro_em_livro: finalidadeTermo(finalidade) ? 'NAO_PERMITE' : livro } : {}), campos_obrigatorios: codigos(campos), obrigatorios_biblioteca: obrigatorios, papeis_obrigatorios: codigos(papeis), cargos_obrigatorios: exigidos, tipos_campos: tiposCampos, ...(pagina ? { composicao_padrao: pagina } : estrutura ? { estrutura_padrao: estrutura } : {}), definicoes: Object.fromEntries(camposModelo.filter(id => definicoes[id]).map(id => { const { nome, tipo, multiplo, origem, mapeamento } = definicoes[id]; return [id, { nome, tipo, multiplo, origem, ...(mapeamento !== undefined ? { mapeamento } : {}) }] })), ...(origemVisual ? { origem_visual: origemVisual } : {}) }
-  const conteudoAtual = JSON.stringify([nome, tipo, finalidade, perfil, motivador, antecedentes, politicaReuniao, assinaturasReuniao, resolucoes, livro, campos, papeis, exigidos, atuacao, pagina, obrigatorios, estrutura, tiposCampos, origemVisual, definicoesAplicadas])
+  const configuracaoAtual: ConfiguracaoModelo = { atuacao, ...(tipo === 'ATA' && { assinaturas_reuniao: assinaturasReuniao, ...(listas.length && { listas_comparecentes: listas }) }), vinculo_reuniao: politicaReuniao, perfil: codigos(perfil)[0], contexto: contexto.tipo, tipos_orgao: anterior?.configuracao.tipos_orgao ?? (contexto.tipo === 'ORGAO' && contexto.orgao ? [contexto.orgao.tipo] : []), constituicoes: anterior?.configuracao.constituicoes ?? (contexto.tipo === 'ORGAO' && contexto.orgao ? [contexto.orgao.constituicao] : []), motivador, antecedentes: antecedentes.map(r => ({ ...r, campos: Object.fromEntries(Object.entries(r.campos).filter(([id]) => camposModelo.includes(id) && definicoes[id]?.origem === 'manual' && !listas.some(l => l.id === id))) })), resolucoes, registro_livro: !finalidadeTermo(finalidade) && livro === 'OBRIGATORIO', ...(livrosHabilitados() || anterior?.configuracao.registro_em_livro ? { registro_em_livro: finalidadeTermo(finalidade) ? 'NAO_PERMITE' : livro } : {}), campos_obrigatorios: codigos(campos), obrigatorios_biblioteca: obrigatorios, papeis_obrigatorios: codigos(papeis), cargos_obrigatorios: exigidos, tipos_campos: tiposCampos, ...(pagina ? { composicao_padrao: pagina } : estrutura ? { estrutura_padrao: estrutura } : {}), definicoes: Object.fromEntries(camposModelo.filter(id => definicoes[id]).map(id => { const { nome, tipo, multiplo, origem, mapeamento, manual_do_modelo } = definicoes[id]; return [id, { nome, tipo, multiplo, origem, ...(mapeamento !== undefined ? { mapeamento } : {}), ...(manual_do_modelo && { manual_do_modelo }) }] })), ...(origemVisual ? { origem_visual: origemVisual } : {}) }
+  const conteudoAtual = JSON.stringify([nome, tipo, listas, finalidade, perfil, motivador, antecedentes, politicaReuniao, assinaturasReuniao, resolucoes, livro, campos, papeis, exigidos, atuacao, pagina, obrigatorios, estrutura, tiposCampos, origemVisual, definicoesAplicadas, camposModelo.flatMap(id => definicoes[id]?.manual_do_modelo ? [[id, definicoes[id]]] : [])])
   const [avisoAte, definirAvisoAte] = useState(() => confirmarSalvoAte > Date.now() ? confirmarSalvoAte : 0)
   useEffect(() => {
     if (!avisoAte) return
@@ -198,27 +210,30 @@ export function ModeloForm({ contexto, modelo, modelos = [], cargos, pronto, aoS
       </Escolha>
     </div>
     </div> },
-    { id: 'encadeamento', nome: 'Encadeamento', conteudo: (
-    <EncadeamentoModelo modelos={modelos.filter(m => m.id !== cadastro?.id)} destinos={Object.fromEntries(camposModelo.filter(id => definicoes[id]).map(id => [id,definicoes[id]]))} regras={antecedentes} alterar={definirAntecedentes} politica={motivador} definirPolitica={setMotivador}/>
-    ) },
+    { id: 'encadeamento', nome: 'Encadeamento', conteudo: <div className="space-y-4">
+      <FontesDeCamposModelo biblioteca={b.data} usados={camposModelo} ata={tipo === 'ATA'}/>
+      {tipo !== 'ATA' && <Politica titulo="Vínculo com reunião" valor={politicaReuniao} alterar={setVinculo}/>}
+      <EncadeamentoModelo modelos={modelos.filter(m => m.id !== cadastro?.id)} destinos={Object.fromEntries(camposModelo.filter(id => definicoes[id] && !listas.some(l => l.id === id)).map(id => [id,definicoes[id]]))} regras={antecedentes} alterar={definirAntecedentes} politica={motivador} definirPolitica={setMotivador}/>
+    </div> },
     { id: 'regras', nome: 'Regras', manter: true, conteudo: <div className="space-y-5">
+      {tipo === 'ATA' && <Escolha label="Regra de assinatura da ata" value={assinaturasReuniao} onChange={v => setAssinaturasReuniao(v as typeof assinaturasReuniao)}>
+        <option value="CARGOS">Assinantes obrigatórios por cargo</option>
+        <option value="MESA">Presidente e secretário da mesa</option>
+        <option value="PRESENTES">Todos os presentes na reunião</option>
+      </Escolha>}
+      {tipo === 'ATA' && <ConfigurarListas emUso={usados} listas={listas} alterar={definirListas}/>}
       <RegrasAtuacaoModelo regra={atuacao} alterar={setAtuacao} opcoes={opcoesAtuacao.data ?? []} finalidade={finalidade} assembleia={contexto.tipo === 'ASSEMBLEIA_GERAL'}/>
       {opcoesAtuacao.isError && <p role="alert">Falha ao carregar os cargos. <button type="button" onClick={() => void opcoesAtuacao.refetch()}>Tentar novamente</button></p>}
       <CamposObrigatoriosModelo procedencias={procedencias} ids={obrigatorios} codigosAntigos={codigos(campos)} definicoes={definicoes}
         incluir={id => exigir(atuais => [...new Set([...atuais, id])])} remover={id => exigir(atuais => atuais.filter(k => k !== id))}
         removerCodigo={codigo => setCampos(codigos(campos).filter(k => k !== codigo).join(', '))}/>
       <section className="grid gap-4 rounded-lg border p-3 text-sm lg:grid-cols-3" aria-label="Vínculos do documento">
-        <div>{tipo !== 'ATA' && <Politica titulo="Vínculo com reunião" valor={politicaReuniao} alterar={setVinculo}/>}<Politica titulo="Documento motivador" valor={motivador} alterar={setMotivador} desabilitarNao={!!antecedentes.length}/>
+        <div><Politica titulo="Documento motivador" valor={motivador} alterar={setMotivador} desabilitarNao={!!antecedentes.length}/>
           {!!antecedentes.length && <p className="mt-1 text-muted-foreground">Há modelos anteriores vinculados na aba Encadeamento.</p>}</div>
         <Politica titulo="Resoluções" valor={resolucoes} alterar={setResolucoes}/>
         {finalidadeTermo(finalidade) ? <p>O termo será vinculado ao livro na aba Livros.</p> :
           <Politica titulo="Registro em livro" valor={livro} alterar={setLivro} permiteOpcional={livrosHabilitados() || livro === 'OPCIONAL'}/>}
       </section>
-      {tipo === 'ATA' && <Escolha label="Quem deve assinar a ata" value={assinaturasReuniao} onChange={v => setAssinaturasReuniao(v as typeof assinaturasReuniao)}>
-        <option value="CARGOS">Signatários indicados nas regras do modelo</option>
-        <option value="MESA">Presidente e secretário da mesa</option>
-        <option value="PRESENTES">Todos os presentes</option>
-      </Escolha>}
       <details className="rounded-lg border p-3"><summary className="cursor-pointer font-medium">{tipo === 'ATA' ? 'Assinaturas e série' : 'Assinaturas'}</summary>
         <div className="mt-3 grid gap-4 md:grid-cols-2">
           {tipo === 'ATA' && <div><Campo label="Série de numeração das atas" value={perfil} onChange={setPerfil}/>
@@ -239,10 +254,12 @@ export function ModeloForm({ contexto, modelo, modelos = [], cargos, pronto, aoS
     </div> },
     { id: 'editor', nome: 'Editor', manter: true, conteudo: <div className="space-y-4">
     {pagina && <>
-      <section className="flex flex-wrap items-center gap-3 rounded border bg-background p-3" aria-label="Cabeçalho e rodapé do modelo">
-        <div className="mr-auto"><strong>Cabeçalho e rodapé</strong><p className="text-sm text-muted-foreground">{origemVisual ? `${origemVisual.nome} · versão ${origemVisual.numero} · cópia editável` : 'Opcional: aplique um modelo de identidade visual.'}</p></div>
-        <Button type="button" variant="outline" onClick={() => setEscolherConjunto(true)}>Escolher modelo de cabeçalho e rodapé</Button>
-        {desfazer && <Button type="button" variant="outline" onClick={() => JSON.stringify(retratoRegioes(pagina)) !== desfazer.depois ? setConfirmarDesfazer(true) : desfazerAplicacao()}>Desfazer aplicação</Button>}
+      <section className="espaco-identidade-visual flex flex-wrap items-center gap-3 rounded border bg-background p-3" aria-label="Cabeçalho e rodapé do modelo">
+        <div><strong>Cabeçalho e rodapé</strong><p className="text-sm text-muted-foreground">{origemVisual ? `${origemVisual.nome} · versão ${origemVisual.numero} · cópia editável` : 'Opcional: aplique um modelo de identidade visual.'}</p></div>
+        <div className="ml-auto flex flex-wrap justify-end gap-3">
+          <Button type="button" variant="outline" onClick={() => setEscolherConjunto(true)}>Escolher modelo de cabeçalho e rodapé</Button>
+          {desfazer && <Button type="button" variant="outline" onClick={() => JSON.stringify(retratoRegioes(pagina)) !== desfazer.depois ? setConfirmarDesfazer(true) : desfazerAplicacao()}>Desfazer aplicação</Button>}
+        </div>
       </section>
       {escolherConjunto && <AplicarConjunto contexto={contexto.id} modelo={cadastro?.id} configuracao={configuracaoAtual} assinatura={conteudoAtual} fechar={() => setEscolherConjunto(false)} aplicar={(config, urls) => {
         if (!config.composicao_padrao) return
@@ -252,7 +269,8 @@ export function ModeloForm({ contexto, modelo, modelos = [], cargos, pronto, aoS
         setRevisaoRegioes(n => n + 1)
       }}/>}
       {confirmarDesfazer && <Dialog open onOpenChange={setConfirmarDesfazer}><DialogContent aria-describedby={undefined}><DialogTitle>Desfazer a aplicação?</DialogTitle><p>As personalizações feitas no cabeçalho e rodapé após a aplicação serão descartadas. O texto do documento será preservado.</p><div className="flex gap-2"><Button type="button" onClick={desfazerAplicacao}>Confirmar desfazer</Button><Button type="button" variant="outline" onClick={() => setConfirmarDesfazer(false)}>Continuar editando</Button></div></DialogContent></Dialog>}
-      <EditorPagina revisaoRegioes={revisaoRegioes} enviarImagem={imagensPagina.enviar} procedencias={procedencias} mostrarEstadoLocal={!sessao} imagemUrl={imagemUrl} valor={pagina} modelo definicoes={definicoes} alterar={p => { setPagina(p); setEstrutura(undefined) }}/>
+      <EditorPagina revisaoRegioes={revisaoRegioes} enviarImagem={imagensPagina.enviar} procedencias={procedencias} mostrarEstadoLocal={!sessao} imagemUrl={imagemUrl} valor={pagina} modelo definicoes={definicoes}
+        campoManual={{ tipoPessoa: tipoPessoaManual, definir: (id, campo) => definirManuais(atuais => ({ ...atuais, [id]: campo })) }} alterar={p => { setPagina(p); setEstrutura(undefined) }}/>
     </>}
     {!pagina && anterior && contexto.editor_pagina !== false && <div className="space-y-2">
       <Button type="button" variant="outline" aria-expanded={conversao} onClick={() => mostrarConversao(!conversao)}>{conversao ? 'Fechar prévia de conversão' : 'Conferir conversão para o editor de página'}</Button>
@@ -286,15 +304,22 @@ export function ModeloForm({ contexto, modelo, modelos = [], cargos, pronto, aoS
   ]
   if (pagina) abas.push({ id: 'previa', nome: 'Prévia', conteudo: <EditorPagina imagemUrl={imagemUrl} valor={pagina}
     definicoes={definicoes} valores={valoresPrevia}/> })
+  const faltaCargoAssinante = tipo === 'ATA' && assinaturasReuniao === 'CARGOS' && !atuacao.assinar.length
+  const notasPendentes = notasSemAtribuicao(pagina)
+  const motivoBloqueioPublicacao = notasPendentes.length
+    ? 'Atribua todas as notas de rodapé no corpo do modelo antes de publicar.'
+    : !atuacao.criar.length
+    ? 'Em Regras, selecione quem pode criar este documento para publicar o modelo.'
+    : faltaCargoAssinante ? 'Em Regras, marque pelo menos um cargo em “Assinantes obrigatórios” para publicar o modelo.' : ''
   const acoes = <>
-    <p className="text-sm text-muted-foreground">{atuacao.criar.length ? 'Publique o modelo para disponibilizá-lo na criação de documentos.' : 'Em Regras, selecione quem pode criar este documento para publicar o modelo.'}</p>
+    <p className="text-sm text-muted-foreground">{motivoBloqueioPublicacao || 'Publique o modelo para disponibilizá-lo na criação de documentos.'}</p>
     {revisaoMudou && <p role="alert">Outro usuário atualizou este modelo. Reabra o editor para carregar as alterações.</p>}
     <div className="flex max-w-full items-center gap-2 sm:gap-3 max-[400px]:gap-1 max-[400px]:[&_button]:px-0.5 max-[400px]:[&_button]:text-xs">
       <span role="status" className="whitespace-nowrap text-sm font-medium text-emerald-800 max-[400px]:text-xs">
         {avisoAte > 0 && conteudoAtual === salvo && !enviar.isPending && !enviar.isError && 'Registro salvo.'}
       </span>
       <Salvar disabled={conversao || revisaoMudou} pending={enviar.isPending || imagensPagina.enviando || enviandoImagem} error={enviar.error} success={false} label="Salvar rascunho" />
-      <Button type="submit" name="publicar" variant="outline" disabled={!atuacao.criar.length || conversao || revisaoMudou || enviar.isPending || imagensPagina.enviando || enviandoImagem}>Publicar modelo</Button>
+      <Button type="submit" name="publicar" variant="outline" disabled={!!motivoBloqueioPublicacao || conversao || revisaoMudou || enviar.isPending || imagensPagina.enviando || enviandoImagem}>Publicar modelo</Button>
     </div>
   </>
   return <form noValidate inert={enviar.isPending} aria-busy={enviar.isPending} className={sessao ? undefined : "space-y-4 rounded border p-4"} onSubmit={e => { e.preventDefault()
@@ -307,7 +332,10 @@ export function ModeloForm({ contexto, modelo, modelos = [], cargos, pronto, aoS
       invalido.reportValidity()
       return
     }
-    if (conversao || revisaoMudou || imagensPagina.enviando || enviandoImagem || enviar.isPending) return; enviar.mutate({ publicar: (e.nativeEvent as SubmitEvent).submitter?.getAttribute('name') === 'publicar', tipo, finalidade, configuracao: configuracaoAtual }, { onError: sessao?.falhou }) }}>
+    const publicar = (e.nativeEvent as SubmitEvent).submitter?.getAttribute('name') === 'publicar'
+    if ((publicar && motivoBloqueioPublicacao) || conversao || revisaoMudou || imagensPagina.enviando || enviandoImagem || enviar.isPending) return
+    enviar.mutate({ publicar, tipo, finalidade, configuracao: configuracaoAtual }, { onError: sessao?.falhou })
+  }}>
     {sessao ? <EspacoEditor sessao={sessao} funcao={cadastro ? 'Editando modelo' : 'Criando modelo'} nome={nome || 'Novo modelo'}
       situacao={cadastro ? 'Rascunho salvo' : 'Novo rascunho'} alterado={conteudoAtual !== salvo}
       editor={abas.find(a => a.id === 'editor')?.conteudo} previa={abas.find(a => a.id === 'previa')?.conteudo ??

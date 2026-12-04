@@ -86,8 +86,8 @@ export const apiClient = {
       body: body !== undefined ? JSON.stringify(body) : undefined,
     }),
 
-  delete: <T>(path: string) =>
-    request<T>(path, { method: "DELETE" }),
+  delete: <T>(path: string, keepalive = false) =>
+    request<T>(path, { method: "DELETE", keepalive }),
 
   upload: <T>(path: string, file: File, fieldName = "file") => {
     const formData = new FormData()

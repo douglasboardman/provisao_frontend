@@ -1,6 +1,8 @@
 import { expect, test } from '@playwright/test'
 import type { ConfiguracaoModelo, VersaoInput } from '../src/api/secretaria'
 
+test.use({ launchOptions: { ignoreDefaultArgs: ['--hide-scrollbars'] } })
+
 test('edita a página do modelo, pagina o corpo, reabre e conserva o texto após falha no salvamento', async ({ page, context }) => {
   const ctx = { id: 'assembleia', nome: 'Assembleia', tipo: 'ASSEMBLEIA_GERAL', sigla: 'AG', pode_preparar: true, pode_gerir_modelos: true, editor_pagina: true }
   let salvo: ConfiguracaoModelo | undefined
@@ -43,7 +45,16 @@ test('edita a página do modelo, pagina o corpo, reabre e conserva o texto após
       if (offline) { offline = false; return route.abort('internetdisconnected') }
       return route.fulfill({ headers, json: { id: 'documento', revisao: 1 } })
     }
-    if (path.endsWith('/papeis-modelo')) return route.fulfill({ headers, json: [{ id: 'secretario', codigo: 'SECRETARIO', nome: 'Secretário' }] })
+    if (path.endsWith('/papeis-modelo')) return route.fulfill({ headers, json: [
+      { id: 'secretario', codigo: 'SECRETARIO', nome: 'Secretário' },
+      { id: 'presidente', codigo: 'PRESIDENTE', nome: 'Presidente' },
+    ] })
+    if (path.endsWith('/campos')) return route.fulfill({ headers, json: [
+      { id: 'data-reuniao', nome: 'Data da reunião', ativo: true, tipo: 'data', multiplo: false, origem: 'data_prevista_reuniao',
+        mapeamento: { cadastro: 'reuniao', propriedade: 'data', transformacao: null } },
+      { id: 'nome-igreja', nome: 'Nome da igreja', ativo: true, tipo: 'texto', multiplo: false, origem: 'igreja',
+        mapeamento: { cadastro: 'igreja', propriedade: 'nome', transformacao: null } },
+    ] })
     if (path.endsWith('/documentos/consulta')) {
       const filtros = new URL(req.url()).searchParams
       const itens = edicao && filtros.get('tipo') === 'OUTRO' && filtros.get('visao') === 'andamento' ? [{
@@ -69,7 +80,109 @@ test('edita a página do modelo, pagina o corpo, reabre e conserva o texto após
   await page.route('**/pessoas', route => route.fulfill({ headers, json: [] }))
   await page.goto('/acervo?contexto=assembleia&aba=modelos')
   await page.getByRole('button', { name: 'Novo modelo' }).click()
-  await page.getByLabel('Nome do modelo').fill('Ofício')
+  const dadosEditor = page.getByRole('button', { name: 'Dados', exact: true })
+  const nomeModelo = page.getByLabel('Nome do modelo')
+  const logo = page.getByRole('img', { name: 'ProVisão' })
+  const voltar = page.getByRole('button', { name: 'Voltar ao Acervo Documental' })
+  const ferramentas = page.getByRole('toolbar', { name: 'Edição da página' })
+  const salvarFerramenta = ferramentas.getByRole('button', { name: 'Salvar', exact: true })
+  const ordemFerramentas = [
+    'Salvar', 'Desfazer', 'Refazer', 'Fonte', 'Tamanho da fonte',
+    'Negrito', 'Itálico', 'Sublinhado', 'Alinhar à esquerda', 'Centralizar', 'Alinhar à direita', 'Justificar',
+    'separator', 'Inserir campo', 'Inserir campo manual', 'Inserir imagem', 'Inserir linha separadora',
+    'Criar entrada de nota de rodapé', 'Atribuir nota de rodapé', 'Ordenar notas de rodapé',
+    'Numeração de linhas', 'Configuração da página',
+  ]
+  const controles = ferramentas.locator('button, select, [role="separator"]')
+  await expect(controles).toHaveCount(ordemFerramentas.length)
+  expect(await controles.evaluateAll(elementos => elementos.map(el => el.getAttribute('aria-label') ?? el.getAttribute('role')))).toEqual(ordemFerramentas)
+  const conferirTamanhosDasFerramentas = async () => {
+    const { width, height } = (await salvarFerramenta.boundingBox())!
+    for (const botao of await ferramentas.getByRole('button').all()) {
+      expect(await botao.boundingBox()).toMatchObject({ width, height })
+    }
+    for (const seletor of await ferramentas.getByRole('combobox').all()) {
+      expect(await seletor.boundingBox()).toMatchObject({ height })
+    }
+  }
+  await conferirTamanhosDasFerramentas()
+  for (const [indice, rotulo] of ordemFerramentas.entries()) {
+    if (rotulo === 'separator') continue
+    const controle = controles.nth(indice)
+    await (await controle.isDisabled() ? controle.locator('..') : controle).hover()
+    await expect(page.getByRole('tooltip')).toHaveText(rotulo)
+  }
+  await page.mouse.move(0, 0)
+  await ferramentas.getByRole('combobox', { name: 'Fonte', exact: true }).focus()
+  await expect(page.getByRole('tooltip')).toHaveText('Fonte')
+  await ferramentas.getByRole('combobox', { name: 'Fonte', exact: true }).press('Escape')
+  await expect(page.getByRole('tooltip')).toHaveCount(0)
+  const conferirRecuos = async () => {
+    await expect(nomeModelo).toBeVisible()
+    const recuo = (await logo.boundingBox())!.x
+    const limite = page.viewportSize()!.width - recuo
+    const painel = (await page.getByRole('complementary', { name: 'Dados do editor' }).boundingBox())!
+    expect((await nomeModelo.boundingBox())!.x).toBeCloseTo(painel.x + recuo, 0)
+    for (const elemento of [page.getByRole('heading', { name: 'Novo modelo' }), page.locator('.espaco-acoes > p')]) {
+      expect((await elemento.boundingBox())!.x, elemento.toString()).toBeCloseTo(recuo, 0)
+    }
+    for (const elemento of [voltar, dadosEditor, nomeModelo, page.getByRole('button', { name: 'Recolher' }), page.getByRole('button', { name: 'Publicar modelo' })]) {
+      const { x, width } = (await elemento.boundingBox())!
+      expect(x + width, elemento.toString()).toBeCloseTo(limite, 0)
+    }
+  }
+  const conferirRecuoDaFolha = async () => {
+    const identidade = page.getByRole('region', { name: 'Cabeçalho e rodapé do modelo' })
+    const folha = page.getByRole('region', { name: 'Página de trabalho' })
+    const recuo = (await logo.boundingBox())!.x
+    expect((await identidade.getByText('Cabeçalho e rodapé', { exact: true }).boundingBox())!.x).toBeCloseTo(recuo, 0)
+    expect((await salvarFerramenta.boundingBox())!.x).toBeCloseTo(recuo, 0)
+    const { x, width } = (await identidade.getByRole('button', { name: /Escolher modelo/ }).boundingBox())!
+    const coluna = (await folha.boundingBox())!
+    expect(x + width).toBeCloseTo(coluna.x + coluna.width - recuo, 0)
+  }
+  await conferirRecuos()
+  await conferirRecuoDaFolha()
+  const tamanhoDesktop = page.viewportSize()!
+  await page.setViewportSize({ width: 1822, height: 1240 })
+  await conferirRecuos()
+  await conferirRecuoDaFolha()
+  await page.setViewportSize({ width: 390, height: 844 })
+  await expect(dadosEditor).toHaveAttribute('aria-expanded', 'false')
+  await conferirRecuoDaFolha()
+  await conferirTamanhosDasFerramentas()
+  await dadosEditor.click()
+  await conferirRecuos()
+  await page.setViewportSize(tamanhoDesktop)
+  await page.getByText('Encadeamento', { exact: true }).click()
+  const cadastroOrigem = page.getByLabel('Cadastro de origem')
+  const camposMapeados = page.getByRole('list', { name: 'Campos mapeados' })
+  await expect(cadastroOrigem).toHaveValue('reuniao')
+  await expect(camposMapeados).toHaveText('Data da reunião')
+  await cadastroOrigem.selectOption({ label: 'Igreja' })
+  await expect(camposMapeados).toHaveText('Nome da igreja')
+  await expect(page.getByLabel('Modelo do documento anterior')).toBeVisible()
+  await page.getByText('Encadeamento', { exact: true }).click()
+  await page.locator('summary').filter({ hasText: /^Regras$/ }).click()
+  const publicarModelo = page.getByRole('button', { name: 'Publicar modelo' })
+  await page.getByRole('group', { name: 'Quem pode criar este documento?' }).getByRole('checkbox', { name: 'Secretário' }).check()
+  await expect(publicarModelo).toBeDisabled()
+  await expect(page.getByRole('button', { name: 'Salvar rascunho' })).toBeEnabled()
+  await page.locator('summary').filter({ hasText: /^Quem pode assinar\?/ }).click()
+  await page.getByRole('group', { name: 'Quem pode assinar?' }).getByRole('checkbox', { name: 'Presidente' }).check()
+  await expect(publicarModelo).toBeDisabled()
+  await page.locator('summary').filter({ hasText: /^Assinantes obrigatórios/ }).click()
+  const cargoAssinante = page.getByRole('group', { name: 'Assinantes obrigatórios' }).getByRole('checkbox', { name: 'Secretário' })
+  await cargoAssinante.check()
+  await expect(publicarModelo).toBeEnabled()
+  await cargoAssinante.uncheck()
+  const regraAssinatura = page.getByLabel('Regra de assinatura da ata')
+  await regraAssinatura.selectOption({ label: 'Todos os presentes na reunião' })
+  await expect(publicarModelo).toBeEnabled()
+  await regraAssinatura.selectOption('MESA')
+  await expect(publicarModelo).toBeEnabled()
+  await page.locator('summary').filter({ hasText: /^Regras$/ }).click()
+  await nomeModelo.fill('Ofício')
   const body = page.getByRole('textbox', { name: 'Corpo', exact: true })
   await body.fill('Conteúdo do ofício')
   await page.getByRole('button', { name: 'Prévia', exact: true }).click()
@@ -120,6 +233,7 @@ test('edita a página do modelo, pagina o corpo, reabre e conserva o texto após
   await body.press('Control+s')
   await expect(page).toHaveURL(/editor\/modelos\/modelo$/)
   expect(salvo?.composicao_padrao?.pagina.margens_cm.esquerda).toBe(2.5)
+  expect(salvo?.atuacao?.assinar_opcional).toEqual(['presidente'])
   await page.getByRole('button', { name: 'Voltar ao Acervo Documental' }).click()
   await page.getByRole('button', { name: 'Continuar edição' }).click()
   await expect(body.locator('strong').first()).toContainText('Conteúdo do ofício')
@@ -133,6 +247,7 @@ test('edita a página do modelo, pagina o corpo, reabre e conserva o texto após
   falhar = false
   await page.locator('summary').filter({ hasText: /^Regras$/ }).click()
   await page.getByRole('group', { name: 'Quem pode criar este documento?' }).getByRole('checkbox', { name: 'Secretário' }).check()
+  await page.getByText('Encadeamento', { exact: true }).click()
   await page.getByRole('group', { name: 'Vínculo com reunião' }).getByRole('radio', { name: 'Não se aplica' }).check()
   await page.getByRole('button', { name: 'Publicar modelo' }).click()
   await page.getByRole('tab', { name: 'Documentos', exact: true }).click()
@@ -162,8 +277,10 @@ test('edita a página do modelo, pagina o corpo, reabre e conserva o texto após
   await page.getByRole('button', { name: 'Retomar edição' }).click()
   await expect(body).toHaveText('Texto preservado')
   await body.fill('Primeira segunda terceira')
-  await page.getByRole('button', { name: 'Notas de rodapé' }).click()
-  const inserir = page.getByRole('button', { name: 'Inserir nota', exact: true })
+  const inserir = page.getByRole('button', { name: 'Criar entrada de nota de rodapé', exact: true })
+  const atribuir = page.getByRole('button', { name: 'Atribuir nota de rodapé', exact: true })
+  await inserir.hover()
+  await expect(page.getByRole('tooltip')).toHaveText('Criar entrada de nota de rodapé')
   const notas = page.getByRole('complementary', { name: 'Notas desta página' })
   async function posicionar(palavra: string) {
     await expect(page.getByRole('dialog')).toHaveCount(0)
@@ -185,35 +302,55 @@ test('edita a página do modelo, pagina o corpo, reabre e conserva o texto após
     }, palavra)
     await page.mouse.click(ponto.x, ponto.y)
   }
-  async function anotar(teor: string, palavra: string) {
-    await posicionar(palavra)
+  async function criar(teor: string) {
     await inserir.click()
-    const modal = page.getByRole('dialog')
-    await modal.getByLabel('Texto da nota').fill(teor)
-    await modal.getByRole('button', { name: 'Gravar nota' }).click()
+    const modal = page.getByRole('dialog', { name: 'Criar entrada de nota de rodapé' })
+    await modal.getByRole('textbox', { name: 'Texto da nota' }).fill(teor)
+    await modal.getByRole('button', { name: 'Inserir entrada' }).click()
   }
-  await anotar('Fonte inicial.', 'Primeira')
-  await anotar('Fonte final.', 'terceira')
-  await anotar('Fonte intermediária.', 'segunda')
-  await expect(notas.locator('p')).toHaveText(['1. Fonte inicial.', '2. Fonte intermediária.', '3. Fonte final.'])
-  await posicionar('segunda')
-  await inserir.click()
-  await page.getByRole('button', { name: 'Cancelar', exact: true }).click()
+  async function anotar(teor: string, palavra: string, reatribuicao = false) {
+    await posicionar(palavra)
+    await atribuir.click()
+    const modal = page.getByRole('dialog', { name: 'Atribuir nota de rodapé' })
+    const entrada = modal.getByRole('option', { name: new RegExp(teor) })
+    await expect(entrada).toHaveAttribute('data-atribuida', String(reatribuicao))
+    await entrada.click()
+    await modal.getByRole('button', { name: 'Atribuir', exact: true }).click()
+  }
+  await criar('Fonte inicial.')
+  await criar('Fonte final.')
+  await criar('Fonte intermediária.')
+  const pendentes = page.getByRole('complementary', { name: 'Notas sem atribuição' })
+  await expect(pendentes.locator('p')).toHaveText(['1 Fonte inicial.', '2 Fonte final.', '3 Fonte intermediária.'])
+  await expect(body.locator('sup[data-nota]')).toHaveCount(0)
+  await anotar('Fonte inicial', 'Primeira')
+  await anotar('Fonte final', 'terceira')
+  await anotar('Fonte intermediária', 'segunda')
+  await expect(notas.locator('p')).toHaveText(['¹ Fonte inicial.', '² Fonte final.', '³ Fonte intermediária.'])
+  await page.getByRole('button', { name: 'Ordenar notas de rodapé' }).click()
+  const ordem = page.getByRole('dialog', { name: 'Ordenar notas de rodapé' })
+  const entradaOrdenavel = ordem.locator('[draggable="true"]')
+  await entradaOrdenavel.filter({ hasText: 'Fonte intermediária.' }).dragTo(entradaOrdenavel.filter({ hasText: 'Fonte final.' }))
+  await ordem.getByRole('button', { name: 'Aplicar ordem' }).click()
+  await expect(notas.locator('p')).toHaveText(['¹ Fonte inicial.', '² Fonte intermediária.', '³ Fonte final.'])
   await expect(body.locator('sup[data-nota]')).toHaveCount(3)
   await body.locator('sup[data-numero="2"]').click()
-  await page.getByLabel('Texto da nota').fill('Fonte revisada.')
-  await page.getByRole('button', { name: 'Gravar nota' }).click()
-  await expect(notas).toContainText('2. Fonte revisada.')
-  await body.locator('sup[data-numero="1"]').click()
-  await page.getByRole('button', { name: 'Excluir nota' }).click()
-  await expect(notas.locator('p')).toHaveText(['1. Fonte revisada.', '2. Fonte final.'])
+  await page.getByRole('textbox', { name: 'Texto da nota' }).fill('Fonte revisada.')
+  await page.getByRole('button', { name: 'Salvar entrada' }).click()
+  await expect(notas).toContainText('² Fonte revisada.')
+  await anotar('Fonte inicial', 'terceira', true)
+  await expect(body.locator('sup[data-nota]')).toHaveCount(3)
   await body.press('Control+z')
-  await expect(notas.locator('p')).toHaveText(['1. Fonte inicial.', '2. Fonte revisada.', '3. Fonte final.'])
+  await body.locator('sup[data-numero="3"]').press('Delete')
+  await expect(body.locator('sup[data-nota]')).toHaveCount(2)
+  await expect(pendentes).toContainText('Fonte final.')
+  await body.press('Control+z')
+  await expect(notas.locator('p')).toHaveText(['¹ Fonte inicial.', '² Fonte revisada.', '³ Fonte final.'])
   await body.press('Control+Home')
   await page.evaluate(() => navigator.clipboard.writeText(Array.from({length:60}, (_,i) => 'Pauta ' + i).join('\n') + '\n'))
   await body.press('Control+v')
   await expect(page.locator('.pagina-navegacao:visible').getByText('Página 2 de 2')).toBeVisible()
-  await expect(notas).toContainText('3. Fonte final.')
+  await expect(notas).toContainText('³ Fonte final.')
   await page.getByRole('button', { name: 'Salvar documento' }).click()
   await expect(page.getByText('Minuta salva')).toBeVisible()
   await page.getByRole('button', { name: 'Prévia', exact: true }).click()
@@ -221,13 +358,13 @@ test('edita a página do modelo, pagina o corpo, reabre e conserva o texto após
   await expect(leitura).toBeVisible()
   await expect(notas).toHaveCount(0)
   await page.locator('.pagina-navegacao:visible').getByRole('button', { name: 'Próxima' }).click()
-  await expect(notas).toContainText('2. Fonte revisada.')
+  await expect(notas).toContainText('² Fonte revisada.')
   await page.setViewportSize({ width: 390, height: 850 })
   await expect(page.locator('.pagina-navegacao:visible').getByText('Página 2 de 2')).toBeVisible()
-  await expect(notas).toContainText('3. Fonte final.')
+  await expect(notas).toContainText('³ Fonte final.')
   await page.getByRole('button', { name: 'Tamanho real' }).click()
   await expect(page.locator('.pagina-navegacao:visible').getByText('Página 2 de 2')).toBeVisible()
-  await expect(notas).toContainText('3. Fonte final.')
+  await expect(notas).toContainText('³ Fonte final.')
   expect(Object.keys(edicao!.conteudo.composicao!.notas)).toHaveLength(3)
   await page.getByRole('button', { name: 'Editar', exact: true }).click()
   const numeracao = page.getByRole('button', { name: 'Numeração de linhas' })

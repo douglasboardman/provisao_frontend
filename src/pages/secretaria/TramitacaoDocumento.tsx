@@ -13,8 +13,8 @@ const rotulos: Record<Acao, string> = {
   encaminhar: 'Encaminhar para aprovação', deliberar: 'Registrar deliberação da ata',
   aprovar: 'Aprovar tecnicamente', cancelar: 'Cancelar documento', anular: 'Anular documento',
 }
-export function TramitacaoDocumento({ documento: d, contexto, identidade, corrigir, retificar }: {
-  documento: DocumentoDetalhe; contexto: ContextoSecretaria; identidade: string; corrigir: (destino: string) => void; retificar: () => void
+export function TramitacaoDocumento({ documento: d, contexto, identidade, corrigir, retificar, fluxoLeitura = false }: {
+  fluxoLeitura?: boolean; documento: DocumentoDetalhe; contexto: ContextoSecretaria; identidade: string; corrigir: (destino: string) => void; retificar: () => void
 }) {
   const v = d.versoes.find(v => v.numero === d.versao_atual)!
   const [acao, selecionar] = useState<Acao>()
@@ -30,9 +30,9 @@ export function TramitacaoDocumento({ documento: d, contexto, identidade, corrig
   const medido = arquivos.data?.some(a => a.versao_id === v.id && a.revisao_documento === d.revisao && a.finalidade === 'MEDICAO_LIVRO' && a.estado === 'CONCLUIDO')
   const faltaMedir = !!v.livro_id && !medido
   const acoes: Acao[] = []
-  if (edicao && contexto.pode_preparar && (d.atuacao?.criar !== false || contexto.registro_livro === false && d.atuacao.preparar) && !d.encaminhado_em) acoes.push('encaminhar')
-  if (edicao && contexto.pode_deliberar && d.tipo === 'ATA') acoes.push('deliberar')
-  if (edicao && contexto.pode_aprovar) acoes.push('aprovar')
+  if (!fluxoLeitura && edicao && contexto.pode_preparar && (d.atuacao?.criar !== false || contexto.registro_livro === false && d.atuacao.preparar) && !d.encaminhado_em) acoes.push('encaminhar')
+  if (!fluxoLeitura && edicao && contexto.pode_deliberar && d.tipo === 'ATA') acoes.push('deliberar')
+  if (!fluxoLeitura && edicao && contexto.pode_aprovar) acoes.push('aprovar')
   if (contexto.pode_aprovar && (edicao || d.estado === 'APROVADO')) acoes.push('cancelar')
   if (contexto.pode_aprovar && d.estado === 'EXPEDIDO' && !termo) acoes.push('anular')
   function impedimento(a: Acao) {
@@ -49,8 +49,9 @@ export function TramitacaoDocumento({ documento: d, contexto, identidade, corrig
   const avisos = [...new Set(acoes.map(impedimento).filter(Boolean))]
   return <section id="tramitacao-documento" tabIndex={-1} className="surface space-y-3" aria-label="Tramitação da versão salva"><Painel>
     <h3 className="font-semibold">Tramitação · Versão {v.numero} · Revisão {d.revisao}</h3>
-    <p>{edicao && d.encaminhado_em ? 'Encaminhado para aprovação' : estadosDocumento[d.estado]}{v.congelado_em && ' · Conteúdo congelado'}</p>
+    <p>{edicao && d.encaminhado_em ? (fluxoLeitura && !ataPendente ? 'Aprovada pelos presentes' : 'Encaminhado para aprovação') : estadosDocumento[d.estado]}{v.congelado_em && ' · Conteúdo congelado'}</p>
     {edicao && pendencias.length > 0 && <div><h4 className="font-medium">Pendências para encaminhar ou aprovar</h4><ul className="list-disc space-y-1 pl-5">{pendencias.map(p => <li key={p.destino+p.mensagem}>{p.mensagem}{contexto.pode_preparar && <button type="button" className="ml-2 underline" onClick={() => corrigir(p.destino)}>Corrigir</button>}</li>)}</ul></div>}
+    {fluxoLeitura && edicao && d.tramitacao?.data_futura && <p>A data da ata ainda é futura.</p>}
     {avisos.map(aviso => <p key={aviso} className="text-sm">{aviso}</p>)}
     {assinaturas === false && (edicao || d.estado === 'APROVADO') && <p>Assinaturas e expedição estão desabilitadas.</p>}
     <div className="flex flex-wrap gap-2">{acoes.map(a => <Button key={a} type="button" variant={a === 'cancelar' || a === 'anular' ? 'ghost' : 'outline'} disabled={!!impedimento(a)} onClick={() => selecionar(a)}>{rotulos[a]}</Button>)}

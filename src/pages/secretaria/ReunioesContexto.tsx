@@ -102,6 +102,15 @@ export function ReunioesContexto({ contexto, identidade, modelos = [], acoes }: 
     <p>Local efetivo: {detalhe.local_da_sessao?.nome ?? detalhe.dados.local_efetivo ?? detalhe.local_efetivo_retrato?.descritivo ?? 'Não informado'}</p>
     <p>Competência: {detalhe.dados.competencia}</p><p>Quórum: {detalhe.dados.quorum_minimo || 'Não informado'}</p><p>Total de presentes: {detalhe.dados.total_presentes ?? 'Não informado'}</p>
     <p>Resultado: {detalhe.dados.resultado || 'Não informado'}</p>{detalhe.participantes.map(p => <p key={p.pessoa_id}>{p.retrato.nome} · {p.presente ? 'Presente' : 'Ausente'} · {p.papeis.join(', ')}</p>)}
+    {!!detalhe.dados_das_atas?.length && <section className="space-y-2 border-t pt-3" aria-label="Dados registrados nas atas">
+      <h4 className="font-medium">Dados registrados nas atas</h4>
+      {detalhe.dados_das_atas.map(ata => <div key={ata.documento_id} className="space-y-1">
+        <p className="text-sm text-muted-foreground">{ata.assunto} · Versão {ata.versao}</p>
+        <dl>{ata.campos.map(campo => <div key={campo.id} className="break-words">
+          <dt className="inline font-medium">{campo.nome}:</dt>{' '}<dd className="inline whitespace-pre-line">{campo.valor}</dd>
+        </div>)}</dl>
+      </div>)}
+    </section>}
     {(podeEditarReuniao || podeCriarAta || podeConvocar || detalhe.convocacao_em_curso) && <section className="space-y-2 border-t pt-3" aria-label="Ações">
       <h4 className="font-medium">Ações</h4>
       <div className="flex flex-wrap items-center gap-2">

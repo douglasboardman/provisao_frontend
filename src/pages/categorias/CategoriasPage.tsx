@@ -40,7 +40,6 @@ export function CategoriasPage() {
   const permDespesa = usePermissions("cat-despesa")
   const permReceita = usePermissions("cat-receita")
   const perm = tab === "despesa" ? permDespesa : permReceita
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const api = (tab === "despesa" ? catDespesaApi : catReceitaApi) as any
   const queryKey = tab === "despesa" ? "cat-despesa" : "cat-receita"
   const queryClient = useQueryClient()

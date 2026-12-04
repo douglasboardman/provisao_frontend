@@ -1,35 +1,47 @@
 import { preencherDuasPaginas } from './demonstracaoConjunto'
 import { PreviaPaginada } from './PreviaPaginada'
 import type { DadosLeitura } from './dadosLeitura'
+import { textosResolucoesNoCorpo } from './complementos-leitura'
 import { createPortal } from 'react-dom'
 import type { ImagemPaginaV2 } from '../../../api/pagina-v2'
 import { medirImagens, pxPorCm, vistaImagem } from './disposicaoImagem'
 import { PropriedadesImagem, redimensionar } from './PropriedadesImagem'
 import { PainelImagem } from './painelImagem'
-import { useContext, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useContext, useImperativeHandle, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { ImagemPagina, type EnviarImagem, type SelecaoImagem } from './ImagemPagina'
-import { paginarNotas, estiloParteNota, type FolhaNotas } from './paginar-notas'
-import { fimDaPalavra, notasDoCorpo, referenciasNoCorpo } from './notas'
-import { Dialog, DialogContent, DialogTitle } from '../../../components/ui/dialog'
+import { paginarNotas, estiloParteNota, estiloNotaOrdenada, linhaNotas, type FolhaNotas, type NotasPaginacao } from './paginar-notas'
+import { fimDaReferenciaNota, notasParaPrevia, ordemNotas, referenciasNoCorpo } from './notas'
+import { AtribuirNota, EditorNota, OrdenarNotas } from './NotasDialogos'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '../../../components/ui/dropdown-menu'
-import { Button } from '../../../components/ui/button'
+import { TooltipProvider } from '../../../components/ui/tooltip'
+import { DicaFerramenta } from './DicaFerramenta'
 import { InserirCampo } from './InserirCampo'
+import { InserirCampoManual } from './InserirCampoManual'
+import { InserirResolucao, type ItemPautaResolucao, type PessoaResolucao } from './InserirResolucao'
+import type { ResolucaoInput } from '../../../api/secretaria'
 import type { DefinicaoCampo, ReferenciaCampo, Valores } from '../../../api/campos'
 import type { Procedencias } from '../procedenciaCampos'
+import { DOMSerializer, DOMParser as ParserPM } from 'prosemirror-model'
 import { EditorState, NodeSelection, Plugin, TextSelection } from 'prosemirror-state'
 import { Decoration, DecorationSet, EditorView } from 'prosemirror-view'
 import { keymap } from 'prosemirror-keymap'
 import { baseKeymap, toggleMark } from 'prosemirror-commands'
 import { closeHistory, history, undo, redo } from 'prosemirror-history'
-import { AlignLeft, AlignCenter, AlignRight, AlignJustify, Bold, Check, Italic, Underline, Undo2, Redo2, Settings2, Save, ImagePlus, ListOrdered, Minus } from 'lucide-react'
-import { fontes, margemMinimaParaNumerarLinhas, paragrafosPagina, preencherPagina, type PaginaTexto, type Regiao, type Alinhamento, type BlocoPagina, type NumeracaoLinhas } from '../../../api/pagina'
+import { AlignLeft, AlignCenter, AlignRight, AlignJustify, Bold, Brackets, Check, Italic, Underline, Settings2, ImagePlus, ListOrdered, Minus, ListFilter } from 'lucide-react'
+import { ICONES } from '../../../lib/icones'
+import { fontes, margemMinimaParaNumerarLinhas, paragrafosPagina, preencherPagina, referenciasNotasPagina, type NotaPagina, type PaginaTexto, type Regiao, type Alinhamento, type BlocoPagina, type NumeracaoLinhas } from '../../../api/pagina'
 import { carregar, schemaTexto, serializar } from './texto'
 import { sincronizarRegiao } from './sincronizarRegiao'
 import { Margens, rotulos } from './Margens'
 import 'prosemirror-view/style/prosemirror.css'
 import './editor.css'
 
-interface Props { revisaoRegioes?: number; corpoDemonstrativo?: boolean; dadosLeitura?: DadosLeitura; enviarImagem?: EnviarImagem; procedencias?: Procedencias; mostrarEstadoLocal?: boolean; imagemUrl?: (id: string) => string | undefined; acoesDocumento?: React.ReactNode; margensConcilio?: boolean; modelo?: boolean; definicoes?: Record<string, DefinicaoCampo>; valores?: Valores; editarValor?: (id: string) => void; valor: PaginaTexto; alterar?: (p: PaginaTexto) => void }
+export type InsercaoResolucao = (r: ResolucaoInput) => void
+
+interface Props { aoSalvar?: () => void; revisaoRegioes?: number; corpoDemonstrativo?: boolean; dadosLeitura?: DadosLeitura; enviarImagem?: EnviarImagem; procedencias?: Procedencias; mostrarEstadoLocal?: boolean; imagemUrl?: (id: string) => string | undefined; acoesDocumento?: React.ReactNode; margensConcilio?: boolean; modelo?: boolean; definicoes?: Record<string, DefinicaoCampo>; valores?: Valores; editarValor?: (id: string) => void; valor: PaginaTexto; alterar?: (p: PaginaTexto, novaResolucao?: ResolucaoInput) => void
+  campoManual?: { tipoPessoa: 'pessoa' | 'pessoa_presente'; definir: (id: string, campo: DefinicaoCampo) => void }
+  resolucoes?: { registros: ResolucaoInput[]; pauta?: ItemPautaResolucao[]; pessoas: PessoaResolucao[]; inserir?: React.Ref<InsercaoResolucao>; editar: (r: ResolucaoInput) => void }
+}
 const regioes: Regiao[] = ['cabecalho', 'corpo', 'rodape']
 const opcoesNumeracao = [
   { rotulo: 'Sem numeração', modo: undefined },
@@ -41,7 +53,7 @@ export function EditorPagina(props: Props) {
   if (!props.corpoDemonstrativo && !props.alterar && props.valor.versao_formato === 2) return <PreviaPaginada {...props}/>
   return <PaginaInterativa {...props}/>
 }
-function PaginaInterativa({ revisaoRegioes = 0, corpoDemonstrativo = false, enviarImagem, procedencias, mostrarEstadoLocal = true, imagemUrl, valor, alterar, modelo, definicoes, valores, editarValor, margensConcilio, acoesDocumento }: Props) {
+function PaginaInterativa({ aoSalvar, revisaoRegioes = 0, corpoDemonstrativo = false, enviarImagem, procedencias, mostrarEstadoLocal = true, imagemUrl, valor, alterar, modelo, definicoes, valores, editarValor, margensConcilio, acoesDocumento, campoManual, resolucoes, dadosLeitura }: Props) {
   const raiz = useRef<HTMLDivElement>(null)
   const palco = useRef<HTMLDivElement>(null)
   const folha = useRef<HTMLDivElement>(null)
@@ -49,28 +61,77 @@ function PaginaInterativa({ revisaoRegioes = 0, corpoDemonstrativo = false, envi
   const vistas = useRef<Vistas>({})
   const ativa = useRef<Regiao>(corpoDemonstrativo ? 'cabecalho' : 'corpo')
   const [corpoSelecionado, selecionarCorpo] = useState(false)
-  const ultimo = useRef({ valor, alterar, modelo, definicoes, valores, editarValor, imagemUrl, procedencias, enviarImagem })
-  useLayoutEffect(() => { ultimo.current = { valor, alterar, modelo, definicoes, valores, editarValor, imagemUrl, procedencias, enviarImagem } })
-  const [insercao, reservar] = useState<{ view: EditorView; from: number; to: number; atual?: ReferenciaCampo } | null>(null)
-  function abrirCampo(view: EditorView, from: number, to: number, atual?: ReferenciaCampo) {
+  const registros = resolucoes?.registros
+  const impresso = dadosLeitura?.resolucoes
+  const rotulosResolucoes = useMemo(() => !alterar ? textosResolucoesNoCorpo(impresso)
+    : new Map(registros?.flatMap(r => r.referencia_texto_id ? [[r.referencia_texto_id, r.texto_deliberado || r.texto_proposta || ''] as const] : [])),
+  [alterar, registros, impresso])
+  const ultimo = useRef({ valor, alterar, modelo, definicoes, valores, editarValor, imagemUrl, procedencias, enviarImagem, campoManual, resolucoes, rotulosResolucoes })
+  useLayoutEffect(() => { ultimo.current = { valor, alterar, modelo, definicoes, valores, editarValor, imagemUrl, procedencias, enviarImagem, campoManual, resolucoes, rotulosResolucoes } })
+  const [resolucao, abrirResolucao] = useState<{ view: EditorView; atual?: ResolucaoInput } | null>(null)
+  function editarResolucao(view: EditorView, pos: number, id: string) {
+    const atual = ultimo.current.resolucoes?.registros.find(r => r.referencia_texto_id === id)
+    if (!atual) return false
+    view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, pos)))
+    abrirResolucao({ view, atual })
+    return true
+  }
+  function aplicarResolucao(r: ResolucaoInput) {
+    if (!resolucao || resolucao.view.isDestroyed) return
+    const { view, atual } = resolucao
+    abrirResolucao(null)
+    if (atual) {
+      resolucoes?.editar(r)
+      return
+    }
+    inserirResolucao(view, r)
+  }
+  function inserirResolucao(view: EditorView, r: ResolucaoInput) {
+    const id = crypto.randomUUID()
+    const node = schemaTexto.nodes.referenciaResolucao.create({ id, rotulo: r.texto_deliberado })
+    view.dispatch(closeHistory(view.state.tr).replaceSelectionWith(node)
+      .setMeta('novaResolucao', { ...r, referencia_texto_id: id }).scrollIntoView())
+  }
+  useImperativeHandle(resolucoes?.inserir, () => r => {
+    const view = vistas.current.corpo
+    if (view) inserirResolucao(view, r)
+  }, [])
+  const [insercao, reservar] = useState<{ view: EditorView; from: number; to: number; atual?: ReferenciaCampo; manual: boolean } | null>(null)
+  function abrirCampo(view: EditorView, from: number, to: number, atual?: ReferenciaCampo, solicitarManual = false) {
     if (corpoDemonstrativo && view === vistas.current.corpo || !ultimo.current.modelo || !ultimo.current.alterar) return false
+    const manual = solicitarManual || !!(atual && ultimo.current.definicoes?.[atual.campo_id]?.manual_do_modelo)
+    if (manual && !ultimo.current.campoManual) return false
     if (!atual) {
       const par = Decoration.widget(from, () => {
         const span = document.createElement('span')
-        span.className = 'campo-modelo'; span.textContent = '{│}'; return span
+        span.className = manual ? 'campo-manual' : 'campo-modelo'
+        span.textContent = manual ? '[│]' : '{│}'
+        return span
       })
       view.setProps({ decorations: state => DecorationSet.create(state.doc, [par]) })
     }
-    reservar({ view, from, to, atual })
+    reservar({ view, from, to, atual, manual })
     return true
   }
+  function atalhoCampo(view: EditorView, from: number, to: number, tecla: string) {
+    return (tecla === '{' || tecla === '[') && abrirCampo(view, from, to, undefined, tecla === '[')
+  }
   function fecharCampo() {
-    if (insercao) {
+    if (insercao && !insercao.view.isDestroyed) {
       const { view, from, to } = insercao
       view.setProps({ decorations: () => null })
       view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, from, to)))
     }
     reservar(null)
+  }
+  function inserirCampo(campo: ReferenciaCampo, nome: string, manual = false) {
+    if (!insercao || insercao.view.isDestroyed) return
+    const { view, from, to, atual } = insercao
+    const marks = atual ? view.state.doc.nodeAt(from)?.marks : view.state.storedMarks ?? view.state.doc.resolve(from).marks()
+    const node = schemaTexto.nodes.campo.create({ ...campo, rotulo: manual ? `[${nome}]` : nome, manual }, null, marks)
+    fecharCampo()
+    const tr = closeHistory(view.state.tr).replaceWith(from, to, node)
+    view.dispatch(tr.setSelection(TextSelection.create(tr.doc, from + node.nodeSize)))
   }
   const [imagem, editarImagem] = useState<(SelecaoImagem & { view: EditorView; from: number; to: number }) | null>(null)
   const lateralImagens = useContext(PainelImagem)
@@ -152,41 +213,75 @@ function PaginaInterativa({ revisaoRegioes = 0, corpoDemonstrativo = false, envi
   const temNotas = corpoDemonstrativo || Object.keys(valor.notas).length > 0
   const numeracaoLinhas = corpoDemonstrativo ? undefined : valor.pagina.numeracao_linhas
   const paginacaoVertical = temNotas || !!numeracaoLinhas
-  const notasAtivas = !corpoDemonstrativo && (valor.notas_ativas ?? temNotas)
   const medidor = useRef<HTMLParagraphElement>(null)
   const seguirCursor = useRef(false)
   const [folhasNotas, setFolhasNotas] = useState<FolhaNotas[]>([])
   const [erroNotas, setErroNotas] = useState('')
   const [avisoNota, avisar] = useState('')
-  const [nota, abrirNota] = useState<{ pos: number; id: string; numero: number; texto: string; nova: boolean } | null>(null)
+  const [nota, abrirNota] = useState<{ id?: string } | null>(null)
+  const [atribuicao, abrirAtribuicao] = useState<{ pos: number } | null>(null)
+  const [ordenando, abrirOrdem] = useState(false)
+  const ofereceNotas = !corpoDemonstrativo
+  const previaNotas = useMemo<{ notas: NotasPaginacao; erro: string }>(() => {
+    try { return { notas: notasParaPrevia(valor, definicoes, modelo ? undefined : valores), erro: '' } }
+    catch (e) { return { notas: {}, erro: e instanceof Error ? e.message : 'Confira os campos das notas.' } }
+  }, [valor, definicoes, valores, modelo])
+  const impressas = previaNotas.notas
+  const idsAtribuidos = new Set(referenciasNotasPagina(valor))
+  const linhasNotas = ordemNotas(valor).map((id, i) => ({
+    id, numero: i + 1, texto: impressas[id]?.texto ?? valor.notas[id].texto, atribuida: idsAtribuidos.has(id),
+  }))
+  const pendentes = linhasNotas.filter(n => !n.atribuida)
+  const estiloNota = valor.ordem_notas ? estiloNotaOrdenada : estiloParteNota
 
-  function inserirNota() {
-    const v = vistas.current.corpo!
-    const pos = ativa.current === 'corpo' ? fimDaPalavra(v) : null
-    if (pos === null) { avisar('Posicione o cursor em uma palavra do corpo para inserir a nota.'); return }
-    let numero = 1
-    v.state.doc.nodesBetween(0, pos, n => { if (n.type === schemaTexto.nodes.nota) numero++ })
-    const marcador = Decoration.widget(pos, () => {
-      const sup = document.createElement('sup')
-      sup.textContent = String(numero)
-      return sup
-    })
-    v.setProps({ decorations: state => DecorationSet.create(state.doc, [marcador]) })
-    avisar('')
-    abrirNota({ pos, id: crypto.randomUUID(), numero, texto: '', nova: true })
+  function editarEntrada(view: EditorView, pos: number, id: string) {
+    view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, pos)))
+    abrirNota({ id })
+    return true
   }
-  function concluirNota(acao: 'gravar' | 'excluir' | 'cancelar') {
-    const v = vistas.current.corpo
-    if (!nota || !v) return
-    v.setProps({ decorations: () => null })
-    if (acao !== 'cancelar') {
-      const tr = closeHistory(v.state.tr)
-      if (acao === 'excluir') tr.delete(nota.pos, nota.pos + 1)
-      else tr.replaceWith(nota.pos, nota.pos + (nota.nova ? 0 : 1),
-        schemaTexto.nodes.nota.create({ id: nota.id, texto: nota.texto.trim() }))
-      v.dispatch(tr.setSelection(TextSelection.create(tr.doc, nota.pos + (acao === 'excluir' ? 0 : 1))))
-    }
+  function salvarEntrada(entrada: NotaPagina) {
+    const id = nota?.id ?? crypto.randomUUID()
+    const ordem = ordemNotas(valor)
+    setSujo(true)
+    alterar?.({ ...valor, ordem_notas: nota?.id ? ordem : [...ordem, id], notas: { ...valor.notas, [id]: entrada } })
     abrirNota(null)
+  }
+  function posicaoDaNota(view: EditorView, id: string) {
+    let posicao: number | undefined
+    view.state.doc.descendants((n, pos) => {
+      if (n.type === schemaTexto.nodes.nota && n.attrs.id === id) posicao = pos
+    })
+    return posicao
+  }
+  function excluirEntrada(id: string) {
+    const view = vistas.current.corpo!
+    const pos = posicaoDaNota(view, id)
+    const notas = { ...valor.notas }
+    delete notas[id]
+    setSujo(true)
+    alterar?.({ ...valor, notas, ordem_notas: ordemNotas(valor).filter(n => n !== id),
+      corpo: pos === undefined ? valor.corpo : serializar(view.state.tr.delete(pos, pos + 1).doc) })
+    abrirNota(null)
+  }
+  function solicitarAtribuicao() {
+    const view = vistas.current.corpo!
+    const pos = ativa.current === 'corpo' ? fimDaReferenciaNota(view.state.selection) : null
+    if (pos === null) { avisar('Selecione uma palavra ou um campo do corpo para atribuir a nota.'); return }
+    avisar('')
+    abrirAtribuicao({ pos })
+  }
+  function atribuirNota(id: string) {
+    if (!atribuicao || !valor.notas[id]) return
+    const view = vistas.current.corpo!
+    const anterior = posicaoDaNota(view, id)
+    const tr = closeHistory(view.state.tr)
+    if (anterior !== undefined) tr.delete(anterior, anterior + 1)
+    const pos = tr.mapping.map(atribuicao.pos)
+    const ancora = tr.doc.resolve(pos).nodeBefore
+    const node = schemaTexto.nodes.nota.create({ id, campo_ancora_id: ancora?.type === schemaTexto.nodes.campo ? ancora.attrs.campo_id : null })
+    tr.insert(pos, node)
+    view.dispatch(tr.setSelection(TextSelection.create(tr.doc, pos + node.nodeSize)).scrollIntoView())
+    abrirAtribuicao(null)
   }
   const [margens, setMargens] = useState(false)
   const [pag, setPag] = useState(1), [total, setTotal] = useState(1)
@@ -197,16 +292,18 @@ function PaginaInterativa({ revisaoRegioes = 0, corpoDemonstrativo = false, envi
   const editavel = !!alterar
   const paginacaoDemonstrativa = corpoDemonstrativo && !editavel ? `Pág. ${pag} de ${total}` : null
   const config = valor.pagina, m = margensConcilio ? { superior: 3, direita: 3, inferior: 3, esquerda: 3 } : config.margens_cm
-  function atualizar(r: Regiao, blocos: BlocoPagina[]) {
+  function atualizar(r: Regiao, blocos: BlocoPagina[], novaResolucao?: ResolucaoInput) {
     if (corpoDemonstrativo && r === 'corpo') return
     setSujo(true)
     const props = ultimo.current
     const temImagem = props.valor.versao_formato === 1 && paragrafosPagina(blocos).some(p => p.trechos.some(t => t.tipo === 'imagem'))
     const pagina = temImagem ? { ...props.valor, versao_formato: 2 as const,
       pagina: { ...props.valor.pagina, altura_minima_cm: { cabecalho: 0, rodape: 0 } } } : props.valor
-    props.alterar?.({ ...pagina, [r]: blocos, ...(r === 'corpo' && { notas: notasDoCorpo(vistas.current.corpo!.state.doc) }) })
+    props.alterar?.({ ...pagina, [r]: blocos, ...(r === 'corpo' && Object.keys(pagina.notas).length > 0 && { ordem_notas: ordemNotas(pagina) }) }, novaResolucao)
   }
 
+  const comandos = useRef({ abrirCampo, atalhoCampo, atualizar })
+  useLayoutEffect(() => { comandos.current = { abrirCampo, atalhoCampo, atualizar } })
   useLayoutEffect(() => {
     const views: Vistas = {}
     function indicar(view: EditorView) {
@@ -218,14 +315,33 @@ function PaginaInterativa({ revisaoRegioes = 0, corpoDemonstrativo = false, envi
       const protegido = corpoDemonstrativo && r === 'corpo'
       const podeEditar = editavel && !protegido
       const host = folha.current!.querySelector<HTMLElement>('[data-editor="' + r + '"]')!
-      const view = new EditorView(host, {
+      const origemClipboard = crypto.randomUUID()
+      const serializador = DOMSerializer.fromSchema(schemaTexto)
+      const idsColados = new Set<string>()
+      const view: EditorView = new EditorView(host, {
+        clipboardSerializer: new DOMSerializer({ ...serializador.nodes, referenciaResolucao: n =>
+          ['span', { 'data-resolucao': n.attrs.id, 'data-editor-origem': origemClipboard }, n.attrs.rotulo] }, serializador.marks),
+        transformPastedHTML(html) { idsColados.clear(); return html },
+        clipboardParser: new ParserPM(schemaTexto, [{
+          tag: 'span[data-resolucao]', node: 'referenciaResolucao',
+          getAttrs(el) {
+            const id = el.dataset.resolucao
+            if (!id || r !== 'corpo' || el.dataset.editorOrigem !== origemClipboard || idsColados.has(id) ||
+                !ultimo.current.resolucoes?.registros.some(item => item.referencia_texto_id === id)) return false
+            let existe = false
+            view.state.doc.descendants(n => { if (n.type === schemaTexto.nodes.referenciaResolucao && n.attrs.id === id) existe = true })
+            if (existe) return false
+            idsColados.add(id)
+            return { id, rotulo: el.textContent ?? '' }
+          },
+        }, ...ParserPM.fromSchema(schemaTexto).rules]),
         nodeViews: { imagemAncorada: n => vistaImagem(n.attrs.imagem, n.attrs.src, host, editavel) },
-        state: EditorState.create({ doc: carregar(ultimo.current.valor[r], ultimo.current.definicoes, ultimo.current.valores, !editavel, ultimo.current.valor.notas, ultimo.current.imagemUrl), plugins: [
+        state: EditorState.create({ doc: carregar(ultimo.current.valor[r], ultimo.current.definicoes, ultimo.current.valores, !editavel, ultimo.current.imagemUrl, ultimo.current.rotulosResolucoes), plugins: [
           new Plugin({ props: { decorations(state) {
             if (!editavel || !ultimo.current.procedencias) return null
             const decoracoes: Decoration[] = []
             state.doc.descendants((node, pos) => {
-              if (node.type !== schemaTexto.nodes.campo) return
+              if (node.type !== schemaTexto.nodes.campo || node.attrs.manual) return
               const origem = ultimo.current.procedencias?.[node.attrs.campo_id]
               if (origem) decoracoes.push(Decoration.node(pos, pos + node.nodeSize, {
                 class: 'campo-com-origem', 'data-procedencia': origem.selo, title: origem.detalhe,
@@ -234,7 +350,7 @@ function PaginaInterativa({ revisaoRegioes = 0, corpoDemonstrativo = false, envi
             })
             return DecorationSet.create(state.doc, decoracoes)
           } } }),
-          referenciasNoCorpo(r === 'corpo', editavel),
+          referenciasNoCorpo(r === 'corpo', editavel, () => ordemNotas(ultimo.current.valor)),
           history(), keymap({ 'Mod-z': undo, 'Mod-Shift-z': redo, 'Mod-y': redo,
             'Mod-b': toggleMark(schemaTexto.marks.negrito), 'Mod-i': toggleMark(schemaTexto.marks.italico),
             'Mod-u': toggleMark(schemaTexto.marks.sublinhado),
@@ -251,7 +367,7 @@ function PaginaInterativa({ revisaoRegioes = 0, corpoDemonstrativo = false, envi
           return true
         },
         handleDrop: () => protegido,
-        handleTextInput: (v, from, to, texto) => !protegido && texto === '{' && abrirCampo(v, from, to),
+        handleTextInput: (v, from, to, texto) => !protegido && comandos.current.atalhoCampo(v, from, to, texto),
         handleKeyDown: (v, e) => {
           if (protegido) {
             const copiarOuSelecionar = (e.ctrlKey || e.metaKey) && ['c', 'a'].includes(e.key.toLowerCase())
@@ -263,25 +379,40 @@ function PaginaInterativa({ revisaoRegioes = 0, corpoDemonstrativo = false, envi
             return true
           }
           const alvo = e.target instanceof HTMLElement ? e.target : undefined
-          if (editavel && alvo?.dataset.nota && (e.key === 'Enter' || e.key === ' ')) {
-            const pos = v.posAtDOM(alvo, 0)
-            const n = v.state.doc.nodeAt(pos)
-            if (n?.type === schemaTexto.nodes.nota) {
-              abrirNota({ pos, id: n.attrs.id, texto: n.attrs.texto, nova: false, numero: Number(alvo.dataset.numero) })
+          if (editavel && ofereceNotas && (e.key === 'Backspace' || e.key === 'Delete')) {
+            const sel = v.state.selection
+            const antes = e.key === 'Backspace'
+            const vizinho = antes ? sel.$from.nodeBefore : sel.$from.nodeAfter
+            const pos = alvo?.dataset.nota ? posicaoDaNota(v, alvo.dataset.nota)
+              : sel instanceof NodeSelection && sel.node.type === schemaTexto.nodes.nota ? sel.from
+              : sel.empty && vizinho?.type === schemaTexto.nodes.nota ? sel.from - (antes ? vizinho.nodeSize : 0) : undefined
+            if (pos !== undefined) {
+              const tr = closeHistory(v.state.tr).delete(pos, pos + 1)
+              v.dispatch(tr.setSelection(TextSelection.create(tr.doc, pos)))
               return true
             }
           }
-          return e.key === '{' && abrirCampo(v, v.state.selection.from, v.state.selection.to)
+          if (editavel && (e.key === 'Enter' || e.key === ' ' && alvo?.dataset.resolucao)) {
+            const sel = v.state.selection
+            const pos = alvo?.dataset.resolucao ? v.posAtDOM(alvo, 0) : sel.from
+            const node = v.state.doc.nodeAt(pos)
+            if ((alvo?.dataset.resolucao || sel instanceof NodeSelection) && node?.type === schemaTexto.nodes.referenciaResolucao)
+              return editarResolucao(v, pos, node.attrs.id)
+          }
+          if (editavel && ofereceNotas && alvo?.dataset.nota && (e.key === 'Enter' || e.key === ' ')) {
+            const pos = v.posAtDOM(alvo, 0)
+            const n = v.state.doc.nodeAt(pos)
+            if (n?.type === schemaTexto.nodes.nota) return editarEntrada(v, pos, n.attrs.id)
+          }
+          return !e.isComposing && !e.metaKey && (!e.ctrlKey || e.getModifierState('AltGraph')) &&
+            comandos.current.atalhoCampo(v, v.state.selection.from, v.state.selection.to, e.key)
         },
         handleClickOn: (v, _pos, n, pos) => {
-          if (editavel && n.type === schemaTexto.nodes.nota) {
-            const numero = Number((v.nodeDOM(pos) as HTMLElement).dataset.numero)
-            abrirNota({ pos, id: n.attrs.id, texto: n.attrs.texto, nova: false, numero })
-            return true
-          }
+          if (editavel && n.type === schemaTexto.nodes.referenciaResolucao) return editarResolucao(v, pos, n.attrs.id)
+          if (editavel && ofereceNotas && n.type === schemaTexto.nodes.nota) return editarEntrada(v, pos, n.attrs.id)
           if (n.type !== schemaTexto.nodes.campo) return false
           if (ultimo.current.editarValor) { ultimo.current.editarValor(n.attrs.campo_id); return true }
-          return abrirCampo(v, pos, pos + n.nodeSize, { tipo: 'campo', campo_id: n.attrs.campo_id, apresentacao: n.attrs.apresentacao, indice: n.attrs.indice })
+          return comandos.current.abrirCampo(v, pos, pos + n.nodeSize, { tipo: 'campo', campo_id: n.attrs.campo_id, apresentacao: n.attrs.apresentacao, indice: n.attrs.indice })
         },
         handleDOMEvents: {
           focus: v => { ativa.current = r; selecionarCorpo(protegido); indicar(v); return false },
@@ -304,7 +435,7 @@ function PaginaInterativa({ revisaoRegioes = 0, corpoDemonstrativo = false, envi
         dispatchTransaction(tr) {
           if (protegido && tr.docChanged) return
           view.updateState(view.state.apply(tr))
-          if (tr.docChanged) atualizar(r, serializar(view.state.doc))
+          if (tr.docChanged) comandos.current.atualizar(r, serializar(view.state.doc), tr.getMeta('novaResolucao'))
           if (editavel) indicar(view)
           if (r === 'corpo' && (tr.selectionSet || tr.docChanged)) {
             seguirCursor.current = true
@@ -328,11 +459,11 @@ function PaginaInterativa({ revisaoRegioes = 0, corpoDemonstrativo = false, envi
     vistas.current = views
     if (corpoDemonstrativo && editavel) views.cabecalho?.focus()
     return () => { Object.values(views).forEach(v => v.destroy()); vistas.current = {} }
-  }, [editavel, corpoDemonstrativo])
+  }, [editavel, corpoDemonstrativo, ofereceNotas])
 
   useLayoutEffect(() => {
     if (editavel) Object.values(vistas.current).forEach(view => view.setProps({}))
-  }, [editavel, procedencias])
+  }, [editavel, procedencias, valor.ordem_notas])
 
   const ultimaRevisaoRegioes = useRef(revisaoRegioes)
   // Mudança externa de modelo ou versão. Uma transação local conserva seleção e histórico.
@@ -345,11 +476,11 @@ function PaginaInterativa({ revisaoRegioes = 0, corpoDemonstrativo = false, envi
       const blocos = r === 'rodape' && paginacaoDemonstrativa
         ? preencherPagina({ ...valor, cabecalho: [], corpo: [] }, { PAGINACAO: paginacaoDemonstrativa }).rodape
         : valor[r]
-      const doc = carregar(blocos, definicoes, valores, !editavel, valor.notas, imagemUrl)
+      const doc = carregar(blocos, definicoes, valores, !editavel, imagemUrl, rotulosResolucoes)
       const proximo = reiniciar && r !== 'corpo' ? EditorState.create({ doc, plugins: view.state.plugins }) : sincronizarRegiao(view.state, doc)
       if (proximo !== view.state) view.updateState(proximo)
     }
-  }, [valor, definicoes, valores, editavel, imagemUrl, corpoDemonstrativo, revisaoRegioes, paginacaoDemonstrativa])
+  }, [valor, definicoes, valores, editavel, imagemUrl, corpoDemonstrativo, revisaoRegioes, paginacaoDemonstrativa, rotulosResolucoes])
 
   useEffect(() => {
     const root = raiz.current!, corpo = visor.current!, pagina = folha.current!
@@ -385,7 +516,7 @@ function PaginaInterativa({ revisaoRegioes = 0, corpoDemonstrativo = false, envi
             medicaoDemo = chave
           }
         }
-        const paginas = paginarNotas({ corpo: pm, medidor: medidor.current!, altura, notas: ultimo.current.valor.notas,
+        const paginas = paginarNotas({ corpo: pm, medidor: medidor.current!, altura, notas: impressas,
           numeracaoLinhas, fluxoImagens: !!numeracaoLinhas })
         setFolhasNotas(paginas)
         setTotal(paginas.length)
@@ -415,7 +546,7 @@ function PaginaInterativa({ revisaoRegioes = 0, corpoDemonstrativo = false, envi
     void document.fonts?.ready.then(agendar)
     agendar()
     return () => { vivo = false; root.removeEventListener('load', agendar, true); cancelAnimationFrame(frame); resize?.disconnect(); observer.disconnect(); corpo.removeEventListener('scroll', agendar); corpo.removeEventListener('cursor-nota', agendar) }
-  }, [valor.pagina, paginacaoVertical, numeracaoLinhas, editavel, margensConcilio, corpoDemonstrativo])
+  }, [valor.pagina, paginacaoVertical, numeracaoLinhas, editavel, margensConcilio, corpoDemonstrativo, impressas])
 
   useLayoutEffect(() => { if (folha.current) medirImagens(folha.current) }, [valor, pag, escala, ajustar, folhasNotas])
   useLayoutEffect(() => {
@@ -454,6 +585,7 @@ function PaginaInterativa({ revisaoRegioes = 0, corpoDemonstrativo = false, envi
     setPag(n)
   }
   function salvar() {
+    if (aoSalvar) return aoSalvar()
     const form = raiz.current?.closest('form')
     const submit = form?.querySelector<HTMLButtonElement>('button[type=submit]')
     if (form && submit && !submit.disabled) form.requestSubmit(submit)
@@ -474,41 +606,32 @@ function PaginaInterativa({ revisaoRegioes = 0, corpoDemonstrativo = false, envi
       numeracao_linhas: modo,
     } })
   }
-  const botao = (nome: string, icone: React.ReactNode, acao: () => void, ativo?: boolean, disabled = false) =>
-    <button key={nome} type="button" title={nome} aria-label={nome} aria-pressed={ativo} disabled={disabled || corpoSelecionado && !['Salvar', 'Configuração da página'].includes(nome)}
-      onMouseDown={e => e.preventDefault()} onClick={acao}>{icone}</button>
+  function botao(nome: string, icone: React.ReactNode, acao: () => void, ativo?: boolean, indisponivel = false) {
+    const desabilitado = indisponivel || corpoSelecionado && !['Salvar', 'Configuração da página'].includes(nome)
+    return <DicaFerramenta rotulo={nome} desabilitado={desabilitado}>
+      <button type="button" aria-label={nome} aria-pressed={ativo} disabled={desabilitado}
+        onMouseDown={e => e.preventDefault()} onClick={acao}>{icone}</button>
+    </DicaFerramenta>
+  }
   const espaco = (r: Regiao) => ({ paddingBlock: config.espacamento_cm[r].superior+'cm '+config.espacamento_cm[r].inferior+'cm' })
   const exibida = paginacaoVertical && !erroNotas ? folhasNotas[pag - 1] : undefined
   const fator = ajustar ? escala : 1
   return <div className="editor-pagina"  ref={raiz} onKeyDown={e => {
     if (editavel && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
       e.preventDefault()
-      if (!nota && !imagem) salvar()
+      if (!nota && !atribuicao && !ordenando && !imagem && !resolucao) salvar()
     }
   }}>
-    {editavel && <div role="toolbar" aria-label="Edição da página" className="pagina-tools">
-      {modelo && botao('Inserir campo', '{}', () => comando(v => { abrirCampo(v, v.state.selection.from, v.state.selection.to) }))}
-      {enviarImagem && botao('Inserir imagem', <ImagePlus/>, () => comando(v => escolherImagem(v)))}
-      {botao('Inserir linha separadora', <Minus/>, () => comando(v => v.dispatch(v.state.tr.replaceSelectionWith(schemaTexto.nodes.separador.create(), false).scrollIntoView())))}
-      {botao('Salvar', <Save/>, salvar)}
-      {acoesDocumento}
-      {botao('Notas de rodapé', 'N¹', () => { setSujo(true); alterar?.({ ...valor, notas_ativas: !notasAtivas }); avisar('') }, notasAtivas, corpoDemonstrativo)}
-      {notasAtivas && !corpoDemonstrativo && botao('Inserir nota', 'Inserir nota', inserirNota)}
-      {!corpoDemonstrativo && <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <button type="button" title="Numeração de linhas" aria-label="Numeração de linhas" data-numeracao-ativa={!!numeracaoLinhas}><ListOrdered aria-hidden="true"/></button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="start">
-          {opcoesNumeracao.map(({ rotulo, modo }) => <DropdownMenuItem key={rotulo} role="menuitemradio" aria-checked={modo === numeracaoLinhas} onSelect={() => mudarNumeracao(modo)}>
-            <Check aria-hidden="true" className={'mr-2 size-4 ' + (modo === numeracaoLinhas ? '' : 'invisible')}/>{rotulo}
-          </DropdownMenuItem>)}
-        </DropdownMenuContent>
-      </DropdownMenu>}
-      {botao('Configuração da página', <Settings2/>, () => setMargens(true))}
-      {botao('Desfazer', <Undo2/>, () => comando(v => undo(v.state,v.dispatch)))}
-      {botao('Refazer', <Redo2/>, () => comando(v => redo(v.state,v.dispatch)))}
-      <select disabled={corpoSelecionado} aria-label="Fonte" value={String(marcas.fonte || config.fonte)} onChange={e => marca('fonte',e.target.value)}>{fontes.map(f => <option key={f}>{f}</option>)}</select>
-      <select disabled={corpoSelecionado} aria-label="Tamanho da fonte" value={Number(marcas.tamanho_pt || config.tamanho_pt)} onChange={e => marca('tamanho_pt',Number(e.target.value))}>{[8,9,10,11,12,14,16,18,20,24,28,32,36,48,72].map(n => <option key={n} value={n}>{n} pt</option>)}</select>
+    {editavel && <TooltipProvider delayDuration={300} disableHoverableContent><div role="toolbar" aria-label="Edição da página" className="pagina-tools pagina-tools-edicao">
+      {botao('Salvar', <ICONES.salvar/>, salvar)}
+      {botao('Desfazer', <ICONES.desfazer/>, () => comando(v => undo(v.state,v.dispatch)))}
+      {botao('Refazer', <ICONES.refazer/>, () => comando(v => redo(v.state,v.dispatch)))}
+      <DicaFerramenta rotulo="Fonte" desabilitado={corpoSelecionado}>
+        <select disabled={corpoSelecionado} aria-label="Fonte" value={String(marcas.fonte || config.fonte)} onChange={e => marca('fonte',e.target.value)}>{fontes.map(f => <option key={f}>{f}</option>)}</select>
+      </DicaFerramenta>
+      <DicaFerramenta rotulo="Tamanho da fonte" desabilitado={corpoSelecionado}>
+        <select disabled={corpoSelecionado} aria-label="Tamanho da fonte" value={Number(marcas.tamanho_pt || config.tamanho_pt)} onChange={e => marca('tamanho_pt',Number(e.target.value))}>{[8,9,10,11,12,14,16,18,20,24,28,32,36,48,72].map(n => <option key={n} value={n}>{n} pt</option>)}</select>
+      </DicaFerramenta>
       {botao('Negrito', <Bold/>, () => marca('negrito'), !!marcas.negrito)}
       {botao('Itálico', <Italic/>, () => marca('italico'), !!marcas.italico)}
       {botao('Sublinhado', <Underline/>, () => marca('sublinhado'), !!marcas.sublinhado)}
@@ -516,9 +639,39 @@ function PaginaInterativa({ revisaoRegioes = 0, corpoDemonstrativo = false, envi
       {botao('Centralizar', <AlignCenter/>, () => alinharPara('centro'), marcas.alinhamento === 'centro')}
       {botao('Alinhar à direita', <AlignRight/>, () => alinharPara('direita'), marcas.alinhamento === 'direita')}
       {botao('Justificar', <AlignJustify/>, () => alinharPara('justificado'), marcas.alinhamento === 'justificado')}
-    </div>}
+      <div className="pagina-tools-extras" role="group" aria-label="Outras ferramentas">
+        <span className="pagina-tools-divisor" role="separator" aria-orientation="vertical"/>
+        {modelo && botao('Inserir campo', <ICONES.campos/>, () => comando(v => { abrirCampo(v, v.state.selection.from, v.state.selection.to) }))}
+        {modelo && campoManual && botao('Inserir campo manual', <Brackets/>, () => comando(v => { abrirCampo(v, v.state.selection.from, v.state.selection.to, undefined, true) }))}
+        {resolucoes && !corpoDemonstrativo && botao('Inserir resolução', <ICONES.pendencias/>, () => {
+          const view = vistas.current.corpo
+          if (view) abrirResolucao({ view })
+        }, undefined, resolucoes.registros.length >= 100)}
+        {enviarImagem && botao('Inserir imagem', <ImagePlus/>, () => comando(v => escolherImagem(v)))}
+        {botao('Inserir linha separadora', <Minus/>, () => comando(v => v.dispatch(v.state.tr.replaceSelectionWith(schemaTexto.nodes.separador.create(), false).scrollIntoView())))}
+        {ofereceNotas && <>
+          {botao('Criar entrada de nota de rodapé', '¹N', () => { avisar(''); abrirNota({}) })}
+          {botao('Atribuir nota de rodapé', 'N¹', solicitarAtribuicao, undefined, !linhasNotas.length)}
+          {botao('Ordenar notas de rodapé', <ListFilter/>, () => { avisar(''); abrirOrdem(true) }, undefined, linhasNotas.length < 2)}
+        </>}
+        {!corpoDemonstrativo && <DropdownMenu>
+          <DicaFerramenta rotulo="Numeração de linhas">
+            <DropdownMenuTrigger asChild>
+              <button type="button" aria-label="Numeração de linhas" data-numeracao-ativa={!!numeracaoLinhas}><ListOrdered aria-hidden="true"/></button>
+            </DropdownMenuTrigger>
+          </DicaFerramenta>
+          <DropdownMenuContent align="start">
+            {opcoesNumeracao.map(({ rotulo, modo }) => <DropdownMenuItem key={rotulo} role="menuitemradio" aria-checked={modo === numeracaoLinhas} onSelect={() => mudarNumeracao(modo)}>
+              <Check aria-hidden="true" className={'mr-2 size-4 ' + (modo === numeracaoLinhas ? '' : 'invisible')}/>{rotulo}
+            </DropdownMenuItem>)}
+          </DropdownMenuContent>
+        </DropdownMenu>}
+        {botao('Configuração da página', <Settings2/>, () => setMargens(true))}
+        {acoesDocumento}
+      </div>
+    </div></TooltipProvider>}
     {!editavel && acoesDocumento && <div className="pagina-tools" role="toolbar" aria-label="Ações da versão">{acoesDocumento}</div>}
-    {corpoDemonstrativo && <p className="demonstracao-aviso">Texto demonstrativo — não editável. Notas de rodapé indisponíveis neste modelo.</p>}
+    {corpoDemonstrativo && <p className="demonstracao-aviso">Texto demonstrativo para conferir o cabeçalho e o rodapé.</p>}
     {avisoNota && <p role="status">{avisoNota}</p>}
     <div ref={palco} className={'pagina-palco ' + (editavel ? 'em-edicao' : '')}>
       <div className="pagina-enquadramento" style={{ width: (21 * fator)+'cm', height: (29.7 * fator)+'cm' }}>
@@ -529,6 +682,11 @@ function PaginaInterativa({ revisaoRegioes = 0, corpoDemonstrativo = false, envi
         padding: [m.superior,m.direita,m.inferior,m.esquerda].map(n => n+'cm').join(' ') }}>
         {regioes.map(r => <div key={r} className={'pagina-regiao '+r + (paginacaoVertical && r === 'corpo' ? (erroNotas ? ' com-notas sem-espaco' : ' com-notas') : '')} style={{ ...espaco(r),
           ...(exibida && r === 'corpo' && { '--inicio-folha': -exibida.inicio+'px', '--altura-folha': (exibida.fim-exibida.inicio)+'px' }) } as React.CSSProperties}>
+          {r === 'rodape' && editavel && ofereceNotas && pendentes.length > 0 && <aside className="notas-sem-atribuicao" aria-label="Notas sem atribuição">
+            {pendentes.map(n => <p key={n.id}><button type="button" onClick={() => abrirNota({ id: n.id })}>
+              <sup>{n.numero}</sup> {n.texto}
+            </button></p>)}
+          </aside>}
           <div className="imagem-area">
             <div className="imagens-fundo"/>
             <div ref={r === 'corpo' ? visor : undefined} className="pagina-visor" data-editor={r}
@@ -539,9 +697,12 @@ function PaginaInterativa({ revisaoRegioes = 0, corpoDemonstrativo = false, envi
             {exibida.numeros.map(n => <span key={n.numero} style={{ top: n.centro }}>{n.numero}</span>)}
           </div>}
           {r === 'corpo' && paginacaoVertical && <>
-            <p ref={el => { medidor.current = el; if (el) el.style.cssText = estiloParteNota }} className="medidor-notas" aria-hidden="true"/>
-            {!!exibida?.notas.length && <aside className="notas-da-folha" aria-label="Notas desta página">{exibida.notas.map(n =>
-              <p key={n.id} ref={el => { if (el) el.style.cssText = estiloParteNota }}>{n.legenda}{n.texto}</p>)}</aside>}
+            <p ref={el => { medidor.current = el; if (el) el.style.cssText = estiloNota }} className="medidor-notas" aria-hidden="true"/>
+            {ofereceNotas && !!exibida?.notas.length && <aside className="notas-da-folha" aria-label="Notas desta página">{exibida.notas.map((n, i) =>
+              <p key={n.id} ref={el => {
+                if (el) { el.style.cssText = estiloNota; if (valor.ordem_notas && !i) el.style.borderImage = linhaNotas }
+              }}>{editavel ? <button type="button" className="nota-texto" onClick={() => abrirNota({ id: n.id })}>{n.legenda}{n.texto}</button>
+                : <>{n.legenda}{n.texto}</>}</p>)}</aside>}
           </>}
           {editavel && <span className="pagina-aba" aria-hidden="true">{corpoDemonstrativo && r === 'corpo' ? 'Texto demonstrativo — não editável' : rotulos[r]}</span>}
         </div>)}
@@ -552,7 +713,7 @@ function PaginaInterativa({ revisaoRegioes = 0, corpoDemonstrativo = false, envi
       <span>Página {pag} de {total}</span><button type="button" disabled={pag >= total} onClick={() => mudarPagina(pag+1)}>Próxima</button>
       {escala < 0.98 && <button type="button" onClick={() => setAjustar(!ajustar)}>{ajustar ? 'Tamanho real' : 'Ajustar à tela'}</button>}
       {mostrarEstadoLocal && sujo && <span>Alterações por salvar</span>}</div>
-    {erroNotas && <p role="alert">{erroNotas}</p>}
+    {(previaNotas.erro || erroNotas) && <p role="alert">{previaNotas.erro || erroNotas}</p>}
     {editavel && enviarImagem && ocorrencias.length > 0 && (() => {
       const painel = <PropriedadesImagem lista={ocorrencias} id={selecionada} selecionar={selecionar} mudar={mudarImagem}
         original={() => {
@@ -583,24 +744,35 @@ function PaginaInterativa({ revisaoRegioes = 0, corpoDemonstrativo = false, envi
         }
         editarImagem(null)
       }}/>}
-    {nota && <Dialog open onOpenChange={aberto => { if (!aberto) concluirNota('cancelar') }}><DialogContent aria-describedby={undefined}
-      onCloseAutoFocus={e => { e.preventDefault(); vistas.current.corpo?.focus() }}>
-      <DialogTitle>{nota.nova ? 'Inserir nota' : 'Editar nota'} {nota.numero}</DialogTitle>
-      <label className="grid gap-1">Texto da nota<textarea autoFocus rows={5} maxLength={20000} className="rounded border p-2" value={nota.texto} onChange={e => abrirNota({ ...nota, texto: e.target.value })}/></label>
-      <div className="flex flex-wrap justify-end gap-2">{!nota.nova && <Button type="button" variant="outline" onClick={() => concluirNota('excluir')}>Excluir nota</Button>}
-        <Button type="button" variant="outline" onClick={() => concluirNota('cancelar')}>Cancelar</Button>
-        <Button type="button" disabled={!nota.texto.trim()} onClick={() => concluirNota('gravar')}>Gravar nota</Button></div>
-    </DialogContent></Dialog>}
-    {excesso && <p role="alert">Reduza as margens ou as regiões fixas para que o corpo caiba na página.</p>}
-    {insercao && <InserirCampo procedencias={procedencias} atual={insercao.atual} fechar={fecharCampo} restaurar={() => { if (!insercao.view.isDestroyed) insercao.view.focus() }}
-      inserir={(c, nome) => {
-        const { view, from, to } = insercao
-        const marks = insercao.atual ? view.state.doc.nodeAt(from)?.marks : view.state.storedMarks ?? view.state.doc.resolve(from).marks()
-        const node = schemaTexto.nodes.campo.create({ ...c, rotulo: nome }, null, marks)
-        fecharCampo()
-        const tr = closeHistory(view.state.tr).replaceWith(from, to, node)
-        view.dispatch(tr.setSelection(TextSelection.create(tr.doc, from + node.nodeSize)))
+    {ofereceNotas && nota && <EditorNota atual={nota.id ? valor.notas[nota.id] : undefined} modelo={modelo} definicoes={definicoes}
+      procedencias={procedencias} campoManual={campoManual} fechar={() => abrirNota(null)} restaurar={() => vistas.current.corpo?.focus()}
+      gravar={salvarEntrada} excluir={nota.id ? () => excluirEntrada(nota.id!) : undefined}/>}
+    {ofereceNotas && atribuicao && <AtribuirNota notas={linhasNotas} fechar={() => abrirAtribuicao(null)} restaurar={() => vistas.current.corpo?.focus()} atribuir={atribuirNota}/>}
+    {ofereceNotas && ordenando && <OrdenarNotas notas={linhasNotas} fechar={() => abrirOrdem(false)} restaurar={() => vistas.current.corpo?.focus()}
+      gravar={ordem_notas => {
+        setSujo(true)
+        alterar?.({ ...valor, ordem_notas })
+        abrirOrdem(false)
       }}/>}
+    {excesso && <p role="alert">Reduza as margens ou as regiões fixas para que o corpo caiba na página.</p>}
+    {insercao && (insercao.manual && campoManual ? <InserirCampoManual
+      referencia={insercao.atual}
+      campos={Object.fromEntries(Object.entries(definicoes ?? {}).filter(([id]) => procedencias?.[id]?.selo !== 'A receber'))}
+      tipoPessoa={campoManual.tipoPessoa}
+      fechar={fecharCampo} restaurar={() => { if (!insercao.view.isDestroyed) insercao.view.focus() }}
+      definir={(nome, tipo) => {
+        const id = insercao.atual?.campo_id ?? crypto.randomUUID()
+        campoManual.definir(id, { nome, tipo, origem: 'manual', multiplo: false, manual_do_modelo: true })
+        inserirCampo({ tipo: 'campo', campo_id: id, apresentacao: 'individual' }, nome, true)
+      }}
+      reutilizar={(uso, nome) => inserirCampo(uso, nome, true)}/>
+      : <InserirCampo procedencias={procedencias} atual={insercao.atual} fechar={fecharCampo}
+        origem={campoManual ? insercao.atual && definicoes?.[insercao.atual.campo_id]?.origem === 'manual' &&
+          procedencias?.[insercao.atual.campo_id]?.selo !== 'A receber' ? 'manual' : 'dinamica' : undefined}
+        restaurar={() => { if (!insercao.view.isDestroyed) insercao.view.focus() }} inserir={inserirCampo}/>)}
+    {resolucao && <InserirResolucao atual={resolucao.atual} pauta={resolucoes?.pauta} pessoas={resolucoes?.pessoas}
+      fechar={() => abrirResolucao(null)} restaurar={() => { if (!resolucao.view.isDestroyed) resolucao.view.focus() }}
+      aplicar={aplicarResolucao}/>}
     {margens && <Margens somenteRegioes={corpoDemonstrativo} concilio={margensConcilio} atual={{ ...config, margens_cm: m }} fechar={() => setMargens(false)} aplicar={pagina => { setSujo(true); alterar?.({ ...valor, versao_formato: pagina.altura_minima_cm ? 2 : valor.versao_formato, pagina: margensConcilio ? { ...pagina, margens_cm: config.margens_cm } : pagina }) }}/>}
   </div>
 }

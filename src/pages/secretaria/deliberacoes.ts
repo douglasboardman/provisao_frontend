@@ -1,33 +1,23 @@
-import { paragrafosPagina, type PaginaTexto } from '../../api/pagina'
-import type { Valores } from '../../api/campos'
-import { resultadosResolucao, type ResolucaoInput } from '../../api/secretaria'
+import { idsDeCamposDaPagina, type PaginaTexto } from '../../api/pagina'
+import type { DefinicaoCampo, Valores } from '../../api/campos'
+import type { ResolucaoInput } from '../../api/secretaria'
 
 // A mesma composição textual é usada no editor e no retrato congelado da ata.
-export function textosDeliberacoes(rs: readonly ResolucaoInput[], nome: (id: string) => string) {
-  const nomes = (ids: string[]) => ids.map(nome).sort((a,b) => a.localeCompare(b, 'pt-BR')).join(', ')
-  return [...rs].sort((a,b) => a.ordem - b.ordem).map(r => {
-    const partes = [r.assunto, resultadosResolucao[r.resultado]]
-    if (r.texto_proposta && r.texto_deliberado && r.texto_proposta !== r.texto_deliberado)
-      partes.push('Proposta original: ' + r.texto_proposta)
-    const teor = r.texto_deliberado || r.texto_proposta
-    if (teor) partes.push(teor)
-    if (r.proponentes_pessoas_ids.length) partes.push('Proponentes: ' + nomes(r.proponentes_pessoas_ids))
-    if (r.votacao_secreta) partes.push('Votação secreta')
-    else if (r.dissidentes_pessoas_ids.length) partes.push('Dissidentes: ' + nomes(r.dissidentes_pessoas_ids))
-    const rotulos = { favoraveis: 'Favoráveis', contrarios: 'Contrários', abstencoes: 'Abstenções', impedimentos: 'Impedimentos', quorum: 'Quórum' }
-    for (const chave of Object.keys(rotulos) as (keyof typeof rotulos)[]) {
-      const total = r.apuracao?.[chave]
-      if (total !== undefined) partes.push(rotulos[chave] + ': ' + total)
-    }
-    if (r.eficaz) partes.push(r.data_efeito ? 'Efeito em ' + r.data_efeito.slice(0,10).split('-').reverse().join('/') : 'Eficácia registrada')
-    return partes.join(' — ')
-  })
+export function textosDeliberacoes(rs: readonly ResolucaoInput[]) {
+  return [...rs].sort((a, b) => a.ordem - b.ordem).map(r => r.texto_deliberado || r.texto_proposta || '')
+}
+
+export function preencherDeliberacoes(valores: Valores, definicoes: Record<string, DefinicaoCampo> | undefined, registros: ResolucaoInput[]) {
+  for (const [id, campo] of Object.entries(definicoes ?? {})) {
+    if (campo.origem !== 'deliberacoes_reuniao' || valores[id]?.ajustado_manualmente || valores[id]?.origem.tipo === 'documento_anterior') continue
+    valores[id] = { tipo: 'texto', multiplo: true, ajustado_manualmente: false, origem: { tipo: 'sistema', chave: campo.origem },
+      valor: textosDeliberacoes(registros.filter(r => !r.referencia_texto_id)) }
+  }
 }
 
 export function deliberacoesNaPagina(pagina?: PaginaTexto, valores?: Valores) {
-  return pagina && paragrafosPagina([...pagina.cabecalho, ...pagina.corpo, ...pagina.rodape]).some(p =>
-    p.trechos.some(t => {
-      const origem = t.tipo === 'campo' && valores?.[t.campo_id]?.origem
-      return origem && origem.tipo === 'sistema' && origem.chave === 'deliberacoes_reuniao'
-    }))
+  return [...idsDeCamposDaPagina(pagina)].some(id => {
+    const origem = valores?.[id]?.origem
+    return origem?.tipo === 'sistema' && origem.chave === 'deliberacoes_reuniao'
+  })
 }

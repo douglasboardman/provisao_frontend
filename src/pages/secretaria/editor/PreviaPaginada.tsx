@@ -5,9 +5,10 @@ import type { DefinicaoCampo, Valores } from '../../../api/campos'
 import { paragrafosPagina, type PaginaTexto, type Regiao } from '../../../api/pagina'
 import { carregar, schemaTexto } from './texto'
 import { criarMotorImagens } from './motor-imagens'
-import { estiloParteNota, paginarNotas } from './paginar-notas'
+import { estiloNotaOrdenada, estiloParteNota, linhaNotas, paginarNotas } from './paginar-notas'
+import { notasParaPrevia } from './notas'
 import { montarLeitura, estiloLeitura } from './leitura-paginada'
-import { htmlTermo, htmlSignatarios, htmlResolucoes } from './complementos-leitura'
+import { htmlTermo, htmlSignatarios, htmlResolucoes, textosResolucoesNoCorpo } from './complementos-leitura'
 import type { DadosLeitura } from './dadosLeitura'
 
 interface Props {
@@ -53,14 +54,16 @@ export function PreviaPaginada({
     let ativa = true
     definir({ pagina: 1, total: 0, erro: '' })
     async function carregarFolha() {
+      const notas = notasParaPrevia(valor, definicoes, valores)
       const serializer = DOMSerializer.fromSchema(schemaTexto)
       const imagens = paragrafosPagina([...valor.cabecalho, ...valor.corpo, ...valor.rodape]).flatMap((p) =>
         p.trechos.filter((t) => t.tipo === 'imagem'),
       )
       const arquivos = Object.fromEntries(imagens.map((i) => [i.arquivo_id, imagemUrl?.(i.arquivo_id) ?? '']))
+      const resolucoes = textosResolucoesNoCorpo(dadosLeitura?.resolucoes)
       const regiao = (r: Regiao) =>
         serializer.serializeFragment(
-          carregar(valor[r], definicoes, valores, true, valor.notas, imagemUrl).content,
+          carregar(valor[r], definicoes, valores, true, imagemUrl, resolucoes).content,
         ) as DocumentFragment
       const blocos = { cabecalho: regiao('cabecalho'), corpo: regiao('corpo'), rodape: regiao('rodape') }
       if (dadosLeitura) {
@@ -90,7 +93,8 @@ export function PreviaPaginada({
       const leitura = await montarLeitura(
         el,
         blocos,
-        { pagina, notas: valor.notas, imagens, arquivos, estiloNota: estiloParteNota },
+        { pagina, notas, imagens, arquivos,
+          estiloNota: valor.ordem_notas ? estiloNotaOrdenada : estiloParteNota, linhaNotas: valor.ordem_notas ? linhaNotas : undefined },
         criarMotorImagens(),
         paginarNotas,
       )
