@@ -20,14 +20,14 @@ export function instantesNoFuso(civil: string, fuso: string) {
     .filter(iso => dataHoraCivil(iso, fuso) === civil).sort()
 }
 
-export function DataHoraIgreja({ label, valor, fuso = 'UTC', required = false, alterar }: {
-  label: string; valor?: string | null; fuso?: string; required?: boolean; alterar: (iso: string | null) => void
+export function DataHoraIgreja({ id, label, valor, fuso = 'UTC', required = false, alterar }: {
+  id?: string; label: string; valor?: string | null; fuso?: string; required?: boolean; alterar: (iso: string | null) => void
 }) {
   const [inexistente, setInexistente] = useState('')
   const exibido = inexistente || (valor ? dataHoraCivil(valor, fuso) : '')
   const opcoes = exibido ? instantesNoFuso(exibido, fuso) : []
   return <div><label className="grid gap-1 text-sm">{label} ({fuso})
-    <Input required={required} type="datetime-local" value={exibido} onChange={e => {
+    <Input id={id} required={required} type="datetime-local" value={exibido} onChange={e => {
       const civil = e.target.value
       const instantes = civil ? instantesNoFuso(civil, fuso) : []
       const invalido = !!civil && !instantes.length

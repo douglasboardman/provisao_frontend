@@ -33,7 +33,7 @@ export interface Pessoa {
   sexo: Sexo
   estado_civil: EstadoCivil
   email: string | null
-  telefone: string | null
+  telefone_celular: string | null
   cep: string | null
   logradouro: string | null
   numero: string | null

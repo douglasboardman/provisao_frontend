@@ -1,16 +1,17 @@
 import * as React from "react"
 import { cn } from "../../lib/utils"
-import { formatCpf, formatCnpj, formatCep, unformat } from "../../lib/formatters"
+import { formatCpf, formatCnpj, formatCep, formatTelefone, unformat } from "../../lib/formatters"
 
-type Mask = "cpf" | "cnpj" | "cep"
+type Mask = "cpf" | "cnpj" | "cep" | "telefone"
 
 const maskFns: Record<Mask, (v: string) => string> = {
   cpf: formatCpf,
   cnpj: formatCnpj,
   cep: formatCep,
+  telefone: formatTelefone,
 }
 
-const maxLengths: Record<Mask, number> = {
+const maxLengths: Partial<Record<Mask, number>> = {
   cpf: 14,
   cnpj: 18,
   cep: 9,
@@ -20,6 +21,7 @@ const placeholders: Record<Mask, string> = {
   cpf: "000.000.000-00",
   cnpj: "00.000.000/0000-00",
   cep: "00000-000",
+  telefone: "(00) 00000-0000",
 }
 
 interface MaskedInputProps extends Omit<React.InputHTMLAttributes<HTMLInputElement>, "onChange" | "value"> {

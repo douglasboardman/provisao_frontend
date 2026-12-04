@@ -23,12 +23,12 @@ import { flushSync } from 'react-dom'
 import { idsDeCamposDaPagina, imagensAncoradas, novaPagina, paragrafosPagina, preencherPagina } from '../../api/pagina'
 import { SeletorAta, descreverAta } from '../../components/shared/SeletorAta'
 import { SeletorPessoa } from '../../components/shared/SeletorPessoa'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type ComponentProps } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Button } from '../../components/ui/button'
 import { ICONES } from '../../lib/icones'
 import { nomeModalidade, secretariaApi, numeroDocumento, finalidadeTermo, livrosHabilitados, nomeLivro, politicaLivro, type EstadoLivro, type ReuniaoSecretaria, type ContextoSecretaria, type ModeloDocumento, type ModeloVersao, type DocumentoResumo, type DocumentoDetalhe, type VersaoInput } from '../../api/secretaria'
-import { Area, Campo, CampoPapeis, Escolha, Check, Salvar, hoje, useComando } from './formulario'
+import { Area, Campo, CampoPapeis, Escolha, Check, ErroAoSalvar, Salvar, hoje, useComando } from './formulario'
 import { Compositor, LeituraEstrutura, textoComCampos } from './Compositor'
 import type { NovoTermo } from './LivrosContexto'
 import { EditarResolucoes, prepararResolucoes } from './ResolucoesDocumento'
@@ -483,6 +483,14 @@ export function DocumentoForm({ contexto, documento, reuniaoInicial, modeloInici
     .map(codigo => ({ codigo, tipo: modelo?.configuracao.tipos_campos?.[codigo], valor: camposPrevia[codigo] ?? '',
       automatico: campoAutomatico(codigo), editavel: resolvida?.descritores[codigo] ? resolvida.descritores[codigo].acao === 'preencher' : !campoAutomatico(codigo),
       obrigatorio: descritores?.[codigo]?.obrigatorio ?? (obrigatorios.has(codigo) || usados.includes(codigo)) }))
+  const painelCampos: ComponentProps<typeof PainelCamposDocumento> = {
+    campos: camposDoPainel,
+    codigos: codigosPainel,
+    alterarCodigo: (codigo, valor) => conteudo('campos', { ...v.conteudo.campos, [codigo]: valor }),
+    pessoas: campo => campo.tipo === 'pessoa_presente' ? pessoasPresentes : pessoasCadastradas,
+    carregandoPessoas: campo => campo.tipo === 'pessoa_presente' ? vinculada.isFetching : campo.tipo === 'pessoa' && catalogoPessoas.isFetching,
+    alterar: (id, valor) => conteudo('valores', { ...v.conteudo.valores, [id]: valor }),
+  }
   const escolhaNumero = entrada.conteudo.numeracao_minuta
   const opcoesMesa = new Map(presencasRegistradas.map(p => [p.pessoa_id, p.retrato.nome]))
   for (const pessoa of pessoasPresentes) opcoesMesa.set(pessoa.id, pessoa.nome)
@@ -557,11 +565,7 @@ export function DocumentoForm({ contexto, documento, reuniaoInicial, modeloInici
     {!aguardaAnterior && <>
     <div className="grid gap-4 md:grid-cols-2"><Campo label="Assunto" value={v.assunto} onChange={s => editar('assunto', s)} />{novoTermo?.previa ? <p className="text-sm">Data do termo · {v.data_documento.split('-').reverse().join('/')}</p> : <Campo label={modelo?.tipo === 'ATA' ? 'Data do ato' : 'Data do documento'} type="date" value={v.data_documento} onChange={s => editar('data_documento', s)} />}</div>
     {documento?.criado_em && modelo?.tipo === 'ATA' && <p className="text-sm">Minuta preparada em {new Date(documento.criado_em).toLocaleDateString('pt-BR')} · {numeroDocumento(documento)}</p>}
-    <PainelCamposDocumento campos={camposDoPainel} codigos={codigosPainel}
-      alterarCodigo={(k, valor) => conteudo('campos', { ...v.conteudo.campos, [k]: valor })}
-      pessoas={campo => campo.tipo === 'pessoa_presente' ? pessoasPresentes : pessoasCadastradas}
-      carregandoPessoas={campo => campo.tipo === 'pessoa_presente' ? vinculada.isFetching : campo.tipo === 'pessoa' && catalogoPessoas.isFetching}
-      alterar={(id, valor) => conteudo('valores', { ...v.conteudo.valores, [id]: valor })}/>
+    <PainelCamposDocumento {...painelCampos} grupo={sessao ? 'preenchimento' : undefined}/>
       {catalogoPessoas.isError && <p role="alert">Falha ao carregar as pessoas cadastradas. <button type="button" onClick={() => void catalogoPessoas.refetch()}>Tentar novamente</button></p>}
 
     </>}
@@ -598,12 +602,25 @@ export function DocumentoForm({ contexto, documento, reuniaoInicial, modeloInici
   const rotulosPendencia: Record<string, string> = {
     mesa: 'Conferir mesa da reunião', 'mesa-PRESIDENTE': 'Conferir mesa da reunião', 'mesa-SECRETARIO': 'Conferir mesa da reunião',
     'quorum-ata': 'Conferir contagem e quórum', comparecentes: 'Conferir listas de comparecentes', efetivos: 'Conferir dados efetivos',
+    'encerramento-ata': 'Conferir data e hora de encerramento',
+    arrolados: 'Conferir signatários',
   }
   const revisaoDesatualizada = documento && documento.revisao !== revisaoInicial
   const conflito = enviar.error instanceof ApiRequestError && enviar.error.statusCode === 409
-  const temAvisos = !!(resolvida || fontes.erro || fontes.pendente || pendentes.length || revisaoDesatualizada || conflito)
-  const avisos = temAvisos && <details className="espaco-grupo" open={!!(pendentes.length || pendenciaLeitura || fontes.erro || revisaoDesatualizada || conflito)}>
+  const erroGravacao = sessao ? enviar.error : null
+  const avisoGravacao = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const aviso = avisoGravacao.current
+    if (!erroGravacao || !aviso) return
+    revelarCampo(aviso)
+    const quadro = requestAnimationFrame(() => aviso.focus())
+    return () => cancelAnimationFrame(quadro)
+  }, [erroGravacao])
+  const erroPreviaRepetido = !!erroGravacao && fontes.erro?.message === erroGravacao.message
+  const temAvisos = !!(resolvida || fontes.erro || fontes.pendente || pendentes.length || revisaoDesatualizada || conflito || erroGravacao)
+  const avisos = temAvisos && <details className="espaco-grupo" open={!!(pendentes.length || pendenciaLeitura || fontes.erro || revisaoDesatualizada || conflito || erroGravacao)}>
     <summary>Pendências</summary>
+    {erroGravacao && <div ref={avisoGravacao} tabIndex={-1}><ErroAoSalvar erro={erroGravacao}/></div>}
     {pendentes.length > 0 && <p>Campos a preencher antes de encaminhar: {pendentes.join(', ')}.</p>}
     {codigosPainel.filter(c => codigosPendentes.includes(c.codigo)).map(c => <Button key={c.codigo} type="button" variant="outline"
       onClick={() => abrirDestino('campo-' + c.codigo)}>Conferir {c.codigo}</Button>)}
@@ -611,8 +628,9 @@ export function DocumentoForm({ contexto, documento, reuniaoInicial, modeloInici
     {pendenciaLeitura && <p role="status">{pendenciaLeitura}</p>}
     {pendenciaLeitura && comparecimentoAta && destinoPendencia && rotulosPendencia[destinoPendencia] &&
       <Button type="button" variant="outline" onClick={() => abrirDestino(destinoPendencia)}>{rotulosPendencia[destinoPendencia]}</Button>}
-    {!pendentes.length && !pendenciaLeitura && !fontes.erro && !fontes.pendente && !revisaoDesatualizada && !conflito && !!resolvida && <p>Nenhuma pendência identificada na prévia.</p>}
-    {fontes.erro && <p role="alert">{fontes.negado ? 'A origem está indisponível para esta conta.' : (resolvida ? 'Exibindo a última prévia conhecida. ' : 'Não foi possível atualizar a prévia. ') + fontes.erro.message}
+    {!pendentes.length && !pendenciaLeitura && !fontes.erro && !fontes.pendente && !revisaoDesatualizada && !conflito && !erroGravacao && !!resolvida && <p>Nenhuma pendência identificada na prévia.</p>}
+    {fontes.erro && <p role={erroPreviaRepetido ? 'status' : 'alert'}>{resolvida ? 'Exibindo a última prévia conhecida.' : 'Não foi possível atualizar a prévia.'}
+      {!erroPreviaRepetido && ' ' + fontes.erro.message}
       {' '}<Button type="button" variant="outline" onClick={fontes.conferir}>Consultar novamente</Button></p>}
     {fontes.pendente && <small role="status">Atualizando a prévia…</small>}
     {!!mudancas.length && <details><summary>Alterações nos dados de origem ({mudancas.length})</summary>
@@ -639,7 +657,7 @@ export function DocumentoForm({ contexto, documento, reuniaoInicial, modeloInici
   const salvarMinutaAta = prepararAta || documento?.tipo === 'ATA'
   const acoes = <>
     {preparando && !prepararAta && pagina && !editarPreparacao && <Button type="button" variant="outline" onClick={() => abrirPagina(true)}>Editar página antes de criar</Button>}
-    <Salvar pending={reatribuicao.carregando || reatribuicao.aberto || enviar.isPending || upload || imagensPagina.enviando} disabled={!!documento && documento.revisao !== revisaoInicial || !modelo || !documento && modelo?.tipo === 'ATA' && restrito && !contexto.pode_classificar_ata || prepararAta && (!v.reuniao_id || escolherLivro && politica === 'OBRIGATORIO' && !v.livro_id) || !!novoTermo && todasVersoes.length === 0 || modelo?.configuracao.motivador === 'OBRIGATORIO' && !v.motivador_id} error={enviar.error} success={enviar.isSuccess} label={retificar ? 'Criar retificação' : salvarMinutaAta ? 'Salvar minuta da ata' : !documento && soMinuta ? 'Preparar minuta' : preparando ? 'Criar documento' : 'Salvar documento'} />
+    <Salvar pending={reatribuicao.carregando || reatribuicao.aberto || enviar.isPending || upload || imagensPagina.enviando} disabled={!!documento && documento.revisao !== revisaoInicial || !modelo || !documento && modelo?.tipo === 'ATA' && restrito && !contexto.pode_classificar_ata || prepararAta && (!v.reuniao_id || escolherLivro && politica === 'OBRIGATORIO' && !v.livro_id) || !!novoTermo && todasVersoes.length === 0 || modelo?.configuracao.motivador === 'OBRIGATORIO' && !v.motivador_id} error={sessao ? null : enviar.error} success={enviar.isSuccess} label={retificar ? 'Criar retificação' : salvarMinutaAta ? 'Salvar minuta da ata' : !documento && soMinuta ? 'Preparar minuta' : preparando ? 'Criar documento' : 'Salvar documento'} />
     {salvarMinutaAta && aprovarAta && !retificar && <>
       <Button type="submit" name="aprovar-ata" variant="outline"
         disabled={conferenciaDesabilitada || !v.assunto.trim() || fontes.pendente || !fontes.conferida || !resolvida || !!resolvida.pendencia_leitura}
@@ -676,6 +694,7 @@ export function DocumentoForm({ contexto, documento, reuniaoInicial, modeloInici
         {participantesEAtos && <details className="espaco-grupo"><summary>Participantes e anexos</summary>{participantesEAtos}</details>}
         {menu && <details className="espaco-grupo"><summary>Tramitação e assinaturas</summary><div id="conferir-minuta" tabIndex={-1}>{menu}</div></details>}
         {avisos}
+        {(!preparando || modelo) && !aguardaAnterior && <PainelCamposDocumento {...painelCampos} grupo="conferencia" className="pt-3"/>}
       </>}/> :
       <><h3 className="font-semibold">{retificar ? 'Retificar documento' : documento ? 'Editar documento' : 'Novo documento'}</h3>{folha || editorClassico}{vinculos}{dados}{comparecimentoAta}{avisos}{painelResolucoes}{participantesEAtos}{fundamentoRetificacao}{acoes}</>}
     {reatribuicao.modal}

@@ -2,7 +2,7 @@ import { useCanAccessModule, usePermissions } from "../../hooks/use-permissions"
 import { SeletorPessoa } from './SeletorPessoa'
 import { useState, useCallback, useEffect } from "react"
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query"
-import { useForm } from "react-hook-form"
+import { Controller, useForm } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { z } from "zod"
 import { Plus, Loader2, ArrowLeft } from "lucide-react"
@@ -37,7 +37,7 @@ const schema = z.object({
   sexo: z.nativeEnum(Sexo),
   estado_civil: z.nativeEnum(EstadoCivil).optional().or(z.literal("" as EstadoCivil)),
   email: z.string().email("E-mail inválido").optional().or(z.literal("")),
-  telefone_celular: z.string().optional().or(z.literal("")),
+  telefone_celular: z.string(),
   cep: z.string().optional().or(z.literal("")),
   logradouro: z.string().optional().or(z.literal("")),
   numero: z.string().optional().or(z.literal("")),
@@ -54,11 +54,10 @@ const schema = z.object({
 type FormData = z.infer<typeof schema>
 
 function clean(d: FormData): Partial<Pessoa> {
-  const result: Partial<Pessoa> & { telefone_celular?: string } = { nome_completo: d.nome_completo, data_nascimento: d.data_nascimento, sexo: d.sexo }
+  const result: Partial<Pessoa> = { nome_completo: d.nome_completo, data_nascimento: d.data_nascimento, sexo: d.sexo }
   if (d.cpf) result.cpf = d.cpf
   if (d.estado_civil) result.estado_civil = d.estado_civil
   if (d.email) result.email = d.email
-  if (d.telefone_celular) result.telefone_celular = d.telefone_celular
   if (d.cep) result.cep = d.cep
   if (d.logradouro) result.logradouro = d.logradouro
   if (d.numero) result.numero = d.numero
@@ -124,7 +123,7 @@ export function PessoaEditDialog({ pessoaId, open, onClose, onBack }: PessoaEdit
         sexo: pessoa.sexo,
         estado_civil: pessoa.estado_civil ?? ("" as EstadoCivil),
         email: pessoa.email ?? "",
-        telefone_celular: pessoa.telefone ?? "",
+        telefone_celular: unformat(pessoa.telefone_celular ?? ""),
         cep: pessoa.cep ?? "",
         logradouro: pessoa.logradouro ?? "",
         numero: pessoa.numero ?? "",
@@ -175,6 +174,7 @@ export function PessoaEditDialog({ pessoaId, open, onClose, onBack }: PessoaEdit
   const createMut = useMutation({
     mutationFn: (d: FormData) => pessoasApi.create({
       ...clean(d), ...(d.profissao_id ? { profissao_id: d.profissao_id } : {}),
+      ...(d.telefone_celular ? { telefone_celular: d.telefone_celular } : {}),
     }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["pessoas"] })
@@ -186,11 +186,12 @@ export function PessoaEditDialog({ pessoaId, open, onClose, onBack }: PessoaEdit
   })
 
   const updateMut = useMutation({
-    mutationFn: ({ dados, profissaoAlterada }: { dados: FormData; profissaoAlterada: boolean }) => pessoasApi.update(pessoaId!, {
+    mutationFn: ({ dados, profissaoAlterada, telefoneAlterado }: { dados: FormData; profissaoAlterada: boolean; telefoneAlterado: boolean }) => pessoasApi.update(pessoaId!, {
       ...clean(dados), ...(profissaoAlterada ? { profissao_id: dados.profissao_id || null } : {}),
+      ...(telefoneAlterado ? { telefone_celular: dados.telefone_celular || null } : {}),
     }),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["pessoas"] })
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ["pessoas"] })
       queryClient.invalidateQueries({ queryKey: ["grupos-familiares"] })
       queryClient.invalidateQueries({ queryKey: ["eventos-membresia"] })
       toast({ title: "Pessoa atualizada" })
@@ -212,7 +213,12 @@ export function PessoaEditDialog({ pessoaId, open, onClose, onBack }: PessoaEdit
   })
 
   function onSubmit(d: FormData) {
-    if (isEdit) updateMut.mutate({ dados: d, profissaoAlterada })
+    const telefoneAlterado = form.getFieldState("telefone_celular").isDirty
+    if ((!isEdit || telefoneAlterado) && d.telefone_celular && !/^\d{10,11}$/.test(d.telefone_celular)) {
+      form.setError("telefone_celular", { message: "Informe um telefone com DDD e 10 ou 11 dígitos." }, { shouldFocus: true })
+      return
+    }
+    if (isEdit) updateMut.mutate({ dados: d, profissaoAlterada, telefoneAlterado })
     else createMut.mutate(d)
   }
 
@@ -313,7 +319,13 @@ export function PessoaEditDialog({ pessoaId, open, onClose, onBack }: PessoaEdit
               </div>
               <div className="space-y-2">
                 <Label htmlFor="pe_tel">Telefone</Label>
-                <Input id="pe_tel" {...form.register("telefone_celular")} />
+                <Controller control={form.control} name="telefone_celular" render={({ field, fieldState }) => <>
+                  <MaskedInput id="pe_tel" mask="telefone" type="tel" autoComplete="tel-national"
+                    name={field.name} ref={field.ref} value={field.value} onBlur={field.onBlur}
+                    aria-invalid={fieldState.invalid} aria-describedby={fieldState.error ? "pe_tel_erro" : undefined}
+                    onValueChange={raw => { field.onChange(raw); form.clearErrors("telefone_celular") }} />
+                  {fieldState.error && <p id="pe_tel_erro" role="alert" className="text-xs text-destructive">{fieldState.error.message}</p>}
+                </>} />
               </div>
             </div>
           </div>

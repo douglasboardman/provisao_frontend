@@ -23,8 +23,12 @@ export function useComando<T extends object>(enviar: (v: T & { idempotencia: str
     return enviar({ ...v, idempotencia: pendente.current.chave })
   }, onSuccess: r => { pendente.current = { corpo: '', chave: '' }; void client.invalidateQueries({ queryKey: ['secretaria'] }); void client.invalidateQueries({ queryKey: ['eventos-membresia'] }); concluido?.(r) } })
 }
+export function ErroAoSalvar({ erro }: { erro: Error }) {
+  return <p role="alert" className="text-destructive">{erro instanceof TypeError ? 'Falha de conexão. Suas alterações estão no formulário. Tente salvar novamente.' : erro.message}</p>
+}
+
 export function Salvar({ pending, error, success, label = 'Salvar', disabled = false }: { pending: boolean; error: Error | null; success: boolean; label?: string; disabled?: boolean }) {
-  return <div className="space-y-2">{error && <p role="alert" className="text-destructive">{error instanceof TypeError ? 'Falha de conexão. Suas alterações estão no formulário. Tente salvar novamente.' : error.message}</p>}{success && <p role="status">Registro salvo.</p>}<Button type="submit" disabled={pending || disabled}>{pending ? 'Salvando…' : label}</Button></div>
+  return <div className="space-y-2">{error && <ErroAoSalvar erro={error}/>}{success && <p role="status">Registro salvo.</p>}<Button type="submit" disabled={pending || disabled}>{pending ? 'Salvando…' : label}</Button></div>
 }
 
 export function CampoPapeis({ value, onChange, label }: { value: string[]; onChange: (v: string[]) => void; label: string }) {

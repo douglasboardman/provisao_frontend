@@ -43,7 +43,7 @@ import { useAuthStore } from "../../stores/auth";
 import { eventosMembresiaApi } from "../../api/eventos-membresia";
 import { pessoasApi } from "../../api/pessoas";
 import { ApiRequestError } from "../../api/client";
-import { formatCpf } from "../../lib/formatters";
+import { formatCpf, formatTelefone } from "../../lib/formatters";
 import { TipoEvento, MembresiaRol, MotivacaoEvento } from "../../types/enums";
 import type { EventoMembresia } from "../../types/models";
 import {
@@ -404,7 +404,7 @@ export function HistoricoMembresiaDialog({
                   {new Date(pessoa.data_nascimento).toLocaleDateString("pt-BR")}
                 </span>
                 {pessoa.email && <span>Email: {pessoa.email}</span>}
-                {pessoa.telefone && <span>Telefone: {pessoa.telefone}</span>}
+                {pessoa.telefone_celular && <span>Telefone: {formatTelefone(pessoa.telefone_celular)}</span>}
               </div>
             </div>
           )}

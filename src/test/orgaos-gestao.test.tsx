@@ -20,7 +20,7 @@ import { Perfil } from '../types/enums'
 import type { ReactNode } from 'react'
 
 vi.mock('../api/orgaos', () => ({ gestaoOrgaosApi: {
-  fuso: vi.fn().mockResolvedValue({ configuracao: null }),
+  fuso: vi.fn().mockResolvedValue({ configuracao: null, fusos_disponiveis: ['America/Sao_Paulo', 'Europe/Lisbon', 'UTC'] }),
   registrarFuso: vi.fn().mockRejectedValueOnce(new Error('falha temporária')).mockResolvedValue({ id: 'igreja', fuso_iana: 'America/Sao_Paulo' }),
   eventosBaseMembresia: vi.fn().mockResolvedValue({ itens: [{ id: 'evento', data_evento: '2020-01-01' }], limitados: false }),
   impactosMembresia: vi.fn().mockResolvedValue({ data_inicial: '2026-01-01', participacoes: [{ id: 'm', inicio: '2026-01-01', fim: null, orgao: { nome: 'Unidade Teste' } }], participacoes_limitadas: false, ocupacoes: [], ocupacoes_limitadas: false }),
@@ -72,21 +72,25 @@ describe('gestão de órgãos', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Registrar participação' }))
     expect((screen.getByLabelText('Data de efeito') as HTMLInputElement).value).toBe('2026-11-16')
   })
-  it('registra fuso mantendo a chave no reenvio e explica sua aplicação', async () => {
+  it('escolhe um fuso pela busca e mantém a chave no reenvio', async () => {
     renderizar(<ConfiguracaoFuso identidade="igreja:admin" />)
     fireEvent.click(screen.getByRole('button', { name: 'Configurar fuso da igreja' }))
-    await screen.findByText('Nenhum fuso registrado.')
-    expect(screen.getByText(/O fuso define a data corrente dos atos/)).toBeTruthy()
-    fireEvent.change(screen.getByLabelText('Fuso IANA'), { target: { value: 'America/Sao_Paulo' } })
-    fireEvent.change(screen.getByLabelText('Autoridade declarada para o fuso'), { target: { value: 'Conselho' } })
-    fireEvent.change(screen.getByLabelText('Referência ou evidência do fuso'), { target: { value: 'Ato' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Salvar fuso' }))
+    await waitFor(() => expect((screen.getByRole('combobox', { name: 'Fuso horário' }) as HTMLInputElement).disabled).toBe(false))
+    const pesquisa = screen.getByRole('combobox', { name: 'Fuso horário' })
+    const botao = screen.getByRole('button', { name: 'Salvar fuso' })
+    fireEvent.change(pesquisa, { target: { value: 'São Paulo' } })
+    expect((botao as HTMLButtonElement).disabled).toBe(true)
+    expect(screen.getByRole('listbox')).toBeTruthy()
+    expect(screen.getAllByRole('option').map(opcao => opcao.textContent)).toEqual(['America/Sao_Paulo'])
+    fireEvent.keyDown(pesquisa, { key: 'Enter' })
+    fireEvent.click(botao)
     await screen.findByRole('alert')
-    fireEvent.click(screen.getByRole('button', { name: 'Salvar fuso' }))
+    fireEvent.click(botao)
     await screen.findByText('Fuso registrado.')
     const chamadas = vi.mocked(gestaoOrgaosApi.registrarFuso).mock.calls
     expect(chamadas).toHaveLength(2)
-    expect(chamadas[0][0].idempotencia).toBe(chamadas[1][0].idempotencia)
+    expect(chamadas[0][0]).toEqual({ fuso_iana: 'America/Sao_Paulo', idempotencia: expect.any(String) })
+    expect(chamadas[1][0]).toEqual(chamadas[0][0])
   })
   it('consulta possíveis impactos sem afirmar autorização para alteração', async () => {
     renderizar(<PreviaImpactosMembresia identidade="igreja:admin" />)

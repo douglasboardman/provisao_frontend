@@ -22,7 +22,8 @@ export function CamposEfetivosAta({
       <legend className="font-semibold">Dados efetivos da ata</legend>
       <div className="grid gap-3 md:grid-cols-2">
         {(['inicio', 'fim'] as const).map((k) => (
-          <DataHoraIgreja key={k} label={k === 'inicio' ? 'Data e hora de início' : 'Data e hora de encerramento'}
+          <DataHoraIgreja key={k} id={k === 'fim' ? 'encerramento-ata' : undefined}
+            label={k === 'inicio' ? 'Data e hora de início' : 'Data e hora de encerramento'}
             valor={valor[k]} fuso={fuso} alterar={iso => alterar({ ...valor, [k]: iso ?? undefined })}/>
         ))}
         <div className="grid gap-1 text-sm">

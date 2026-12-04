@@ -9,11 +9,15 @@ test('o redator registra a aprovação dos presentes e pode reabrir a minuta ant
     configuracao: { perfil: 'ATA_PADRAO', campos_obrigatorios: [], obrigatorios_biblioteca: [], resolucoes: 'OPCIONAL' } }
   const conteudo = { campos: {}, teor: 'Ata da reunião.', arrolados: [], anexos: [], composicao: novaPagina(),
     comparecimento: { automatico: false, listas: { geral: ['ana', 'paulo'] }, nomes: { ana: 'Ana', paulo: 'Paulo' } },
+    efetivos: { fim: '2099-01-20T21:30:00.000Z' },
     mesa_ata: {} as Record<string, string>, numeracao_minuta: { modo: 'SEQUENCIAL', numero: 162 } }
   const reuniao = { id: 'reuniao', data, modalidade: 'ORDINARIA', revisao: 1, participantes: [], itens_pauta: [],
     dados: { data, local: 'Sede', situacao: 'ENCERRADA', participantes: [] } }
   let aprovada = false
   let revisao = 1
+  let recusarGravacao = true
+  const erroGravacao = 'Seleção inválida para o campo Responsável pela oração de encerramento.'
+  const errosColeta = ['Ana: informe um e-mail individual válido no cadastro de Pessoas.', 'Paulo: informe um e-mail individual válido no cadastro de Pessoas.']
   const headers = { 'Access-Control-Allow-Origin': 'http://127.0.0.1:4179', 'Access-Control-Allow-Credentials': 'true',
     'Access-Control-Allow-Headers': 'content-type,x-provisao-request', 'Access-Control-Allow-Methods': 'GET, POST, PATCH, OPTIONS' }
   await page.route('http://localhost:3000/**', route => {
@@ -27,12 +31,19 @@ test('o redator registra a aprovação dos presentes e pode reabrir a minuta ant
     if (pathname.endsWith('/reunioes/reuniao')) return responder(reuniao)
     if (pathname.endsWith('/modelos')) return responder([{ id: 'modelo', nome: 'Ata', estado: 'PUBLICADO', versoes: [modelo] }])
     if (pathname.endsWith('/conferencia')) return responder({ numero: '162', pdf: 'JVBERg==', anexos: [], conferencia: { sha256: 'a'.repeat(64), partes: {} } })
+    if (pathname.endsWith('/coletar-ata')) return route.fulfill({ headers, status: 409, json: { message: errosColeta } })
     if (pathname.endsWith('/aprovar-leitura') || pathname.endsWith('/retomar-ata')) {
       aprovada = pathname.endsWith('/aprovar-leitura')
       return responder({ id: 'minuta', revisao: ++revisao })
     }
     if (pathname.endsWith('/documentos/minuta') && route.request().method() === 'PATCH') {
-      conteudo.mesa_ata = route.request().postDataJSON().versao.conteudo.mesa_ata
+      if (recusarGravacao) {
+        recusarGravacao = false
+        return route.fulfill({ headers, status: 400, json: { message: erroGravacao } })
+      }
+      const salvo = route.request().postDataJSON().versao.conteudo
+      conteudo.mesa_ata = salvo.mesa_ata
+      conteudo.efetivos = salvo.efetivos
       return responder({ id: 'minuta', revisao: ++revisao })
     }
     if (pathname.endsWith('/documentos/minuta')) return responder({ id: 'minuta', contexto_id: contexto.id, estado: 'EM_EDICAO', tipo: 'ATA', revisao, versao_atual: 1,
@@ -41,9 +52,12 @@ test('o redator registra a aprovação dos presentes e pode reabrir a minuta ant
         data_documento: data, reuniao_id: reuniao.id, deliberacoes: aprovada ? [{ resultado: 'APROVADA', revisao_conteudo: revisao, impressao_conferida: 'a'.repeat(64) }] : [],
         arrolados: [], anexos: [], resolucoes: [], conteudo }] })
     if (pathname.endsWith('/previa-fontes')) {
-      const mesa = route.request().postDataJSON().versao.conteudo.mesa_ata
-      return responder({ destino_pendencia: 'mesa-PRESIDENTE',
-        pendencia_leitura: mesa.PRESIDENTE && mesa.SECRETARIO ? null : 'Confira a mesa da reunião.', numero_previa: 162, assinatura: 'a'.repeat(64),
+      const { mesa_ata: mesa, efetivos } = route.request().postDataJSON().versao.conteudo
+      const faltaMesa = !mesa.PRESIDENTE || !mesa.SECRETARIO
+      const futuro = efetivos?.fim === '2099-01-20T21:30:00.000Z'
+      return responder({ destino_pendencia: faltaMesa ? 'mesa-PRESIDENTE' : futuro ? 'encerramento-ata' : undefined,
+        pendencia_leitura: faltaMesa ? 'Confira a mesa da reunião.' : futuro ? 'O encerramento informado ainda está no futuro.' : null,
+        numero_previa: 162, assinatura: 'a'.repeat(64),
       impressao: { regra: 1, sha256: 'a'.repeat(64) }, descritores: {}, valores: {}, campos_texto: {}, apresentacoes: [], pendencias: [] })
     }
     return responder([])
@@ -58,6 +72,20 @@ test('o redator registra a aprovação dos presentes e pode reabrir a minuta ant
   await expect(painel.getByLabel('Presidente efetivo da mesa')).toBeFocused()
   await painel.getByLabel('Presidente efetivo da mesa').selectOption('ana')
   await painel.getByLabel('Secretário efetivo da mesa').selectOption('paulo')
+  await expect(painel.getByText('O encerramento informado ainda está no futuro.')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Aprovar ata', exact: true })).toBeDisabled()
+  await painel.getByRole('button', { name: 'Conferir data e hora de encerramento' }).click()
+  const encerramento = painel.getByLabel('Data e hora de encerramento (UTC)')
+  await expect(encerramento).toBeFocused()
+  await encerramento.fill('2026-01-20T21:30')
+  await painel.getByRole('button', { name: 'Recolher' }).click()
+  await expect(painel).toBeHidden()
+  await page.getByRole('button', { name: 'Salvar minuta da ata' }).click()
+  const pendencias = painel.locator('details').filter({ has: page.locator('summary', { hasText: /^Pendências$/ }) })
+  await expect(pendencias.getByRole('alert')).toHaveText(erroGravacao)
+  await expect(pendencias.getByRole('alert').locator('..')).toBeFocused()
+  await expect(page.locator('footer')).not.toContainText(erroGravacao)
+  await expect(encerramento).toHaveValue('2026-01-20T21:30')
   await page.getByRole('button', { name: 'Aprovar ata', exact: true }).click()
   const modal = page.getByRole('dialog', { name: 'Aprovar ata' })
   await modal.getByLabel('Conferi esta revisão do documento').check()
@@ -65,7 +93,13 @@ test('o redator registra a aprovação dos presentes e pode reabrir a minuta ant
   await modal.getByRole('button', { name: 'Registrar aprovação dos presentes' }).click()
   await expect(page.getByRole('button', { name: 'Retomar edição', exact: true })).toBeVisible()
   if (process.env.VITE_FEATURE_SECRETARIA_ASSINATURAS === 'true') {
-    await expect(page.getByRole('button', { name: 'Encaminhar para assinaturas eletrônicas' })).toBeVisible()
+    const enviar = 'Encaminhar para assinaturas eletrônicas'
+    await page.getByRole('button', { name: enviar }).click()
+    const coleta = page.getByRole('dialog', { name: enviar })
+    await coleta.getByLabel('Conferi esta revisão do documento').check()
+    await coleta.getByRole('button', { name: enviar }).click()
+    await expect(coleta.getByRole('alert').getByRole('listitem')).toHaveText(errosColeta)
+    await page.keyboard.press('Escape')
     await expect(page.getByRole('button', { name: 'Encaminhar para assinatura física' })).toBeVisible()
   }
   await page.getByRole('button', { name: 'Retomar edição', exact: true }).click()

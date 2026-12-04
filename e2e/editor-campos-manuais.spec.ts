@@ -361,6 +361,8 @@ for (const tipo of ['ATA', 'OUTRO'] as const) {
       const conferencia = page.getByRole('region', { name: 'Dados para conferência' })
       await expect(conferencia).toContainText('Igreja de teste')
       await expect(conferencia.getByRole('textbox')).toHaveCount(0)
+      const lateral = page.getByRole('complementary', { name: 'Dados do editor' })
+      await expect(lateral.locator(':scope > :last-child')).toHaveAccessibleName('Dados para conferência')
     }
     const horario = manuais.getByLabel('Horário informado', { exact: true })
     if (tipo === 'ATA') {

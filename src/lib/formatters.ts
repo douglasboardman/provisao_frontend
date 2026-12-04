@@ -21,6 +21,15 @@ export function formatCep(value: string): string {
   return `${digits.slice(0, 5)}-${digits.slice(5)}`
 }
 
+export function formatTelefone(value: string): string {
+  const digits = unformat(value)
+  if (digits.length <= 2 || digits.length > 11) return digits
+  const numero = digits.slice(2)
+  const prefixo = numero.length > 8 ? 5 : 4
+  const formatado = numero.length > prefixo ? `${numero.slice(0, prefixo)}-${numero.slice(prefixo)}` : numero
+  return `(${digits.slice(0, 2)}) ${formatado}`
+}
+
 export function unformat(value: string): string {
   return value.replace(/\D/g, "")
 }

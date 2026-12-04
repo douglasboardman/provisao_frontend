@@ -3,6 +3,7 @@ import { apresentar, ehCampoNumeracao, origensCampo, type DefinicaoCampo, type V
 import type { DescritorCampo, TipoCampo } from '../../api/secretaria'
 import { apresentarCampoTextual } from '../../api/pagina'
 import { Button } from '../../components/ui/button'
+import { cn } from '../../lib/utils'
 import type { IndicacaoCampo } from './procedenciaCampos'
 import { EntradaCampo } from './ValoresCampos'
 
@@ -49,6 +50,8 @@ type Pessoa = { id: string; nome: string }
 interface Props {
   campos: CampoDoPainel[]
   codigos?: CodigoDoPainel[]
+  grupo?: 'preenchimento' | 'conferencia'
+  className?: string
   alterar?: (id: string, valor: ValorCampo) => void
   alterarCodigo?: (codigo: string, valor: string) => void
   pessoas?: (campo: DefinicaoCampo) => Pessoa[] | undefined
@@ -89,16 +92,19 @@ function CampoDocumento({ item, alterar, pessoas, carregandoPessoas }: Pick<Prop
   </div>
 }
 
-export function PainelCamposDocumento({ campos, codigos = [], alterar, alterarCodigo, pessoas, carregandoPessoas }: Props) {
+export function PainelCamposDocumento({ campos, codigos = [], grupo, className, alterar, alterarCodigo, pessoas, carregandoPessoas }: Props) {
   function secao(titulo: string, editaveis: boolean) {
     const entradas = campos.filter(c => Boolean(alterar && c.acao === 'preencher') === editaveis)
     const porCodigo = codigos.filter(c => Boolean(alterarCodigo && c.editavel) === editaveis)
     if (!entradas.length && !porCodigo.length) return null
-    return <section key={titulo} aria-label={titulo} className="min-w-0 space-y-3">
+    return <section key={titulo} aria-label={titulo} className={cn('min-w-0 space-y-3', className)}>
       <h3 className="font-semibold">{titulo}</h3>
       {entradas.map(item => <CampoDocumento key={item.valor?.origem.tipo === 'documento_anterior' ? item.id + '-' + item.valor.origem.versao_id : item.id} item={item} alterar={alterar} pessoas={pessoas} carregandoPessoas={carregandoPessoas}/>)}
       {porCodigo.map(item => <CampoPorCodigo key={item.codigo} item={item} alterar={alterarCodigo}/>)}
     </section>
   }
-  return <>{secao('A preencher', true)}{secao('Dados para conferência', false)}</>
+  return <>
+    {grupo !== 'conferencia' && secao('A preencher', true)}
+    {grupo !== 'preenchimento' && secao('Dados para conferência', false)}
+  </>
 }

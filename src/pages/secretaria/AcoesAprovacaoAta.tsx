@@ -4,6 +4,7 @@ import { Button } from '../../components/ui/button'
 import { Dialog, DialogContent, DialogTitle } from '../../components/ui/dialog'
 import { ConferirDecisao, useConferenciaDecisao } from './ConferenciaDecisao'
 import { useComando } from './formulario'
+import { ApiRequestError } from '../../api/client'
 
 export function aprovadaPelosPresentes(d: DocumentoDetalhe) {
   const versao = d.versoes.find(v => v.numero === d.versao_atual)
@@ -48,7 +49,11 @@ export function AcoesAprovacaoAta({ documento: d, identidade, abrirLeitura, assi
         {acao === 'leitura' && <label className="flex items-center gap-2"><input type="checkbox" checked={confirmou}
           onChange={e => confirmar(e.target.checked)}/>A ata foi lida e aprovada pelos presentes na reunião.</label>}
         {acao === 'FISICA' && <p>Após a coleta, anexe a via assinada e registre a conferência para expedir a ata.</p>}
-        {enviar.error && <p role="alert">{enviar.error.message}</p>}
+        {enviar.error instanceof ApiRequestError && enviar.error.messages.length > 1
+          ? <ul role="alert" className="list-disc space-y-1 pl-5 text-destructive">
+            {enviar.error.messages.map(mensagem => <li key={mensagem}>{mensagem}</li>)}
+          </ul>
+          : enviar.error && <p role="alert" className="text-destructive">{enviar.error.message}</p>}
         <Button type="button" disabled={enviar.isPending || !conferencia.aceita || acao === 'leitura' && !confirmou || !!impedimento}
           onClick={() => enviar.mutate({ acao: comando, revisao: d.revisao, conferencia: conferencia.aceita,
             autoridade: 'Presentes na reunião', evidencia: acao === 'leitura' ? 'O redator confirmou a leitura e a aprovação pelos presentes.' : rotulos[acao],
