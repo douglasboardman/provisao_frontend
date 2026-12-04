@@ -155,6 +155,12 @@ export function DocumentoForm({ contexto, documento, reuniaoInicial, modeloInici
   const textosPagina = paragrafosAtuais.map(p => p.trechos.map(t => t.tipo === 'texto' ? t.texto : '').join(''))
   const referenciasPagina = idsDeCamposDaPagina(pagina)
   const definicoes = Object.entries(modelo?.configuracao.definicoes ?? {})
+  const opcoesDestinatarios = useQuery({
+    queryKey: ['secretaria', identidade, 'destinatarios', contexto.id, v.modelo_versao_id],
+    queryFn: () => secretariaApi.opcoesDestinatarios(contexto.id, v.modelo_versao_id),
+    enabled: definicoes.some(([, campo]) => campo.tipo === 'texto' && campo.origem === 'manual' && campo.multiplo && !campo.manual_do_modelo),
+    gcTime: 0,
+  })
   const usados = [v.conteudo.teor, ...textos, ...textosPagina].flatMap(t => [...t.matchAll(/\{\{([^{}]*)\}\}/g)].map(m => m[1]))
   const campos = [...new Set([...obrigatorios, ...Object.keys(modelo?.configuracao.tipos_campos ?? {}), ...usados.filter(k => /^[A-Z][A-Z0-9_]{0,79}$/.test(k))])]
   const usarAssunto = preparando && campos.includes('ASSUNTO') && (!modelo?.configuracao.tipos_campos?.ASSUNTO || modelo.configuracao.tipos_campos.ASSUNTO === 'TEXTO')
@@ -235,6 +241,7 @@ export function DocumentoForm({ contexto, documento, reuniaoInicial, modeloInici
   for (const [id, campo] of Object.entries(v.conteudo.valores ?? {})) {
     const origemAtual = campo.origem.tipo === 'documento_anterior' ? campo.origem.versao_id === v.motivador_id : mesmasOrigens
     if (modelo?.configuracao.listas_comparecentes?.some(l => l.id === id)) continue
+    if (campo.origem.tipo === 'manual' && campo.origem.destinatarios && fontes.conferida && valores[id]) continue
     if (campo.origem.tipo === 'manual' || (!fontes.negado && origemAtual && (campo.ajustado_manualmente || !resolvida))) valores[id] = campo
   }
   preencherDeliberacoes(valores, modelo?.configuracao.definicoes, resolucoes)
@@ -486,6 +493,7 @@ export function DocumentoForm({ contexto, documento, reuniaoInicial, modeloInici
   const painelCampos: ComponentProps<typeof PainelCamposDocumento> = {
     campos: camposDoPainel,
     codigos: codigosPainel,
+    destinatarios: opcoesDestinatarios.data?.campo_id ? opcoesDestinatarios.data : undefined,
     alterarCodigo: (codigo, valor) => conteudo('campos', { ...v.conteudo.campos, [codigo]: valor }),
     pessoas: campo => campo.tipo === 'pessoa_presente' ? pessoasPresentes : pessoasCadastradas,
     carregandoPessoas: campo => campo.tipo === 'pessoa_presente' ? vinculada.isFetching : campo.tipo === 'pessoa' && catalogoPessoas.isFetching,

@@ -36,6 +36,12 @@ export interface DescritorCampo {
   acao: 'consultar' | 'preencher' | 'ajustar' | 'classificar'
 }
 export type DescritoresCampos = Record<string, DescritorCampo>
+
+export interface OpcoesDestinatarios {
+  campo_id: string
+  pessoas: { id: string; nome: string }[]
+  orgaos: { id: string; nome: string }[]
+}
 export interface PreviaFontes {
   descritores: DescritoresCampos
   comparecimento?: ComparecimentoAta
@@ -353,6 +359,8 @@ export const secretariaApi = {
   pessoasDoContexto: (c: string) => apiClient.get<{ id: string; nome_completo: string }[]>(`${base}/contextos/${c}/pessoas`),
   pessoasParaCampos: (contexto: string, versao: string) =>
     apiClient.get<{ id: string; nome_completo: string }[]>(`${base}/contextos/${contexto}/modelos/${versao}/pessoas-para-campos`),
+  opcoesDestinatarios: (contexto: string, versao: string) =>
+    apiClient.get<OpcoesDestinatarios | { campo_id: null }>(`${base}/contextos/${contexto}/modelos/${versao}/destinatarios`),
   cargos: (c: string) => apiClient.get<{ id: string; nome: string }[]>(`${base}/contextos/${c}/cargos`),
   contextos: () => apiClient.get<ContextoSecretaria[]>(`${base}/contextos`),
   competencias: () => apiClient.get<CompetenciaSecretaria[]>(`${base}/competencias`),

@@ -70,7 +70,12 @@ export function preenchidoPeloRedator(campo?: DefinicaoCampo) {
 }
 export type ItemCampo = string | number | boolean
 export type OrigemLocal = 'cadastro_previsto' | 'texto_previsto' | 'registro_efetivo' | 'texto_efetivo' | 'registro_historico'
-export interface ValorCampo { tipo: DefinicaoCampo['tipo']; multiplo: boolean; valor: ItemCampo | ItemCampo[] | null; origem: { tipo: 'manual' | 'sistema'; pessoa_id?: string; chave?: string; cadastro?: string; origem_data?: 'prevista' | 'efetiva'; origem_local?: OrigemLocal; registro_id?: string; revisao?: number; atualizado_em?: string } | { tipo: 'documento_anterior'; versao_id: string; campo_id: string }; ajustado_manualmente: boolean }
+export interface SelecaoDestinatarios {
+  pessoas_ids: string[]
+  orgaos_ids: string[]
+  textos?: string[]
+}
+export interface ValorCampo { tipo: DefinicaoCampo['tipo']; multiplo: boolean; valor: ItemCampo | ItemCampo[] | null; origem: { tipo: 'manual' | 'sistema'; pessoa_id?: string; destinatarios?: SelecaoDestinatarios; chave?: string; cadastro?: string; origem_data?: 'prevista' | 'efetiva'; origem_local?: OrigemLocal; registro_id?: string; revisao?: number; atualizado_em?: string } | { tipo: 'documento_anterior'; versao_id: string; campo_id: string }; ajustado_manualmente: boolean }
 export type Valores = Record<string, ValorCampo>
 export function amostra(d: DefinicaoCampo, quantidade = 3, contexto?: ContextoDocumental): ValorCampo {
   const exemploContexto = valorDoContexto(d.origem, contexto ?? { nome: 'Conselho', sigla: 'CON', por_extenso: 'Conselho da Igreja Exemplo' })

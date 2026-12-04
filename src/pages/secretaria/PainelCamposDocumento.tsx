@@ -1,11 +1,12 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import { apresentar, ehCampoNumeracao, origensCampo, type DefinicaoCampo, type ValorCampo } from '../../api/campos'
-import type { DescritorCampo, TipoCampo } from '../../api/secretaria'
+import type { DescritorCampo, OpcoesDestinatarios, TipoCampo } from '../../api/secretaria'
 import { apresentarCampoTextual } from '../../api/pagina'
 import { Button } from '../../components/ui/button'
 import { cn } from '../../lib/utils'
 import type { IndicacaoCampo } from './procedenciaCampos'
 import { EntradaCampo } from './ValoresCampos'
+import { DestinatariosDocumento } from './DestinatariosDocumento'
 
 export interface CampoDoPainel {
   id: string
@@ -56,9 +57,10 @@ interface Props {
   alterarCodigo?: (codigo: string, valor: string) => void
   pessoas?: (campo: DefinicaoCampo) => Pessoa[] | undefined
   carregandoPessoas?: (campo: DefinicaoCampo) => boolean
+  destinatarios?: OpcoesDestinatarios | null
 }
 
-function CampoDocumento({ item, alterar, pessoas, carregandoPessoas }: Pick<Props, 'alterar' | 'pessoas' | 'carregandoPessoas'> & { item: CampoDoPainel }) {
+function CampoDocumento({ item, alterar, pessoas, carregandoPessoas, destinatarios }: Pick<Props, 'alterar' | 'pessoas' | 'carregandoPessoas' | 'destinatarios'> & { item: CampoDoPainel }) {
   const [ajustando, ajustar] = useState(false)
   const ajustador = useRef<HTMLDivElement>(null)
   const botaoAjustar = useRef<HTMLButtonElement>(null)
@@ -76,7 +78,12 @@ function CampoDocumento({ item, alterar, pessoas, carregandoPessoas }: Pick<Prop
   const exigencia = !obrigatorio ? 'opcional' : item.exigencia === 'no_texto' ? 'obrigatório enquanto estiver no texto' : 'obrigatório no documento'
   const texto = apresentar({ tipo: 'campo', campo_id: id, apresentacao: 'em_linha' }, valor)
   const pendente = item.pendente ?? (obrigatorio && !texto && !ehCampoNumeracao(campo.origem))
-  if (alterar && (acao === 'preencher' || acao === 'ajustar' && ajustando)) return <div ref={ajustador} className="min-w-0 space-y-2">
+  if (alterar && acao === 'preencher' && destinatarios?.campo_id === id) {
+    return <DestinatariosDocumento id={id} nome={campo.nome} valor={valor} opcoes={destinatarios}
+      exigencia={exigencia} pendente={pendente} alterar={v => alterar(id, v)}/>
+  }
+  const selecaoDeDestinatarios = valor?.origem.tipo === 'manual' && valor.origem.destinatarios
+  if (!selecaoDeDestinatarios && alterar && (acao === 'preencher' || acao === 'ajustar' && ajustando)) return <div ref={ajustador} className="min-w-0 space-y-2">
     <EntradaCampo id={id} campo={campo} valor={valor} indicacao={indicacao} exigencia={exigencia} pendente={pendente}
       ajustarTexto={acao === 'ajustar'} pessoas={pessoas?.(campo)} carregandoPessoas={carregandoPessoas?.(campo)}
       alterar={v => alterar(id, v)}/>
@@ -92,14 +99,15 @@ function CampoDocumento({ item, alterar, pessoas, carregandoPessoas }: Pick<Prop
   </div>
 }
 
-export function PainelCamposDocumento({ campos, codigos = [], grupo, className, alterar, alterarCodigo, pessoas, carregandoPessoas }: Props) {
+export function PainelCamposDocumento({ campos, codigos = [], grupo, className, alterar, alterarCodigo, pessoas, carregandoPessoas, destinatarios }: Props) {
   function secao(titulo: string, editaveis: boolean) {
     const entradas = campos.filter(c => Boolean(alterar && c.acao === 'preencher') === editaveis)
     const porCodigo = codigos.filter(c => Boolean(alterarCodigo && c.editavel) === editaveis)
     if (!entradas.length && !porCodigo.length) return null
     return <section key={titulo} aria-label={titulo} className={cn('min-w-0 space-y-3', className)}>
       <h3 className="font-semibold">{titulo}</h3>
-      {entradas.map(item => <CampoDocumento key={item.valor?.origem.tipo === 'documento_anterior' ? item.id + '-' + item.valor.origem.versao_id : item.id} item={item} alterar={alterar} pessoas={pessoas} carregandoPessoas={carregandoPessoas}/>)}
+      {entradas.map(item => <CampoDocumento key={item.valor?.origem.tipo === 'documento_anterior' ? item.id + '-' + item.valor.origem.versao_id : item.id}
+        item={item} alterar={alterar} pessoas={pessoas} carregandoPessoas={carregandoPessoas} destinatarios={destinatarios}/>)}
       {porCodigo.map(item => <CampoPorCodigo key={item.codigo} item={item} alterar={alterarCodigo}/>)}
     </section>
   }
