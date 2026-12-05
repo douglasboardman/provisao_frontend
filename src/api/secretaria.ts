@@ -201,16 +201,11 @@ export interface ResolucaoDocumento extends Omit<ResolucaoInput, 'proponentes_pe
   id: string; proponentes: VinculoResolucao[]; dissidentes: VinculoResolucao[]
 }
 export type VinculoDeliberacao = 'arrolado' | 'proponente' | 'dissidente'
-export interface TemaDeliberacao { id: string; nome: string; sinonimos: string[]; revisao: number }
-export interface ClassificacaoDeliberacao {
-  resolucao_id: string; tema: Pick<TemaDeliberacao, 'id' | 'nome'>; atribuido_em: string; responsavel: { nome_usuario: string }
-}
 export interface TrechoAta {
   versao_id: string; documento_id: string; contexto_id: string; contexto: string; data: string; data_documental: boolean
   assunto: string; numero: string | null; trecho: string; linha: number
 }
 export interface FiltrosDeliberacoes {
-  tema?: string
   contexto?: string; q?: string; pessoa?: string; vinculo?: VinculoDeliberacao
   resultado?: ResultadoResolucao; de?: string; ate?: string
 }
@@ -223,7 +218,7 @@ export interface PessoaDeliberacao {
 export interface DeliberacaoEncontrada {
   id: string; versao_id: string; documento_id: string; contexto_id: string; contexto: string
   numero: string | null; data: string; data_documental: boolean; ordem: number; assunto: string
-  resultado: ResultadoResolucao; eficaz: boolean; campo: string; trecho: string; temas: string[]
+  resultado: ResultadoResolucao; eficaz: boolean; campo: string; trecho: string
 }
 export interface FiltrosAtuacao {
   tipo: 'resolucoes' | 'registros'; contexto?: string; pessoa?: string; assunto?: string
@@ -352,14 +347,6 @@ export const secretariaApi = {
   criarCampo: (dados: unknown) => apiClient.post<CampoIgreja>(`${base}/campos`, dados),
   editarCampo: (id: string, dados: unknown) => apiClient.patch<CampoIgreja>(`${base}/campos/${id}`, dados),
   reuniao: (id: string) => apiClient.get<ReuniaoSecretaria>(`secretaria/reunioes/${encodeURIComponent(id)}`),
-  temasDeliberacoes: () => apiClient.get<TemaDeliberacao[]>(`${base}/consultas/deliberacoes/temas`),
-  salvarTema: (id: string | null, dados: Omit<TemaDeliberacao, 'id'> & { idempotencia: string }) =>
-    id ? apiClient.patch<ResultadoSecretaria>(`${base}/consultas/deliberacoes/temas/${id}`, dados)
-       : apiClient.post<ResultadoSecretaria>(`${base}/consultas/deliberacoes/temas`, dados),
-  classificacoes: (id: string, versao: string) => apiClient.get<{ editar: boolean; catalogo: TemaDeliberacao[]; vinculos: ClassificacaoDeliberacao[] }>(
-    `${base}/documentos/${id}/versoes/${versao}/temas`),
-  classificar: (doc: string, versao: string, resolucao: string, tema: string, dados: { vinculado: boolean; idempotencia: string }) =>
-    apiClient.put<ResultadoSecretaria>(`${base}/documentos/${doc}/versoes/${versao}/resolucoes/${resolucao}/temas/${tema}`, dados),
   consultarDeliberacoes: (filtros: FiltrosDeliberacoes, pagina: number, paginaTextos = 0) =>
     apiClient.get<{ itens: DeliberacaoEncontrada[]; total: number; atas: number; atas_sem_resolucao: number; cobertura: CoberturaDeliberacoes[]; tamanho: number; pagina: number; transcricoes: { total: number; itens: TrechoAta[]; pagina: number } }>(
       `${base}/consultas/deliberacoes?${new URLSearchParams({ ...filtros, pagina: String(pagina), pagina_textos: String(paginaTextos) })}`),

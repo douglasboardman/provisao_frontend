@@ -15,7 +15,7 @@ const vinculos = { arrolado: 'Arrolado na ata', proponente: 'Proponente da delib
 const inicial = { contexto: 'conselho' }
 
 function lerFiltros(params: URLSearchParams): FiltrosDeliberacoes {
-  const opcoes = ['contexto', 'q', 'tema', 'pessoa', 'vinculo', 'de', 'ate', 'resultado']
+  const opcoes = ['contexto', 'q', 'pessoa', 'vinculo', 'de', 'ate', 'resultado']
   return { ...inicial, ...Object.fromEntries(opcoes.flatMap(k => params.get(k) ? [[k, params.get(k)!]] : [])) }
 }
 
@@ -33,7 +33,7 @@ function Pesquisa({ identidade, params }: { identidade: string; params: URLSearc
   const pagina = Number(params.get('pagina') ?? 0)
   const paginaTextos = Number(params.get('pagina_textos') ?? 0)
   const [campos, editar] = useState(filtros)
-  const [avancados, expandir] = useState(!!(filtros.tema || filtros.pessoa || filtros.de || filtros.ate || filtros.resultado))
+  const [avancados, expandir] = useState(!!(filtros.pessoa || filtros.de || filtros.ate || filtros.resultado))
   const [nome, buscarNome] = useState('')
   const [termoPessoa, consultarNome] = useState('')
   useEffect(() => {
@@ -42,7 +42,6 @@ function Pesquisa({ identidade, params }: { identidade: string; params: URLSearc
   }, [nome])
   const contexto = campos.contexto ?? 'conselho'
   const contextos = useQuery({ queryKey: ['secretaria', identidade, 'contextos'], queryFn: secretariaApi.contextos, gcTime: 0 })
-  const temas = useQuery({ queryKey: ['secretaria', identidade, 'temas-deliberacoes'], queryFn: secretariaApi.temasDeliberacoes, gcTime: 0 })
   const buscaPessoa = termoPessoa.length >= 2 ? { q: termoPessoa } : { id: campos.pessoa! }
   const pessoas = useQuery({
     queryKey: ['secretaria', identidade, 'deliberacoes-pessoas', contexto, buscaPessoa],
@@ -56,7 +55,6 @@ function Pesquisa({ identidade, params }: { identidade: string; params: URLSearc
   })
   const resumoFiltros = [
     filtros.pessoa && (pessoaAplicada.data?.[0]?.nome ?? 'Pessoa selecionada') + ' · ' + vinculos[filtros.vinculo ?? 'arrolado'],
-    filtros.tema && (temas.data?.find(t => t.id === filtros.tema)?.nome ?? 'Tema selecionado'),
     filtros.resultado && resultadosResolucao[filtros.resultado],
     filtros.de && 'A partir de ' + dataCivil(filtros.de),
     filtros.ate && 'Até ' + dataCivil(filtros.ate),
@@ -109,13 +107,13 @@ function Pesquisa({ identidade, params }: { identidade: string; params: URLSearc
         <Button type="submit"><ICONES.buscar />Pesquisar</Button>
       </div>
       <div className="flex flex-wrap gap-2">
-        <Button type="button" variant="outline" aria-expanded={avancados} aria-controls="filtros-deliberacoes" onClick={() => expandir(!avancados)}><ICONES.parametros />Temas, pessoas e filtros</Button>
+        <Button type="button" variant="outline" aria-expanded={avancados} aria-controls="filtros-deliberacoes" onClick={() => expandir(!avancados)}><ICONES.parametros />Pessoas e filtros</Button>
         <Button type="button" variant="ghost" onClick={() => { editar(inicial); buscarNome(''); aplicar(inicial) }}>Limpar filtros</Button>
       </div>
       {!avancados && resumoFiltros.length > 0 && <p className="break-words text-sm"><strong>Filtros aplicados</strong> · {resumoFiltros.join(' · ')}</p>}
       <div id="filtros-deliberacoes" hidden={!avancados}>
         <div className="grid gap-4 border-t pt-4 sm:grid-cols-2 xl:grid-cols-3">
-          <div className="grid gap-1 text-sm font-medium"><label htmlFor="pessoa-deliberacao">Pessoa</label>
+          <div className="grid min-w-0 gap-1 text-sm font-medium sm:col-span-2"><label htmlFor="pessoa-deliberacao">Pessoa</label>
             <SeletorPessoa id="pessoa-deliberacao" placeholder="Digite pelo menos duas letras" value={campos.pessoa ?? ''}
               opcoes={opcoesPessoa.map(p => opcoesPessoa.some(o => o.id !== p.id && o.nome === p.nome) ? { ...p, nome: p.nome + ' · ' + p.id.slice(0, 8) } : p)}
               onBusca={buscarNome} onChange={id => { editar(c => ({ ...c, pessoa: id, vinculo: id ? c.vinculo : undefined })); buscarNome('') }} carregando={pessoas.isFetching} />
@@ -123,10 +121,6 @@ function Pesquisa({ identidade, params }: { identidade: string; params: URLSearc
           <Escolha label="Vínculo da pessoa" disabled={!campos.pessoa} value={campos.vinculo ?? 'arrolado'} onChange={s => alterar('vinculo', s)}>
             {Object.entries(vinculos).map(([id, texto]) => <option key={id} value={id}>{texto}</option>)}
           </Escolha>
-          <Escolha label="Tema" required={false} value={campos.tema ?? ''} onChange={s => alterar('tema', s)}>
-            <option value="">Todos os temas</option>{temas.data?.map(t => <option key={t.id} value={t.id}>{t.nome}</option>)}
-          </Escolha>
-          {temas.isError && <p role="alert">Falha ao carregar os temas. <button type="button" className="underline" onClick={() => void temas.refetch()}>Tentar novamente</button></p>}
           <Escolha label="Resultado" required={false} value={campos.resultado ?? ''} onChange={s => alterar('resultado', s)}>
             <option value="">Todos os resultados</option>{Object.entries(resultadosResolucao).map(([id, texto]) => <option key={id} value={id}>{texto}</option>)}
           </Escolha>
@@ -156,8 +150,7 @@ function Pesquisa({ identidade, params }: { identidade: string; params: URLSearc
         {itens.map(r => <article key={r.id} id={'resultado-' + r.id} tabIndex={-1} className="surface min-w-0 space-y-2 break-words">
         <div className="flex flex-wrap items-center gap-2"><h2 className="text-lg font-semibold">{r.assunto}</h2><Badge variant="outline">{resultadosResolucao[r.resultado]}</Badge></div>
         <p className="text-sm text-muted-foreground">{r.contexto} · Ata {r.numero || 'sem número'} · Deliberação {r.ordem} · {dataCivil(r.data)}{r.data_documental && ' (data documental)'}</p>
-        <p className="whitespace-pre-wrap"><strong>{r.campo}</strong>{filtros.q && r.campo !== 'Tema' && ' · Menção no texto'} · {r.trecho}</p>
-        {!!r.temas.length && <p className="text-sm">Temas · {r.temas.join(' · ')}</p>}
+        <p className="whitespace-pre-wrap"><strong>{r.campo}</strong>{filtros.q && ' · Menção no texto'} · {r.trecho}</p>
         <Button variant="outline" onClick={() => abrirFonte(r.contexto_id, r.documento_id, r.versao_id, 'deliberacao=' + r.id, r.id)}><ICONES.documento />Abrir na ata</Button>
       </article>)}
       </div>)}

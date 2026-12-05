@@ -1,4 +1,3 @@
-import { TemasDaAta } from './TemasDaAta'
 import { ICONES } from '../../lib/icones'
 import { usePermissions } from '../../hooks/use-permissions'
 import { DocumentoLeitura } from './DocumentoLeitura'
@@ -220,8 +219,6 @@ function ContextoConteudo({ identidade, contexto, contextos = [contexto], admin,
         : <DocumentoLeitura linha={linha} referenciaInicial={alvo?.referencia_texto_id} documento={detalhe.data} versaoAberta={versaoLida} mudarVersao={mudarVersao} menuAtivo={operacoesDocumentais && lendoAtual && !editando} />}</div><aside className="doc-aside"><h2 className="flex items-center gap-2 font-semibold"><ICONES.documento size={18} />Dados do documento</h2><Metadados documento={detalhe.data} identidade={identidade} versaoId={versaoLida} contexto={contexto} /></aside></div>
       {detalhe.data.estado === 'LEGADA_CONFERIDA' && livrosHabilitados() && contexto.pode_aprovar
         && <VinculoLivroLegado key={`VinculoLivroLegado:${detalhe.data.id}`} documento={detalhe.data} identidade={identidade} />}
-      {!editando && d?.tipo === 'ATA' && selecionada?.congelado_em && !!selecionada.resolucoes?.length && <TemasDaAta
-        key={selecionada.id} identidade={identidade} documento={d.id} versao={selecionada.id} resolucoes={selecionada.resolucoes} />}
       {operacoesDocumentais && vinculos.canView && detalhe.data.tipo === 'ATA' && <RegistrosVinculados key={`RegistrosVinculados:${detalhe.data.id}`} id={detalhe.data.id} identidade={identidade} />}
 
       {operacoesDocumentais && selecionada?.congelado_em && detalhe.data.tramitacao?.assinaturas !== false && detalhe.data.estado !== 'LEGADA_CONFERIDA' && assinaturasHabilitadas() && !editando && <AssinaturasDocumento versaoId={selecionada.id} key={`AssinaturasDocumento:${selecionada.id}:${detalhe.data.revisao}`} documento={detalhe.data} contexto={contexto} identidade={identidade} />}
