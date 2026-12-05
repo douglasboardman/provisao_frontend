@@ -6,6 +6,10 @@ import { alinhar, fontes, type Alinhamento, type BlocoPagina, type Paragrafo, ty
 
 const chaves = Object.keys(alinhar) as Alinhamento[]
 const marcas: Record<string, MarkSpec> = {
+  ancoraDeliberacao: {
+    attrs: { id: {} },
+    toDOM: marca => ['span', { 'data-deliberacao-texto': marca.attrs.id, tabindex: -1 }, 0],
+  },
   negrito: { parseDOM: [{ tag: 'strong' }, { tag: 'b' }, { style: 'font-weight=bold' }, { style: 'font-weight=700' }], toDOM: () => ['strong', 0] },
   italico: { parseDOM: [{ tag: 'i' }, { tag: 'em' }, { style: 'font-style=italic' }], toDOM: () => ['em', 0] },
   sublinhado: { parseDOM: [{ tag: 'u' }, { style: 'text-decoration=underline' }], toDOM: () => ['u', 0] },
@@ -92,7 +96,7 @@ export function carregar(regiao: BlocoPagina[], definicoes?: Record<string, Defi
       if (t.tipo === 'texto') return schemaTexto.text(t.texto, marks)
       if (t.tipo === 'referencia_resolucao') {
         const rotulo = resolucoes?.get(t.referencia_id)
-        if (leitura) return rotulo ? [schemaTexto.text(rotulo, marks)] : []
+        if (leitura) return rotulo ? [schemaTexto.text(rotulo, [...marks, schemaTexto.mark('ancoraDeliberacao', { id: t.referencia_id })])] : []
         return schemaTexto.nodes.referenciaResolucao.create({ id: t.referencia_id, rotulo: rotulo ?? 'Resolução' }, null, marks)
       }
       const campo = definicoes?.[t.campo_id]
@@ -133,7 +137,9 @@ function lerParagrafo(p: PMNode): Paragrafo {
       : t.type === schemaTexto.nodes.referenciaResolucao
         ? { tipo: 'referencia_resolucao', referencia_id: t.attrs.id }
         : { tipo: 'texto', texto: t.text ?? '' }
-    for (const m of t.marks) Object.assign(trecho, { [m.type.name]: m.attrs.valor ?? true })
+    for (const m of t.marks) {
+      if (m.type.name !== 'ancoraDeliberacao') Object.assign(trecho, { [m.type.name]: m.attrs.valor ?? true })
+    }
     trechos.push(trecho)
   })
   return { tipo: 'paragrafo', alinhamento: p.attrs.alinhamento, ...(p.attrs.estilo !== 'normal' ? { estilo: p.attrs.estilo } : {}), trechos }

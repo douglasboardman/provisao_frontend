@@ -37,7 +37,7 @@ import './editor.css'
 
 export type InsercaoResolucao = (r: ResolucaoInput) => void
 
-interface Props { aoSalvar?: () => void; revisaoRegioes?: number; corpoDemonstrativo?: boolean; dadosLeitura?: DadosLeitura; enviarImagem?: EnviarImagem; procedencias?: Procedencias; mostrarEstadoLocal?: boolean; imagemUrl?: (id: string) => string | undefined; acoesDocumento?: React.ReactNode; margensConcilio?: boolean; modelo?: boolean; definicoes?: Record<string, DefinicaoCampo>; valores?: Valores; editarValor?: (id: string, devolverFoco: () => void) => void; valor: PaginaTexto; alterar?: (p: PaginaTexto, novaResolucao?: ResolucaoInput) => void
+interface Props { referenciaInicial?: string; aoSalvar?: () => void; revisaoRegioes?: number; corpoDemonstrativo?: boolean; dadosLeitura?: DadosLeitura; enviarImagem?: EnviarImagem; procedencias?: Procedencias; mostrarEstadoLocal?: boolean; imagemUrl?: (id: string) => string | undefined; acoesDocumento?: React.ReactNode; margensConcilio?: boolean; modelo?: boolean; definicoes?: Record<string, DefinicaoCampo>; valores?: Valores; editarValor?: (id: string, devolverFoco: () => void) => void; valor: PaginaTexto; alterar?: (p: PaginaTexto, novaResolucao?: ResolucaoInput) => void
   camposModelo?: CamposDoModelo
   resolucoes?: { registros: ResolucaoInput[]; pauta?: ItemPautaResolucao[]; pessoas: PessoaResolucao[]; inserir?: React.Ref<InsercaoResolucao>; editar: (r: ResolucaoInput) => void }
 }

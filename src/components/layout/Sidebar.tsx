@@ -3,7 +3,7 @@ import { useNavegacao } from '../../hooks/use-navegacao'
 import { LogOut } from "lucide-react"
 import { useQuery } from "@tanstack/react-query"
 import { oficiaisApi } from "../../api/oficiais"
-import { NavLink, useNavigate } from "react-router"
+import { NavLink, useLocation, useNavigate } from "react-router"
 import logo from "../../assets/logo-assinatura-horizontal.png"
 import { cn } from "@/lib/utils"
 import { useAuthStore } from "../../stores/auth"
@@ -31,6 +31,7 @@ const navEntries: NavEntry[] = [
 
   { kind: "group", label: "Secretaria" },
   areaNav('acervo', ["secretaria"]),
+  areaNav('deliberacoes', ['consulta-deliberacoes']),
   areaNav('pessoas', ["pessoas", "grupos-familiares"]),
   areaNav('rolMembros', ["eventos-membresia"]),
 
@@ -81,6 +82,7 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
   const secretaria = useRecurso('secretaria')
   const logout = useAuthStore((s) => s.logout)
   const navigate = useNavigate()
+  const location = useLocation()
   const perfil = user?.perfil ?? Perfil.COMUM
   const identidade = `${user?.igreja_id ?? ''}:${user?.sub ?? ''}`
   const navegacao = useNavegacao()
@@ -95,6 +97,7 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
   const liberados: Record<string, boolean> = {
     '/oficiais': governanca && podeVer('oficiais'),
     '/orgaos': governanca && orgaos && podeVer('orgaos'),
+    '/acervo/deliberacoes': secretaria && podeVer('consulta-deliberacoes'),
     '/acervo': secretaria && podeVer('secretaria'),
   }
   const visibleEntries = filterNav(navEntries.filter(entry => entry.kind === 'group' || liberados[entry.path] !== false), podeVer)
@@ -130,6 +133,7 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
             <NavLink
               key={entry.path}
               to={entry.path}
+              end={entry.path === '/acervo' && location.pathname === '/acervo/deliberacoes'}
               onClick={onNavigate}
               className={({ isActive }) =>
                 cn(

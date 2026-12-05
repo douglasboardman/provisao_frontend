@@ -1,3 +1,4 @@
+import { TemasDaAta } from './TemasDaAta'
 import { ICONES } from '../../lib/icones'
 import { usePermissions } from '../../hooks/use-permissions'
 import { DocumentoLeitura } from './DocumentoLeitura'
@@ -37,6 +38,7 @@ export function SecretariaPage() {
   return <SecretariaConteudo key={identidade} identidade={identidade} admin={user?.perfil === Perfil.ADMINISTRADOR} />
 }
 function SecretariaConteudo({ identidade, admin }: { identidade: string; admin: boolean }) {
+  const consultaDeliberacoes = usePermissions('consulta-deliberacoes')
   const params = useParams()
   const [busca, setBusca] = useSearchParams()
   const navegar = useNavigate()
@@ -68,7 +70,8 @@ function SecretariaConteudo({ identidade, admin }: { identidade: string; admin: 
   const ativa = ((contexto && abasContexto.some(a => a.id === abaPedida)) || abasExtras.includes(abaPedida))
     ? abaPedida : contexto ? 'documentos' : abasExtras[0]
   const retornoReuniao = typeof local.state?.origemReuniao === 'string' && local.state.origemReuniao.startsWith('/orgaos?') ? local.state.origemReuniao : undefined
-  if (documentoId && contexto) return <div className="workspace"><WorkspaceHeader icon={ICONES.documento} title="Documento" description={contexto.nome} /><Button variant="outline" onClick={() => navegar(retornoReuniao ?? '/acervo' + (local.state?.retorno || '?contexto=' + encodeURIComponent(contexto.id)))}><ArrowLeft />{retornoReuniao ? 'Voltar à reunião' : 'Voltar ao contexto'}</Button><ContextoConteudo key={documentoId} documentoId={documentoId} versaoAberta={busca.get('versao') ?? undefined} identidade={identidade} contexto={contexto} admin={admin} abrir={(id, editar) => abrir(contexto.id, id, undefined, editar)} /></div>
+  const origemConsulta = local.state?.origemConsulta === true
+  if (documentoId && contexto) return <div className="workspace"><WorkspaceHeader icon={ICONES.documento} title="Documento" description={contexto.nome} /><Button variant="outline" onClick={() => origemConsulta ? navegar(-1) : navegar(retornoReuniao ?? '/acervo' + (local.state?.retorno || '?contexto=' + encodeURIComponent(contexto.id)))}><ArrowLeft />{origemConsulta ? 'Voltar à consulta' : retornoReuniao ? 'Voltar à reunião' : 'Voltar ao contexto'}</Button><ContextoConteudo key={documentoId} documentoId={documentoId} versaoAberta={busca.get('versao') ?? undefined} identidade={identidade} contexto={contexto} admin={admin} abrir={(id, editar) => abrir(contexto.id, id, undefined, editar)} /></div>
 
   const abas: Aba[] = []
   if (contexto) {
@@ -96,7 +99,9 @@ function SecretariaConteudo({ identidade, admin }: { identidade: string; admin: 
   }
 
   return <div className="workspace">
-    <CabecalhoArea area="acervo" title="Acervo Documental" description="Documentos, modelos e livros de cada contexto documental." />
+    <CabecalhoArea area="acervo" title="Acervo Documental" description="Documentos, modelos e livros de cada contexto documental.">
+      {consultaDeliberacoes.canView && <Button variant="outline" onClick={() => navegar('/acervo/deliberacoes')}><ICONES.buscar />Consulta de deliberações</Button>}
+    </CabecalhoArea>
     {!!contextos.data?.length && <ModificadorContexto icone={ICONES.acervo}>
       <Escolha label="Contexto documental" value={contexto?.id ?? ''} onChange={mudarContexto} required={false}>
         {contextos.data.map(c => <option key={c.id} value={c.id}>{c.nome} ({c.sigla}){c.orgao?.ativo === false && ' · Inativo'}</option>)}
@@ -138,6 +143,18 @@ function ContextoConteudo({ identidade, contexto, contextos = [contexto], admin,
   const d = !acessoRevogado && detalhe.data?.contexto_id === contexto.id ? detalhe.data : undefined
   const atual = d?.versoes.find(v => v.numero === d.versao_atual)
   const selecionada = d?.versoes.find(v => v.id === versaoLida) ?? atual
+  const linha = selecionada?.id === versaoLida ? Number(filtros.get('linha')) || undefined : undefined
+  const alvo = selecionada?.resolucoes?.find(r => r.id === filtros.get('deliberacao'))
+  useEffect(() => {
+    if (!alvo) return
+    const quadro = requestAnimationFrame(() => {
+      const trecho = document.getElementById('deliberacao-' + alvo.id) ??
+        (alvo.referencia_texto_id && selecionada?.conteudo.composicao?.versao_formato !== 2
+          ? document.querySelector<HTMLElement>(`[data-deliberacao-texto="${CSS.escape(alvo.referencia_texto_id)}"]`) : null)
+      trecho?.focus()
+    })
+    return () => cancelAnimationFrame(quadro)
+  }, [alvo, selecionada])
   const lendoAtual = selecionada?.id === atual?.id
   function editar(destino = '') {
     abrirEditor('documentos', docId, destino ? { campo: destino } : undefined)
@@ -196,12 +213,15 @@ function ContextoConteudo({ identidade, contexto, contextos = [contexto], admin,
           : <p role="status">{pessoas.isError || reunioes.isError ? 'Falha ao carregar pessoas ou reuniões.' : 'Carregando formulário…'}</p>)}
       </>}
       {d && local.state?.revisaoSalva > d.revisao && <p role="status">Carregando a revisão salva para conferência…</p>}
+      {!editando && alvo && <p className="rounded border px-4 py-2 text-sm">Deliberação {alvo.ordem} · {alvo.assunto}</p>}
       {!editando && <><div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_18rem]"><div className="min-w-0">
       {detalhe.data.estado === 'LEGADA_CONFERIDA'
-        ? <article className="doc-sheet"><AtaLegadaLeitura documento={detalhe.data} versaoId={versaoLida} /></article>
-        : <DocumentoLeitura documento={detalhe.data} versaoAberta={versaoLida} mudarVersao={mudarVersao} menuAtivo={operacoesDocumentais && lendoAtual && !editando} />}</div><aside className="doc-aside"><h2 className="flex items-center gap-2 font-semibold"><ICONES.documento size={18} />Dados do documento</h2><Metadados documento={detalhe.data} identidade={identidade} versaoId={versaoLida} contexto={contexto} /></aside></div>
+        ? <article className="doc-sheet"><AtaLegadaLeitura linha={linha} documento={detalhe.data} versaoId={versaoLida} /></article>
+        : <DocumentoLeitura linha={linha} referenciaInicial={alvo?.referencia_texto_id} documento={detalhe.data} versaoAberta={versaoLida} mudarVersao={mudarVersao} menuAtivo={operacoesDocumentais && lendoAtual && !editando} />}</div><aside className="doc-aside"><h2 className="flex items-center gap-2 font-semibold"><ICONES.documento size={18} />Dados do documento</h2><Metadados documento={detalhe.data} identidade={identidade} versaoId={versaoLida} contexto={contexto} /></aside></div>
       {detalhe.data.estado === 'LEGADA_CONFERIDA' && livrosHabilitados() && contexto.pode_aprovar
         && <VinculoLivroLegado key={`VinculoLivroLegado:${detalhe.data.id}`} documento={detalhe.data} identidade={identidade} />}
+      {!editando && d?.tipo === 'ATA' && selecionada?.congelado_em && !!selecionada.resolucoes?.length && <TemasDaAta
+        key={selecionada.id} identidade={identidade} documento={d.id} versao={selecionada.id} resolucoes={selecionada.resolucoes} />}
       {operacoesDocumentais && vinculos.canView && detalhe.data.tipo === 'ATA' && <RegistrosVinculados key={`RegistrosVinculados:${detalhe.data.id}`} id={detalhe.data.id} identidade={identidade} />}
 
       {operacoesDocumentais && selecionada?.congelado_em && detalhe.data.tramitacao?.assinaturas !== false && detalhe.data.estado !== 'LEGADA_CONFERIDA' && assinaturasHabilitadas() && !editando && <AssinaturasDocumento versaoId={selecionada.id} key={`AssinaturasDocumento:${selecionada.id}:${detalhe.data.revisao}`} documento={detalhe.data} contexto={contexto} identidade={identidade} />}

@@ -9,7 +9,7 @@ import { secretariaApi, numeroDaVersao, type DocumentoDetalhe } from '../../api/
 import { carimbosDasAssinaturas } from '../../api/assinaturas'
 import { AssinaturasClassicas, LeituraEstrutura } from './Compositor'
 
-export function DocumentoLeitura({ documento: d, versaoAberta, mudarVersao, menuAtivo }: { menuAtivo: boolean; documento: DocumentoDetalhe; versaoAberta?: string; mudarVersao: (id: string) => void }) {
+export function DocumentoLeitura({ documento: d, versaoAberta, mudarVersao, menuAtivo, referenciaInicial, linha }: { linha?: number; referenciaInicial?: string; menuAtivo: boolean; documento: DocumentoDetalhe; versaoAberta?: string; mudarVersao: (id: string) => void }) {
   const selecionada = d.versoes.find(v => v.id === versaoAberta) ?? d.versoes.find(v => v.numero === d.versao_atual)
   const carimbos = carimbosDasAssinaturas(selecionada?.evidencias)
   const retratos = new Map(selecionada?.arrolados.map(p => [p.pessoa_id, p.retrato]))
@@ -34,7 +34,7 @@ export function DocumentoLeitura({ documento: d, versaoAberta, mudarVersao, menu
       </header>
       {v.conteudo.estrutura && <LeituraEstrutura documentoId={d.id} versao={v} secaoUnica="cabecalho" valor={v.conteudo.estrutura} campos={v.conteudo.campos} tipos={v.modelo?.configuracao.tipos_campos} signatarios={signatarios} />}
       {v.conteudo.antecedente && <p>Documento anterior · {v.conteudo.antecedente.identificacao}</p>}
-      {v.conteudo.composicao ? <EditorPagina dadosLeitura={leitura} imagemUrl={id => secretariaApi.anexoUrl(d.id, v.id, id) + '?visualizacao=imagem'} acoesDocumento={menuAtivo && <button type="button" onClick={() => document.getElementById('tramitacao-documento')?.focus()}>Tramitação</button>} margensConcilio={v.livro?.perfil === 'CONCILIO_IPB_2025'} valor={preencherPagina(v.conteudo.composicao, v.conteudo.campos, v.modelo?.configuracao.tipos_campos)} valores={v.conteudo.valores ?? {}} /> : <TeorDocumento texto={v.conteudo.teor} />}
+      {v.conteudo.composicao ? <EditorPagina referenciaInicial={referenciaInicial} dadosLeitura={leitura} imagemUrl={id => secretariaApi.anexoUrl(d.id, v.id, id) + '?visualizacao=imagem'} acoesDocumento={menuAtivo && <button type="button" onClick={() => document.getElementById('tramitacao-documento')?.focus()}>Tramitação</button>} margensConcilio={v.livro?.perfil === 'CONCILIO_IPB_2025'} valor={preencherPagina(v.conteudo.composicao, v.conteudo.campos, v.modelo?.configuracao.tipos_campos)} valores={v.conteudo.valores ?? {}} /> : <TeorDocumento linha={linha} texto={v.conteudo.teor} />}
       {!v.conteudo.teor && !v.conteudo.composicao && !v.conteudo.estrutura && <p>Esta versão não contém texto transcrito.</p>}
       {v.conteudo.estrutura && <LeituraEstrutura documentoId={d.id} versao={v} secaoUnica="corpo" valor={v.conteudo.estrutura} campos={v.conteudo.campos} tipos={v.modelo?.configuracao.tipos_campos} signatarios={signatarios} />}
       {v.conteudo.composicao?.versao_formato !== 2 && !deliberacoesNaPagina(v.conteudo.composicao, v.conteudo.valores) && <LerResolucoes resolucoes={(v.resolucoes ?? []).filter(r => !r.referencia_texto_id)} />}

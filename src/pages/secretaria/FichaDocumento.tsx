@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react'
 import { ComparecimentoRegistrado } from './ContagemQuorumAta'
 import { ArtefatosDocumento } from './ArtefatosDocumento'
 import { horarioHistorico } from './horarioHistorico'
@@ -199,15 +200,16 @@ export function Metadados({
   )
 }
 
-export function TeorDocumento({ texto }: { texto?: string | null }) {
+export function TeorDocumento({ texto, linha }: { texto?: string | null; linha?: number }) {
+  const destaque = useRef<HTMLParagraphElement>(null)
+  useEffect(() => { destaque.current?.focus() }, [texto, linha])
   if (!texto?.trim()) return null
   return (
     <div className="space-y-3 text-justify leading-[1.85]">
-      {texto
-        .split(/\n\s*\n|\r?\n/)
-        .filter((p) => p.trim())
-        .map((p, i) => (
-          <p key={i}>{p}</p>
+      {texto.split('\n').map((p, i) => p.trim() && (
+          <p key={i} tabIndex={linha === i + 1 ? -1 : undefined}
+            ref={linha === i + 1 ? destaque : undefined}
+            className={linha === i + 1 ? 'rounded bg-yellow-100 px-1' : undefined}>{p}</p>
         ))}
     </div>
   )

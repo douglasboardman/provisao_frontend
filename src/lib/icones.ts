@@ -72,6 +72,7 @@ export const AREAS_INTERFACE = {
   dashboard: { caminho: '/dashboard', titulo: 'Dashboard', icone: ICONES.dashboard },
   oficiais: { caminho: '/oficiais', titulo: 'Oficiais e Pastores', icone: ICONES.oficiais },
   orgaos: { caminho: '/orgaos', titulo: 'Órgãos internos', icone: ICONES.orgaos },
+  deliberacoes: { caminho: '/acervo/deliberacoes', titulo: 'Consulta de deliberações', icone: ICONES.buscar },
   acervo: { caminho: '/acervo', titulo: 'Acervo Documental', icone: ICONES.acervo },
   pessoas: { caminho: '/pessoas', titulo: 'Pessoas', icone: ICONES.pessoas },
   rolMembros: { caminho: '/rol-membros', titulo: 'Rol de Membros', icone: ICONES.rolMembros },

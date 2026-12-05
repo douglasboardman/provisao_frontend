@@ -162,7 +162,7 @@ export function AtaLegadaForm({ contexto, reunioes, pessoas, pronto, documento, 
   </form>
 }
 
-export function AtaLegadaLeitura({ documento, versaoId }: { documento: DocumentoDetalhe; versaoId?: string }) {
+export function AtaLegadaLeitura({ documento, versaoId, linha }: { linha?: number; documento: DocumentoDetalhe; versaoId?: string }) {
   const versao = documento.versoes.find(v => v.id === versaoId) ?? documento.versoes.find(v => v.numero === documento.versao_atual)
   const legado = versao?.fonte_congelada?.legado
   if (!versao || !legado) return <p role="alert">Evidência histórica indisponível.</p>
@@ -186,7 +186,7 @@ export function AtaLegadaLeitura({ documento, versaoId }: { documento: Documento
     <div>
       <h4 className="font-semibold">Transcrição da versão {versao.numero}</h4>
       {anterior && <p>Revisão da versão {anterior.numero}{revisao && ` · ${revisao.operador} · ${formatarDataCivil(revisao.revisada_em)}`}</p>}
-      <TeorDocumento texto={versao.conteudo.teor} />
+      <TeorDocumento linha={linha} texto={versao.conteudo.teor} />
     </div>
     <LerResolucoes resolucoes={versao.resolucoes ?? []} />
     {versao.arrolados.length > 0 && <div>

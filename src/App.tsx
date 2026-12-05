@@ -30,6 +30,7 @@ import { MfaPage } from "./pages/configuracoes/MfaPage"
 const MinhaAssembleia = lazy(() => import('./pages/secretaria/MinhaAssembleia'))
 const PresidenciaAssembleia = lazy(() => import('./pages/secretaria/PresidenciaAssembleia'))
 const EditorSecretariaPage = lazy(() => import('./pages/secretaria/editor/EditorSecretariaPage'))
+const ConsultaDeliberacoes = lazy(() => import('./pages/secretaria/ConsultaDeliberacoes'))
 const SecretariaPage = lazy(() => import('./pages/secretaria/SecretariaPage').then(m => ({ default: m.SecretariaPage })))
 const PerfilPage = lazy(() => import('./pages/perfil/PerfilPage').then(m => ({ default: m.PerfilPage })))
 const OficiaisPage = lazy(() => import('./pages/oficiais/OficiaisPage').then(m => ({ default: m.OficiaisPage })))
@@ -57,6 +58,11 @@ function SecretariaRoute({ editor = false }: { editor?: boolean }) {
   const habilitado = useRecurso('secretaria')
   return <AcessoModulo modulo="secretaria" habilitado={habilitado}>{editor
     ? <Suspense fallback={<p role="status">Carregando editor…</p>}><EditorSecretariaPage /></Suspense> : <SecretariaPage />}</AcessoModulo>
+}
+
+function ConsultaDeliberacoesRoute() {
+  const habilitado = useRecurso('secretaria')
+  return <AcessoModulo modulo="consulta-deliberacoes" habilitado={habilitado}><ConsultaDeliberacoes /></AcessoModulo>
 }
 
 function RedirecionarAcervo() {
@@ -105,6 +111,7 @@ function App() {
           {/* Membresia */}
           <Route path="oficiais" element={<OficiaisRoute />} />
           <Route path="orgaos" element={<OrgaosRoute />} />
+          <Route path="acervo/deliberacoes" element={<ConsultaDeliberacoesRoute />} />
           <Route path="acervo" element={<SecretariaRoute />} />
           <Route path="acervo/:contextoId/documentos/:documentoId" element={<SecretariaRoute />} />
           <Route path="pessoas" element={<AreaPessoas />} />

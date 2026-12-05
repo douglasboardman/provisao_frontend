@@ -70,7 +70,7 @@ export function LerResolucoes({ resolucoes }: { resolucoes: ResolucaoDocumento[]
   if (!resolucoes.length) return null
   return <section className="space-y-2">
     <h4 className="font-semibold">Resoluções</h4>
-    {resolucoes.map(r => <article key={r.id} className="space-y-1 rounded border p-3">
+    {resolucoes.map(r => <article key={r.id} id={'deliberacao-' + r.id} tabIndex={-1} className="space-y-1 rounded border p-3">
       <h5 className="font-medium">{r.ordem}. {r.assunto} · {resultadosResolucao[r.resultado]}</h5>
       {r.texto_proposta && <p className="whitespace-pre-wrap"><strong>Texto proposto</strong> {r.texto_proposta}</p>}
       {r.texto_deliberado && <p className="whitespace-pre-wrap"><strong>Texto deliberado</strong> {r.texto_deliberado}</p>}

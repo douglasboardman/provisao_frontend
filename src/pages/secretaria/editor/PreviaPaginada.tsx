@@ -11,7 +11,23 @@ import { montarLeitura, estiloLeitura } from './leitura-paginada'
 import { htmlTermo, htmlSignatarios, htmlResolucoes, textosResolucoesNoCorpo } from './complementos-leitura'
 import type { DadosLeitura } from './dadosLeitura'
 
+function abrirNaDeliberacao(leitura: Awaited<ReturnType<typeof montarLeitura>>, id: string) {
+  const { folha, paginas, mostrar } = leitura
+  const fluxo = folha.querySelector<HTMLElement>('.corpo .fluxo-leitura')
+  const trecho = fluxo?.querySelector<HTMLElement>(`[data-deliberacao-texto="${CSS.escape(id)}"]`)
+  if (!fluxo || !trecho) return 1
+  const escala = folha.getBoundingClientRect().width / parseFloat(getComputedStyle(folha).width)
+  const inicio = (trecho.getBoundingClientRect().top - fluxo.getBoundingClientRect().top) / escala
+  const indice = paginas.findIndex(p => inicio < p.fim)
+  const numero = indice < 0 ? paginas.length : indice + 1
+  mostrar(numero)
+  trecho.focus({ preventScroll: true })
+  folha.scrollIntoView({ block: 'start' })
+  return numero
+}
+
 interface Props {
+  referenciaInicial?: string
   valor: PaginaTexto
   imagemUrl?: (id: string) => string | undefined
   valores?: Valores
@@ -27,6 +43,7 @@ export function PreviaPaginada({
   valores,
   definicoes,
   margensConcilio,
+  referenciaInicial,
   acoesDocumento,
   dadosLeitura,
 }: Props) {
@@ -109,7 +126,7 @@ export function PreviaPaginada({
       )
       if (ativa) {
         doc.current = leitura
-        definir({ pagina: 1, total: leitura.total, erro: '' })
+        definir({ pagina: referenciaInicial ? abrirNaDeliberacao(leitura, referenciaInicial) : 1, total: leitura.total, erro: '' })
       }
     }
     void carregarFolha().catch((e) => {
@@ -123,7 +140,7 @@ export function PreviaPaginada({
       doc.current = null
       el.replaceChildren()
     }
-  }, [visivel, valor, definicoes, valores, imagemUrl, margensConcilio, dadosLeitura])
+  }, [visivel, valor, definicoes, valores, imagemUrl, margensConcilio, dadosLeitura, referenciaInicial])
   function mostrar(n: number) {
     doc.current?.mostrar(n)
     definir({ ...estado, pagina: n })
