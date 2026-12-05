@@ -31,7 +31,7 @@ const navEntries: NavEntry[] = [
 
   { kind: "group", label: "Secretaria" },
   areaNav('acervo', ["secretaria"]),
-  areaNav('deliberacoes', ['consulta-deliberacoes']),
+  { ...areaNav('deliberacoes', ['consulta-deliberacoes']), label: 'Consultar no acervo' },
   areaNav('pessoas', ["pessoas", "grupos-familiares"]),
   areaNav('rolMembros', ["eventos-membresia"]),
 
