@@ -67,6 +67,7 @@ export function ModeloForm({ contexto, modelo, modelos = [], cargos, pronto, aoS
   const [listas, definirListas] = useState(anterior?.configuracao.listas_comparecentes ?? [])
   const [assinaturasReuniao, setAssinaturasReuniao] = useState(anterior?.configuracao.assinaturas_reuniao ?? 'CARGOS')
   const [resolucoes, setResolucoes] = useState<PoliticaDocumento>(anterior?.configuracao.resolucoes ?? 'OPCIONAL')
+  const [campoPauta, definirCampoPauta] = useState(anterior?.configuracao.campo_pauta_resolucoes ?? '')
   const [livro, setLivro] = useState<PoliticaDocumento>(anterior ? politicaLivro(anterior.configuracao) : 'NAO_PERMITE')
   const [campos, setCampos] = useState(anterior?.configuracao.campos_obrigatorios.join(', ') ?? '')
   const opcoesAtuacao = useQuery({ queryKey: ['secretaria','papeis-modelo',contexto.id], queryFn: () => secretariaApi.papeisModelo(contexto.id), gcTime: 0 })
@@ -128,6 +129,13 @@ export function ModeloForm({ contexto, modelo, modelos = [], cargos, pronto, aoS
   const obrigatoriosNoTexto = usados.filter(id => !obrigatorios.includes(id) &&
     (condicionais[id] ?? (tipo === 'ATA' && definicoes[id]?.manual_do_modelo)))
   const camposModelo = [...new Set([...usados, ...obrigatorios])]
+  const pautas = camposModelo.filter(id => definicoes[id]?.origem === 'pauta_reuniao' || antecedentes.some(regra => {
+    const origem = modelos.find(m => m.id === regra.modelo_id)?.versoes[0]?.configuracao
+    const fonte = regra.campos[id]
+    return fonte && (origem?.definicoes?.[fonte]?.origem === 'pauta_reuniao' || origem?.campos_pauta?.includes(fonte))
+  }))
+  const escolherPauta = tipo === 'ATA' && resolucoes !== 'NAO_PERMITE' && pautas.length > 1
+  const pautaEscolhida = pautas.includes(campoPauta) ? campoPauta : ''
   const [aba, selecionar] = useState(modelo ? 'editor' : 'dados')
   const [estrutura, setEstrutura] = useState<EstruturaDocumento | undefined>(anterior?.configuracao.estrutura_padrao)
   const podeAbrirBlocos = pagina
@@ -154,8 +162,8 @@ export function ModeloForm({ contexto, modelo, modelos = [], cargos, pronto, aoS
     } finally { setEnviandoImagem(false) }
   }
   const [tiposCampos, setTiposCampos] = useState<Record<string, TipoCampo>>(anterior?.configuracao.tipos_campos ?? {})
-  const configuracaoAtual: ConfiguracaoModelo = { atuacao, ...(tipo === 'ATA' && { assinaturas_reuniao: assinaturasReuniao, ...(listas.length && { listas_comparecentes: listas }) }), vinculo_reuniao: politicaReuniao, perfil: codigos(perfil)[0], contexto: contexto.tipo, tipos_orgao: anterior?.configuracao.tipos_orgao ?? (contexto.tipo === 'ORGAO' && contexto.orgao ? [contexto.orgao.tipo] : []), constituicoes: anterior?.configuracao.constituicoes ?? (contexto.tipo === 'ORGAO' && contexto.orgao ? [contexto.orgao.constituicao] : []), motivador, antecedentes: antecedentes.map(r => ({ ...r, campos: Object.fromEntries(Object.entries(r.campos).filter(([id]) => camposModelo.includes(id) && definicoes[id]?.origem === 'manual' && !listas.some(l => l.id === id))) })), resolucoes, registro_livro: !finalidadeTermo(finalidade) && livro === 'OBRIGATORIO', ...(livrosHabilitados() || anterior?.configuracao.registro_em_livro ? { registro_em_livro: finalidadeTermo(finalidade) ? 'NAO_PERMITE' : livro } : {}), campos_obrigatorios: codigos(campos), obrigatorios_biblioteca: obrigatorios, obrigatorios_no_texto: obrigatoriosNoTexto, papeis_obrigatorios: codigos(papeis), cargos_obrigatorios: exigidos, tipos_campos: tiposCampos, ...(pagina ? { composicao_padrao: pagina } : estrutura ? { estrutura_padrao: estrutura } : {}), definicoes: Object.fromEntries(camposModelo.filter(id => definicoes[id]).map(id => { const { nome, tipo, multiplo, origem, mapeamento, manual_do_modelo, preenchimento_manual } = definicoes[id]; return [id, { nome, tipo, multiplo, origem, ...(mapeamento !== undefined ? { mapeamento } : {}), ...(manual_do_modelo && { manual_do_modelo }), ...(preenchimento_manual && { preenchimento_manual }) }] })), ...(origemVisual ? { origem_visual: origemVisual } : {}) }
-  const conteudoAtual = JSON.stringify([nome, tipo, listas, finalidade, perfil, motivador, antecedentes, politicaReuniao, assinaturasReuniao, resolucoes, livro, campos, papeis, exigidos, atuacao, pagina, obrigatorios, obrigatoriosNoTexto, estrutura, tiposCampos, origemVisual, definicoesAplicadas, camposModelo.filter(id => definicoes[id]?.preenchimento_manual), camposModelo.flatMap(id => definicoes[id]?.manual_do_modelo ? [[id, definicoes[id]]] : [])])
+  const configuracaoAtual: ConfiguracaoModelo = { atuacao, ...(escolherPauta && pautaEscolhida && { campo_pauta_resolucoes: pautaEscolhida }), ...(tipo === 'ATA' && { assinaturas_reuniao: assinaturasReuniao, ...(listas.length && { listas_comparecentes: listas }) }), vinculo_reuniao: politicaReuniao, perfil: codigos(perfil)[0], contexto: contexto.tipo, tipos_orgao: anterior?.configuracao.tipos_orgao ?? (contexto.tipo === 'ORGAO' && contexto.orgao ? [contexto.orgao.tipo] : []), constituicoes: anterior?.configuracao.constituicoes ?? (contexto.tipo === 'ORGAO' && contexto.orgao ? [contexto.orgao.constituicao] : []), motivador, antecedentes: antecedentes.map(r => ({ ...r, campos: Object.fromEntries(Object.entries(r.campos).filter(([id]) => camposModelo.includes(id) && definicoes[id]?.origem === 'manual' && !listas.some(l => l.id === id))) })), resolucoes, registro_livro: !finalidadeTermo(finalidade) && livro === 'OBRIGATORIO', ...(livrosHabilitados() || anterior?.configuracao.registro_em_livro ? { registro_em_livro: finalidadeTermo(finalidade) ? 'NAO_PERMITE' : livro } : {}), campos_obrigatorios: codigos(campos), obrigatorios_biblioteca: obrigatorios, obrigatorios_no_texto: obrigatoriosNoTexto, papeis_obrigatorios: codigos(papeis), cargos_obrigatorios: exigidos, tipos_campos: tiposCampos, ...(pagina ? { composicao_padrao: pagina } : estrutura ? { estrutura_padrao: estrutura } : {}), definicoes: Object.fromEntries(camposModelo.filter(id => definicoes[id]).map(id => { const { nome, tipo, multiplo, origem, mapeamento, manual_do_modelo, preenchimento_manual } = definicoes[id]; return [id, { nome, tipo, multiplo, origem, ...(mapeamento !== undefined ? { mapeamento } : {}), ...(manual_do_modelo && { manual_do_modelo }), ...(preenchimento_manual && { preenchimento_manual }) }] })), ...(origemVisual ? { origem_visual: origemVisual } : {}) }
+  const conteudoAtual = JSON.stringify([nome, tipo, listas, finalidade, perfil, motivador, antecedentes, politicaReuniao, assinaturasReuniao, resolucoes, pautaEscolhida, livro, campos, papeis, exigidos, atuacao, pagina, obrigatorios, obrigatoriosNoTexto, estrutura, tiposCampos, origemVisual, definicoesAplicadas, camposModelo.filter(id => definicoes[id]?.preenchimento_manual), camposModelo.flatMap(id => definicoes[id]?.manual_do_modelo ? [[id, definicoes[id]]] : [])])
   const [avisoAte, definirAvisoAte] = useState(() => confirmarSalvoAte > Date.now() ? confirmarSalvoAte : 0)
   useEffect(() => {
     if (!avisoAte) return
@@ -258,6 +266,10 @@ export function ModeloForm({ contexto, modelo, modelos = [], cargos, pronto, aoS
         <div><Politica titulo="Documento motivador" valor={motivador} alterar={setMotivador} desabilitarNao={!!antecedentes.length}/>
           {!!antecedentes.length && <p className="mt-1 text-muted-foreground">Há modelos anteriores vinculados na aba Encadeamento.</p>}</div>
         <Politica titulo="Resoluções" valor={resolucoes} alterar={setResolucoes}/>
+        {escolherPauta && <Escolha label="Campo de pauta para vincular resoluções" value={pautaEscolhida} required={false} onChange={definirCampoPauta}>
+          <option value="">Selecione o campo</option>
+          {pautas.map(id => <option key={id} value={id}>{definicoes[id].nome} · {procedencias[id]?.detalhe ?? 'Da reunião'}</option>)}
+        </Escolha>}
         {finalidadeTermo(finalidade) ? <p>O termo será vinculado ao livro na aba Livros.</p> :
           <Politica titulo="Registro em livro" valor={livro} alterar={setLivro} permiteOpcional={livrosHabilitados() || livro === 'OPCIONAL'}/>}
       </section>
@@ -337,6 +349,7 @@ export function ModeloForm({ contexto, modelo, modelos = [], cargos, pronto, aoS
   const notasPendentes = notasSemAtribuicao(pagina)
   const motivoBloqueioPublicacao = notasPendentes.length
     ? 'Atribua todas as notas de rodapé no corpo do modelo antes de publicar.'
+    : escolherPauta && !pautaEscolhida ? 'Em Regras, escolha qual campo de pauta orienta as resoluções da ata.'
     : !atuacao.criar.length
     ? 'Em Regras, selecione quem pode criar este documento para publicar o modelo.'
     : faltaCargoAssinante ? 'Em Regras, marque pelo menos um cargo em “Assinantes obrigatórios” para publicar o modelo.' : ''

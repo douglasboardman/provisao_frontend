@@ -75,7 +75,14 @@ export interface SelecaoDestinatarios {
   orgaos_ids: string[]
   textos?: string[]
 }
-export interface ValorCampo { tipo: DefinicaoCampo['tipo']; multiplo: boolean; valor: ItemCampo | ItemCampo[] | null; origem: { tipo: 'manual' | 'sistema'; pessoa_id?: string; destinatarios?: SelecaoDestinatarios; chave?: string; cadastro?: string; origem_data?: 'prevista' | 'efetiva'; origem_local?: OrigemLocal; registro_id?: string; revisao?: number; atualizado_em?: string } | { tipo: 'documento_anterior'; versao_id: string; campo_id: string }; ajustado_manualmente: boolean }
+export interface ListaDeOrigem {
+  chaves: (string | number)[]
+  selecao?: (string | number)[]
+  vinculos_pauta?: { ocorrencia: number; item_id: string }[]
+  editados?: (string | number)[]
+  resumos?: string[]
+}
+export interface ValorCampo { lista?: ListaDeOrigem; tipo: DefinicaoCampo['tipo']; multiplo: boolean; valor: ItemCampo | ItemCampo[] | null; origem: { tipo: 'manual' | 'sistema'; campo_id?: string; pessoa_id?: string; destinatarios?: SelecaoDestinatarios; chave?: string; cadastro?: string; origem_data?: 'prevista' | 'efetiva'; origem_local?: OrigemLocal; registro_id?: string; revisao?: number; atualizado_em?: string } | { tipo: 'documento_anterior'; versao_id: string; campo_id: string; reuniao_pauta_id?: string }; ajustado_manualmente: boolean }
 export type Valores = Record<string, ValorCampo>
 export function amostra(d: DefinicaoCampo, quantidade = 3, contexto?: ContextoDocumental): ValorCampo {
   const exemploContexto = valorDoContexto(d.origem, contexto ?? { nome: 'Conselho', sigla: 'CON', por_extenso: 'Conselho da Igreja Exemplo' })
@@ -96,9 +103,15 @@ export function amostra(d: DefinicaoCampo, quantidade = 3, contexto?: ContextoDo
     horario: ['19:30'], pessoa: ['Ana Souza'], pessoa_presente: ['Ana Souza'] }[d.tipo]
   return { tipo: d.tipo, multiplo: d.multiplo, valor: d.multiplo ? itens.slice(0, quantidade) : itens[0], origem: { tipo: 'manual' }, ajustado_manualmente: false }
 }
+export function formatarItemCampo(tipo: DefinicaoCampo['tipo'], valor: ItemCampo) {
+  if (tipo === 'data') return String(valor).split('-').reverse().join('/')
+  if (typeof valor === 'number') return valor.toLocaleString('pt-BR', { maximumFractionDigits: 15 })
+  if (typeof valor === 'boolean') return valor ? 'Sim' : 'Não'
+  return valor.trim()
+}
 export function apresentar(c: ReferenciaCampo, v?: ValorCampo) {
   if (!v || v.valor === null) return ''
-  const itens = (Array.isArray(v.valor) ? v.valor : [v.valor]).map(x => v.tipo === 'data' ? String(x).split('-').reverse().join('/') : typeof x === 'number' ? x.toLocaleString('pt-BR', { maximumFractionDigits: 15 }) : typeof x === 'boolean' ? (x ? 'Sim' : 'Não') : x.trim())
+  const itens = (Array.isArray(v.valor) ? v.valor : [v.valor]).map(x => formatarItemCampo(v.tipo, x))
   if (c.apresentacao === 'individual') return itens[c.indice ?? 0] ?? ''
   const preenchidos = itens.filter(Boolean)
   if (c.apresentacao === 'em_linha_numerada') return preenchidos.map((item, i) => (i + 1) + ') ' + item).join('; ')

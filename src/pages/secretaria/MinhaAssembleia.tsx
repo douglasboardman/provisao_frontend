@@ -14,6 +14,7 @@ import { Campo, Area, Check, Escolha } from './formulario'
 import { PresencaNoEditor } from './editor/PresencaNoEditor'
 import { EditorPagina, type InsercaoResolucao } from './editor/EditorPagina'
 import { AssinaturasClassicas, Compositor, LeituraEstrutura, textoComCampos } from './Compositor'
+import { DialogoItensCampo, permiteEditarItens, type EdicaoItensCampo } from './DialogoItensCampo'
 import { PainelCamposDocumento } from './PainelCamposDocumento'
 import { EditarResolucoes } from './ResolucoesDocumento'
 import { dadosLeitura } from './editor/dadosLeitura'
@@ -360,6 +361,7 @@ function Redator({ s, salvar, mudou, acessoPerdido, negarPrevia, abrirPresencas 
   const semReferencia = rs.filter(r => !r.referencia_texto_id)
   const [valores, preencher] = useState(s.valores ?? {}),
     [campos, definirCampos] = useState(s.campos)
+  const [edicaoItens, abrirItens] = useState<EdicaoItensCampo | null>(null)
   const [previa, visualizar] = useState(s.encaminhada)
   const leitura = s.encaminhada || previa
   const imagemUrl = (id: string) => minhaAssembleia.arquivo(s.acesso, id) + '&visualizacao=imagem'
@@ -388,7 +390,11 @@ function Redator({ s, salvar, mudou, acessoPerdido, negarPrevia, abrirPresencas 
   const nomeDocumental = (id: string) => arrolados?.[id]?.nome ?? nomes.get(id) ?? ''
   const leituraDocumental = leitura ? dadosLeitura(s.signatarios, rs, nomeDocumental,
     id => arrolados?.[id]?.cargos ?? s.signatarios.find(p => p.pessoa_id === id)?.cargos ?? [], undefined, campos) : undefined
-  function localizarCampo(id: string) {
+  function localizarCampo(id: string, devolverFoco: () => void) {
+    if (!leitura && permiteEditarItens(descritores[id])) {
+      abrirItens({ id, valor: dinamicos[id], descritor: descritores[id], devolverFoco })
+      return
+    }
     if (idsListas.has(id) || s.definicoes?.[id]?.origem === 'presentes') {
       abrirPresencas(idsListas.has(id) ? id : undefined)
       return
@@ -518,14 +524,14 @@ function Redator({ s, salvar, mudou, acessoPerdido, negarPrevia, abrirPresencas 
               </details>
               {faltasCampos.map(p => <p key={p.campo_id} role="status">{p.mensagem}{' '}
                 {s.definicoes?.[p.campo_id] &&
-                  <button className="underline" type="button" onClick={() => localizarCampo(p.campo_id)}>Conferir</button>}
+                  <button className="underline" type="button" onClick={e => { const botao = e.currentTarget; localizarCampo(p.campo_id, () => (botao.isConnected ? botao : document.getElementById('valor-' + p.campo_id))?.focus()) }}>Conferir</button>}
               </p>)}
             </>
           )}
-          <PainelCamposDocumento campos={Object.entries(s.definicoes ?? {}).flatMap(([id, campo]) => {
+          <PainelCamposDocumento editarItens={leitura ? undefined : localizarCampo} campos={Object.entries(s.definicoes ?? {}).flatMap(([id, campo]) => {
             const d = descritores[id]
             if (!d || d.redacao && !d.no_texto && !d.obrigatorio) return []
-            return [{ id, campo, valor: dinamicos[id], indicacao: procedencias[id], acao: d.acao, obrigatorio: d.obrigatorio, exigencia: d.exigencia,
+            return [{ id, campo, valor: dinamicos[id], indicacao: procedencias[id], acao: d.acao, editaItensEmDialogo: permiteEditarItens(d), operacoesLista: d.operacoes_lista, obrigatorio: d.obrigatorio, exigencia: d.exigencia,
               pendente: fontes.conferida && !leitura ? faltasCampos.some(p => p.campo_id === id) : undefined }]
           })} codigos={Object.entries(descritores).filter(([, d]) => d.fonte === 'codigo').map(([codigo, d]) => ({
             codigo, tipo: s.tipos_campos?.[codigo], valor: campos[codigo] ?? '', automatico: d.procedencia === 'sistema',
@@ -533,6 +539,11 @@ function Redator({ s, salvar, mudou, acessoPerdido, negarPrevia, abrirPresencas 
           }))} pessoas={() => s.pessoas.filter(p => p.presente)}
             alterar={leitura ? undefined : (id, valor) => { mudou(); preencher(atual => ({ ...atual, [id]: valor })) }}
             alterarCodigo={leitura ? undefined : (id, valor) => { mudou(); definirCampos(atual => ({ ...atual, [id]: valor })) }}/>
+          {edicaoItens && !leitura && s.definicoes?.[edicaoItens.id] &&
+            <DialogoItensCampo campo={s.definicoes[edicaoItens.id]} edicao={edicaoItens} atual={descritores[edicaoItens.id]}
+              procedencia={procedencias[edicaoItens.id]?.detalhe} indisponivel={!!fontes.erro}
+              aplicar={valor => { mudou(); preencher(valores => ({ ...valores, [edicaoItens.id]: valor })) }}
+              fechar={() => abrirItens(null)}/>}
           <p>Redação · {s.secretario}</p>
           {s.anexos.map((a) => (
             <a

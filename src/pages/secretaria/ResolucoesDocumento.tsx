@@ -7,6 +7,7 @@ const apuracaoCampos = Object.keys(rotulosApuracao) as (keyof typeof rotulosApur
 
 export function prepararResolucoes(resolucoes: ResolucaoDocumento[] = []): ResolucaoInput[] {
   return resolucoes.map(r => ({
+    id: r.id,
     ...(r.referencia_texto_id && { referencia_texto_id: r.referencia_texto_id }),
     item_pauta_id: r.item_pauta_id, ordem: r.ordem, assunto: r.assunto, resultado: r.resultado,
     texto_proposta: r.texto_proposta, texto_deliberado: r.texto_deliberado,

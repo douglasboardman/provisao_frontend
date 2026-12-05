@@ -52,10 +52,12 @@ export function origensDoDocumento(descritores: DescritoresCampos, anterior?: An
     } else if (tipo === 'recebido' || tipo === 'recebido_ajustado') {
       const fonte = origem?.tipo === 'documento_anterior' && anterior?.versao_id === origem.versao_id ? anterior.identificacao : 'documento anterior'
       const digitado = edicao?.[id]
-      const ajustado = tipo === 'recebido_ajustado' || digitado?.ajustado_manualmente && digitado.origem.tipo === 'documento_anterior' &&
-        origem?.tipo === 'documento_anterior' && digitado.origem.versao_id === origem.versao_id
+      const mesmaOrigem = digitado?.origem.tipo === 'documento_anterior' && origem?.tipo === 'documento_anterior' &&
+        digitado.origem.versao_id === origem.versao_id && digitado.origem.campo_id === origem.campo_id
+      const selecaoLocal = mesmaOrigem && digitado.lista?.selecao !== undefined
+      const ajustado = tipo === 'recebido_ajustado' || selecaoLocal || mesmaOrigem && digitado.ajustado_manualmente
       indicacoes[id] = { tipo: ajustado ? 'recebido_ajustado' : tipo, selo: ajustado ? 'Recepcionado · ajustado' : 'Recepcionado',
-        detalhe: 'Recepcionado de ' + fonte + (ajustado ? ' · Ajustado manualmente' : '') }
+        detalhe: 'Recepcionado de ' + fonte + (selecaoLocal && !digitado.ajustado_manualmente ? ' · Seleção de itens ajustada' : ajustado ? ' · Ajustado manualmente' : '') }
     } else {
       const cadastro = origem?.tipo === 'sistema' ? origem : undefined
       const selo = tipo === 'manual' ? 'Manual' : tipo === 'comparecimento' ? cadastros.comparecimento :

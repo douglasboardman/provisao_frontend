@@ -24,6 +24,7 @@ function EscolherPauta({ pauta = [], valor, alterar }: {
 }) {
   return <Escolha required={false} label="Item de pauta" value={valor ?? ''} onChange={id => alterar(id || null)}>
     <option value="">Sem item de pauta vinculado</option>
+    {valor && !pauta.some(item => item.id === valor) && <option value={valor} disabled>Item fora da pauta disponível</option>}
     {pauta.filter(item => item.id).map(item => <option key={item.id} value={item.id}>{item.ordem}. {item.descricao}</option>)}
   </Escolha>
 }
@@ -41,7 +42,7 @@ export function InserirResolucao({ atual, pauta = [], pessoas = [], fechar, rest
   const item = pauta.find(i => i.id && i.id === r.item_pauta_id)
   const assunto = r.assunto.trim() || (item && Array.from(item.descricao.trim()).slice(0, 255).join('')) || ''
   const teor = (r.texto_deliberado ?? '').trim()
-  const valido = assunto.length > 0 && assunto.length <= 255 && teor.length > 0 && teor.length <= 20000
+  const valido = (!r.item_pauta_id || !!item) && assunto.length > 0 && assunto.length <= 255 && teor.length > 0 && teor.length <= 20000
   const marcar = (campo: 'proponentes_pessoas_ids' | 'dissidentes_pessoas_ids', id: string, checked: boolean) =>
     atualizar({ [campo]: checked ? [...r[campo], id] : r[campo].filter(p => p !== id) })
   const contar = (campo: keyof typeof rotulosApuracao, value: string) => {
@@ -62,7 +63,7 @@ export function InserirResolucao({ atual, pauta = [], pessoas = [], fechar, rest
       e.stopPropagation()
       if (valido) aplicar({ ...r, assunto, texto_deliberado: teor })
     }}>
-      <EscolherPauta pauta={pauta} valor={r.item_pauta_id} alterar={id => atualizar({ item_pauta_id: id, assunto: '' })}/>
+      <EscolherPauta pauta={pauta} valor={r.item_pauta_id} alterar={id => atualizar({ item_pauta_id: id, assunto: id ? '' : assunto })}/>
       <fieldset className="space-y-1"><legend>Proponentes (opcional)</legend>
         {!r.proponentes_pessoas_ids.length && <p className="text-sm text-muted-foreground">Sem proponente informado</p>}
         {!candidatos.length && <p className="text-sm text-muted-foreground">Para indicar autoria, arrole a pessoa e registre sua competência para propor.</p>}

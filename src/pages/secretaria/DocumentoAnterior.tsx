@@ -16,8 +16,11 @@ interface Props {
 function exibir(valor?: ValorCampo) {
   return valor && apresentar({ tipo: 'campo', campo_id: '', apresentacao: valor.multiplo ? 'lista_marcadores' : 'individual' }, valor) || 'A preencher'
 }
-export function valoresSemOrigem(valores: Valores = {}) {
-  return Object.fromEntries(Object.entries(valores).filter(([,c]) => c.origem.tipo !== 'documento_anterior'))
+export function temAjusteDeOrigem(c?: ValorCampo) {
+  return !!c && (c.lista?.selecao !== undefined || !!c.lista?.vinculos_pauta || c.origem.tipo === 'documento_anterior' && c.ajustado_manualmente)
+}
+export function valoresSemOrigem(valores: Valores = {}, removerPauta = false) {
+  return Object.fromEntries(Object.entries(valores).filter(([,c]) => c.origem.tipo !== 'documento_anterior' && !(removerPauta && c.origem.tipo === 'sistema' && c.origem.chave === 'pauta_reuniao')))
 }
 export function DocumentoAnterior({ v, modelo, contexto, identidade, documento, restrito, aplicar }: Props) {
   const [selecao, escolher] = useState<BuscaAtaOpcao | 'limpar' | null>(null)
@@ -39,7 +42,7 @@ export function DocumentoAnterior({ v, modelo, contexto, identidade, documento, 
   const salvos = v.conteudo.valores ?? {}
   const novos = previa.data?.valores ?? {}
   const afetados = [...new Set([...Object.keys(novos), ...Object.keys(salvos).filter(k => salvos[k].origem.tipo === 'documento_anterior')])]
-  const temAjuste = afetados.some(k => salvos[k]?.ajustado_manualmente)
+  const temAjuste = afetados.some(k => temAjusteDeOrigem(salvos[k]) || salvos[k]?.ajustado_manualmente)
   const pronto = selecao === 'limpar' || (!!previa.data && !previa.isFetching && !previa.error)
   if (ata && !reuniao) return <p>Selecione a reunião para consultar suas convocações expedidas.</p>
   return <section className="space-y-2">
@@ -58,7 +61,7 @@ export function DocumentoAnterior({ v, modelo, contexto, identidade, documento, 
       {id && previa.error && <p role="alert">{previa.error.message}</p>}
       {pronto && afetados.length > 0 && <table className="record-table"><thead><tr><th>Campo</th><th>Valor atual</th><th>Após a alteração</th></tr></thead>
         <tbody>{afetados.map(k => <tr key={k}><th>{modelo.configuracao.definicoes?.[k]?.nome}</th>
-          <td className="whitespace-pre-line">{exibir(salvos[k])}{salvos[k]?.ajustado_manualmente && <small className="block">Editado manualmente</small>}</td>
+          <td className="whitespace-pre-line">{exibir(salvos[k])}{(temAjusteDeOrigem(salvos[k]) || salvos[k]?.ajustado_manualmente) && <small className="block">{salvos[k]?.ajustado_manualmente ? 'Editado manualmente' : 'Seleção de itens ajustada'}</small>}</td>
           <td className="whitespace-pre-line">{exibir(novos[k])}</td></tr>)}</tbody></table>}
       {temAjuste && pronto && <p>Ao confirmar, os valores editados acima serão substituídos.</p>}
       <div className="flex justify-end gap-2"><Button type="button" variant="outline" onClick={() => escolher(null)}>Cancelar</Button>

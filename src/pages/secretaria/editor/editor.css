@@ -89,6 +89,7 @@
 [data-editor] hr.separador{width:100%;margin:0 0 .16cm;border:0;border-top:1px solid #797680}
 [data-editor] .assinaturas{font-style:italic;text-align:center}
 
+.em-edicao [data-campo][role="button"]:focus-visible {outline:2px solid var(--color-primary);outline-offset:2px}
 .em-edicao .campo-com-origem {background:#e0f1ed;color:#184c42;border-bottom:1px dotted currentColor}
 .em-edicao .campo-com-origem::after {content:attr(data-procedencia);display:inline-block;font:600 .65rem/1.3 sans-serif;background:#c6e5de;border-radius:.2rem;margin-inline:.2rem;padding:.05rem .25rem;vertical-align:middle}
 @media print {

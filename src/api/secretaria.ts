@@ -1,5 +1,5 @@
 import type { ReatribuicaoAtos } from './referencias-ata'
-import type { CampoIgreja, DefinicaoCampo, OrigemLocal, ReferenciaCampo, Valores } from './campos'
+import type { CampoIgreja, DefinicaoCampo, ItemCampo, OrigemLocal, ReferenciaCampo, Valores } from './campos'
 import type { EstiloTrecho, PaginaTexto, Regiao } from './pagina'
 import type { PaginaSelecao } from './referencias-ata'
 import type { AssinaturaEletronica } from './assinaturas'
@@ -23,7 +23,10 @@ export interface ImpressaoDocumental { regra: 1; sha256: string }
 export interface ConferenciaDecisao { sha256: string; partes: { signatarios: string; anexos: string; livro: string } }
 export interface PreviaDecisao { conferencia: ConferenciaDecisao; numero: string; pdf: string; anexos: { nome: string; sha256: string }[] }
 export type ExigenciaCampo = 'opcional' | 'documento' | 'no_texto'
+export type OperacaoLista = 'editar_itens' | 'ajustar_redacao' | 'selecionar_itens' | 'classificar_comparecentes' | 'editar_destinatarios' | 'editar_deliberacoes'
 export interface DescritorCampo {
+  operacoes_lista?: OperacaoLista[]
+  itens_disponiveis?: { chave: string | number; valor: ItemCampo }[]
   escopo: UsoCampoModelo['escopo']
   fonte: 'manual' | 'sistema' | 'comparecimento' | 'documento_anterior' | 'codigo'
   redacao: boolean
@@ -43,6 +46,8 @@ export interface OpcoesDestinatarios {
   orgaos: { id: string; nome: string }[]
 }
 export interface PreviaFontes {
+  pauta_resolucoes?: { campo_id: string; itens: { id: string; ordem: number; descricao: string }[] } | null
+  alteracoes_listas?: Record<string, { incluidos: string[]; alterados: string[]; removidos_selecionados: string[] }>
   descritores: DescritoresCampos
   comparecimento?: ComparecimentoAta
   destino_pendencia?: string
@@ -69,6 +74,8 @@ export interface ListaComparecentes { id: string; nome: string }
 export const listaGeral: ListaComparecentes = { id: 'geral', nome: 'Lista geral de comparecentes' }
 export interface ComparecimentoAta { automatico: boolean; listas: Record<string, string[]>; nomes?: Record<string, string> }
 export interface ConfiguracaoModelo {
+  campo_pauta_resolucoes?: string
+  campos_pauta?: string[]
   listas_comparecentes?: ListaComparecentes[]
   origem_visual?: { aplicacao_id: string; versao_id: string; nome?: string; numero?: number }
   assinaturas_reuniao?: 'CARGOS' | 'MESA' | 'PRESENTES'
@@ -180,6 +187,7 @@ export const rotulosApuracao = {
 } as const
 export type ResultadoResolucao = keyof typeof resultadosResolucao
 export interface ResolucaoInput {
+  id?: string
   referencia_texto_id?: string
   item_pauta_id?: string | null
   ordem: number; assunto: string; texto_proposta: string | null; texto_deliberado: string | null
@@ -239,7 +247,7 @@ export interface DocumentoVersao extends Omit<VersaoInput, 'resolucoes' | 'model
   id: string; numero: number; revisao_conteudo: number; congelado_em: string | null; retifica_versao_id: string | null; modelo: ModeloVersao | null
   modelo_versao_id: string | null; numero_original?: string | null; folhas_legadas?: string | null
   evidencias?: { fuso_iana: string; via_final: boolean; manifesto: boolean; digitalizacao: boolean; assinaturas_eletronicas?: AssinaturaEletronica[] }
-  fonte_congelada: { resolucoes_somente_deliberado?: boolean; fuso_iana?: string; titulo_modelo?: string; revisao_transcricao?: { versao_anterior_id: string; revisada_em: string; operador: string }; impressao?: ImpressaoDocumental; reuniao?: ReuniaoSecretaria | null; igreja?: { nome: string }; contexto: { nome: string }; numero: string | null; registro_livro?: Pick<RegistroLivro, 'ordem' | 'posicao_inicio' | 'posicao_fim' | 'numero_visivel_inicio'> & { numero_livro: number; serie_livro: string }; arrolados?: { pessoa_id: string; retrato: { nome: string; titulo_institucional?: string; cargo: { nome: string } | null; cargos?: { id: string; nome: string }[] } }[]; legado?: { autoridade: string; evidencia: string; conferido_em: string; operador: string; arquivo_id: string; sha256: string; reuniao: ReuniaoLegada } } | null
+  fonte_congelada: { pauta_resolucoes?: PreviaFontes['pauta_resolucoes']; resolucoes_somente_deliberado?: boolean; fuso_iana?: string; titulo_modelo?: string; revisao_transcricao?: { versao_anterior_id: string; revisada_em: string; operador: string }; impressao?: ImpressaoDocumental; reuniao?: ReuniaoSecretaria | null; igreja?: { nome: string }; contexto: { nome: string }; numero: string | null; registro_livro?: Pick<RegistroLivro, 'ordem' | 'posicao_inicio' | 'posicao_fim' | 'numero_visivel_inicio'> & { numero_livro: number; serie_livro: string }; arrolados?: { pessoa_id: string; retrato: { nome: string; titulo_institucional?: string; cargo: { nome: string } | null; cargos?: { id: string; nome: string }[] } }[]; legado?: { autoridade: string; evidencia: string; conferido_em: string; operador: string; arquivo_id: string; sha256: string; reuniao: ReuniaoLegada } } | null
   arrolados: (Arrolado & { id: string; retrato: { nome: string; titulo_institucional?: string; fundamento?: string; cargo: { nome: string } | null; cargos?: { id: string; nome: string }[] } })[]
   anexos: { arquivo_id: string; nome: string; arquivo: { sha256: string; tamanho: number } }[]
   deliberacoes: { impressao_conferida?: string | null; mesa?: { ordem: number; presidente_nome: string; secretario_nome: string } | null; resultado: string; data: string; autoridade: string; evidencia: string; revisao_conteudo: number }[]

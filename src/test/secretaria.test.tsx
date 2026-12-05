@@ -1,4 +1,8 @@
 vi.mock('../hooks/use-navegacao', () => ({ useNavegacao: () => ({ data: { permissoes: {secretaria:['view'], 'campos-secretaria':['view','create','edit'], 'locais-reuniao':['view','create','edit','delete'], 'vinculos-documentais':['view','edit'], pessoas:['view']} }, isPending: false }) }))
+import { useState } from 'react'
+import type { ValorCampo } from '../api/campos'
+import { DialogoItensCampo } from '../pages/secretaria/DialogoItensCampo'
+import { EntradaCampo } from '../pages/secretaria/ValoresCampos'
 import { novaPagina } from '../api/pagina'
 import EditorSecretariaPage from '../pages/secretaria/editor/EditorSecretariaPage'
 import { createMemoryRouter, RouterProvider } from 'react-router'
@@ -751,6 +755,101 @@ describe('E04: interface da secretaria', () => {
     montar(Perfil.COMUM, '/acervo/ctx/editor/documentos/novo')
     fireEvent.change(await screen.findByLabelText('Modelo e versão'), { target: { value: versao.id } })
     await screen.findByRole('textbox', { name: 'Pauta', description: 'A receber de Edital de convocação · Vínculo opcional em aberto' })
+  })
+  it('mantém a identidade de itens recebidos ao remover, reordenar, alterar a redação e acrescentar outro', () => {
+    const alterar = vi.fn()
+    const campo = { nome: 'Assuntos', tipo: 'texto', origem: 'manual', multiplo: true } as const
+    function ListaRecebida() {
+      const [valor, definir] = useState<ValorCampo>({ ...campo, origem: { tipo: 'documento_anterior', versao_id: 'edital', campo_id: 'pauta' },
+        valor: ['Duplicado', 'Segundo', 'Duplicado'], ajustado_manualmente: false, lista: { chaves: [0, 1, 2] } })
+      return <EntradaCampo id="campo" campo={campo} valor={valor} exigencia="opcional" pendente={false} ajustarTexto
+        alterar={novo => { definir(novo); alterar(novo) }}/>
+    }
+    render(<ListaRecebida/>)
+    fireEvent.click(screen.getAllByRole('button', { name: 'Remover' })[1])
+    fireEvent.click(screen.getByRole('button', { name: 'Subir item 2' }))
+    expect(alterar).toHaveBeenLastCalledWith(expect.objectContaining({ ajustado_manualmente: false, lista: { chaves: [0, 1, 2], selecao: [2, 0] } }))
+    fireEvent.change(screen.getByRole('textbox', { name: 'Assuntos · item 1' }), { target: { value: 'Revisado' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Adicionar item' }))
+    expect(alterar).toHaveBeenLastCalledWith(expect.objectContaining({ valor: ['Revisado', 'Duplicado', ''], ajustado_manualmente: true,
+      lista: { chaves: [0, 1, 2], selecao: [2, 0, expect.stringMatching(/^local:/)], editados: [2] } }))
+  })
+  it('identifica a resolução afetada ao retirar o assunto e libera a seleção ao recolocá-lo', () => {
+    const itens = [{ chave: 'a', valor: 'Abertura' }, { chave: 'b', valor: 'Eleição' }]
+    const origem = { tipo: 'sistema', chave: 'pauta_reuniao', registro_id: 'reuniao' } as const
+    const descritor: PreviaFontes['descritores'][string] = { escopo: 'biblioteca', fonte: 'sistema', procedencia: 'sistema', acao: 'consultar',
+      origem, preenchido: true, redacao: false, exigencia: 'opcional', no_texto: true, obrigatorio: false,
+      operacoes_lista: ['selecionar_itens'], itens_disponiveis: itens }
+    const valor: ValorCampo = { tipo: 'texto', multiplo: true, origem, ajustado_manualmente: false, lista: { chaves: ['a', 'b'] }, valor: itens.map(i => i.valor) }
+    const aplicar = vi.fn()
+    render(<DialogoItensCampo campo={{ tipo: 'texto', nome: 'Pauta', multiplo: true, origem: 'pauta_reuniao' }}
+      edicao={{ id: 'pauta', descritor, valor, devolverFoco: vi.fn() }} atual={descritor} indisponivel={false}
+      vinculos={[{ chave: 'b', descricao: 'Resolução 1 · Eleição' }]} aplicar={aplicar} fechar={vi.fn()}/>)
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Incluir Eleição' }))
+    expect(screen.getByRole('alert').textContent).toContain('Resolução 1 · Eleição')
+    expect(screen.getByRole('button', { name: 'Aplicar' })).toHaveProperty('disabled', true)
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Incluir Eleição' }))
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Incluir Abertura' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Aplicar' }))
+    expect(aplicar).toHaveBeenCalledWith(expect.objectContaining({ valor: ['Eleição'], lista: expect.objectContaining({ selecao: ['b'] }) }))
+  })
+  it('permite conferir uma ocorrência sem identidade antes de associá-la à pauta da reunião', () => {
+    const origem = { tipo: 'documento_anterior', reuniao_pauta_id: 'reuniao', versao_id: 'convite', campo_id: 'itens' } as const
+    const valor: ValorCampo = { tipo: 'texto', multiplo: true, origem, ajustado_manualmente: false,
+      lista: { chaves: [0, 1] }, valor: ['Orçamento', 'Orçamento'] }
+    const descritor: PreviaFontes['descritores'][string] = { escopo: 'biblioteca', fonte: 'documento_anterior', procedencia: 'recebido',
+      acao: 'consultar', origem, preenchido: true, redacao: false, exigencia: 'opcional', no_texto: true, obrigatorio: false,
+      operacoes_lista: ['selecionar_itens'], itens_disponiveis: [0, 1].map(chave => ({ chave, valor: 'Orçamento' })) }
+    const aplicar = vi.fn()
+    render(<DialogoItensCampo campo={{ tipo: 'texto', nome: 'Assuntos', multiplo: true, origem: 'manual' }}
+      edicao={{ id: 'campo', descritor, valor, devolverFoco: vi.fn() }} atual={descritor} indisponivel={false}
+      pautaParaAssociar={[{ id: 'b', descricao: 'Orçamento', ordem: 2 }]} aplicar={aplicar} fechar={vi.fn()}/>)
+    const seletores = screen.getAllByRole('combobox', { name: /Associar à pauta/ })
+    fireEvent.change(seletores[1], { target: { value: 'b' } })
+    expect(within(seletores[0]).getByRole('option', { name: '2. Orçamento' })).toHaveProperty('disabled', true)
+    fireEvent.click(screen.getByRole('button', { name: 'Aplicar' }))
+    expect(aplicar).toHaveBeenCalledWith(expect.objectContaining({ lista: expect.objectContaining({
+      vinculos_pauta: [{ ocorrencia: 1, item_id: 'b' }] }) }))
+  })
+  it('edita a mesma lista tipada pela tag e pelo painel e só grava ao salvar o documento', async () => {
+    const d = documento(), v = d.versoes[0]
+    const campo = { nome: 'Votos', tipo: 'sim_nao', multiplo: true, origem: 'manual' } as const
+    const origem = { tipo: 'documento_anterior', versao_id: 'edital', campo_id: 'votacao' } as const
+    const pagina = novaPagina()
+    pagina.corpo = [{ tipo: 'paragrafo', alinhamento: 'esquerda', trechos: [{ tipo: 'campo', campo_id: 'votos', apresentacao: 'lista_numerada' }] }]
+    v.modelo = { ...modelo.versoes[0], configuracao: { ...modelo.versoes[0].configuracao, definicoes: { votos: campo }, composicao_padrao: pagina } }
+    v.motivador_id = origem.versao_id
+    v.conteudo.composicao = pagina
+    v.conteudo.antecedente = { versao_id: origem.versao_id, identificacao: 'Edital' }
+    const votos = [false, true, false]
+    v.conteudo.valores = { votos: { tipo: campo.tipo, multiplo: true, valor: votos, origem, ajustado_manualmente: false, lista: { chaves: [0, 1, 2] } } }
+    vi.mocked(secretariaApi.modelos).mockResolvedValue([{ ...modelo, versoes: [v.modelo] }])
+    vi.mocked(secretariaApi.documento).mockResolvedValue(d)
+    vi.mocked(secretariaApi.previaFontes).mockImplementation(async (_, versao) => ({
+      ...respostaFontes(versao), descritores: { votos: { escopo: 'biblioteca', fonte: 'documento_anterior', acao: 'ajustar', procedencia: 'recebido',
+        origem, preenchido: true, redacao: false, exigencia: 'opcional', no_texto: true, obrigatorio: false, operacoes_lista: ['selecionar_itens', 'ajustar_redacao'],
+        itens_disponiveis: votos.map((valor, chave) => ({ chave, valor })) } },
+    }))
+    const salvar = vi.spyOn(secretariaApi, 'editarDocumento').mockResolvedValue({ id: 'doc', revisao: 2 })
+    montar(Perfil.COMUM, '/acervo/ctx/editor/documentos/doc')
+    const peloPainel = await screen.findByRole('button', { name: 'Editar itens de Votos' })
+    const tag = () => screen.getByRole('button', { name: /^Votos ·/ })
+    fireEvent.click(tag())
+    fireEvent.click(screen.getAllByRole('checkbox', { name: 'Incluir Não' })[0])
+    fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }))
+    expect(tag().textContent).toBe('1. Não\n2. Sim\n3. Não')
+    fireEvent.click(peloPainel)
+    fireEvent.click(screen.getAllByRole('checkbox', { name: 'Incluir Não' })[0])
+    fireEvent.click(screen.getByRole('button', { name: 'Subir item 2' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Aplicar' }))
+    await waitFor(() => expect(tag().textContent).toBe('1. Não\n2. Sim'))
+    expect(salvar).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'Salvar documento' }))
+    await waitFor(() => expect(salvar).toHaveBeenCalledWith('doc', expect.objectContaining({
+      versao: expect.objectContaining({ conteudo: expect.objectContaining({ valores: { votos: expect.objectContaining({
+        valor: [false, true], lista: expect.objectContaining({ selecao: [2, 1] }),
+      }) } }) }),
+    })))
   })
   it('distingue na folha e no painel a pauta local e a recepcionada, e mostra apenas os valores na prévia', async () => {
     const d = documento(), v = d.versoes[0]

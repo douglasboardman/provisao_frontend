@@ -37,7 +37,7 @@ import './editor.css'
 
 export type InsercaoResolucao = (r: ResolucaoInput) => void
 
-interface Props { aoSalvar?: () => void; revisaoRegioes?: number; corpoDemonstrativo?: boolean; dadosLeitura?: DadosLeitura; enviarImagem?: EnviarImagem; procedencias?: Procedencias; mostrarEstadoLocal?: boolean; imagemUrl?: (id: string) => string | undefined; acoesDocumento?: React.ReactNode; margensConcilio?: boolean; modelo?: boolean; definicoes?: Record<string, DefinicaoCampo>; valores?: Valores; editarValor?: (id: string) => void; valor: PaginaTexto; alterar?: (p: PaginaTexto, novaResolucao?: ResolucaoInput) => void
+interface Props { aoSalvar?: () => void; revisaoRegioes?: number; corpoDemonstrativo?: boolean; dadosLeitura?: DadosLeitura; enviarImagem?: EnviarImagem; procedencias?: Procedencias; mostrarEstadoLocal?: boolean; imagemUrl?: (id: string) => string | undefined; acoesDocumento?: React.ReactNode; margensConcilio?: boolean; modelo?: boolean; definicoes?: Record<string, DefinicaoCampo>; valores?: Valores; editarValor?: (id: string, devolverFoco: () => void) => void; valor: PaginaTexto; alterar?: (p: PaginaTexto, novaResolucao?: ResolucaoInput) => void
   camposModelo?: CamposDoModelo
   resolucoes?: { registros: ResolucaoInput[]; pauta?: ItemPautaResolucao[]; pessoas: PessoaResolucao[]; inserir?: React.Ref<InsercaoResolucao>; editar: (r: ResolucaoInput) => void }
 }
@@ -316,6 +316,18 @@ function PaginaInterativa({ aoSalvar, revisaoRegioes = 0, corpoDemonstrativo = f
       const origemClipboard = crypto.randomUUID()
       const serializador = DOMSerializer.fromSchema(schemaTexto)
       const idsColados = new Set<string>()
+      function acionarCampo(v: EditorView, el: HTMLElement) {
+        const id = el.dataset.campo
+        if (!podeEditar || !id || !ultimo.current.editarValor) return false
+        const pos = v.posAtDOM(el, 0)
+        ultimo.current.editarValor(id, () => {
+          if (v.isDestroyed) return
+          const tag = el.isConnected ? el : v.nodeDOM(pos)
+          if (tag instanceof HTMLElement && tag.dataset.campo === id) tag.focus()
+          else v.focus()
+        })
+        return true
+      }
       const view: EditorView = new EditorView(host, {
         clipboardSerializer: new DOMSerializer({ ...serializador.nodes, referenciaResolucao: n =>
           ['span', { 'data-resolucao': n.attrs.id, 'data-editor-origem': origemClipboard }, n.attrs.rotulo] }, serializador.marks),
@@ -336,10 +348,14 @@ function PaginaInterativa({ aoSalvar, revisaoRegioes = 0, corpoDemonstrativo = f
         nodeViews: { imagemAncorada: n => vistaImagem(n.attrs.imagem, n.attrs.src, host, editavel) },
         state: EditorState.create({ doc: carregar(ultimo.current.valor[r], ultimo.current.definicoes, ultimo.current.valores, !editavel, { imagemUrl: ultimo.current.imagemUrl, resolucoes: ultimo.current.rotulosResolucoes, procedencias: ultimo.current.procedencias }), plugins: [
           new Plugin({ props: { decorations(state) {
-            if (!editavel || !ultimo.current.procedencias) return null
+            if (!podeEditar) return null
             const decoracoes: Decoration[] = []
             state.doc.descendants((node, pos) => {
-              if (node.type !== schemaTexto.nodes.campo || node.attrs.manual) return
+              if (node.type !== schemaTexto.nodes.campo) return
+              if (ultimo.current.editarValor) decoracoes.push(Decoration.node(pos, pos + node.nodeSize, {
+                role: 'button', tabindex: '0', 'aria-label': ultimo.current.definicoes?.[node.attrs.campo_id]?.nome ?? node.attrs.rotulo,
+              }))
+              if (node.attrs.manual) return
               const origem = ultimo.current.procedencias?.[node.attrs.campo_id]
               if (origem) decoracoes.push(Decoration.node(pos, pos + node.nodeSize, {
                 class: 'campo-com-origem', 'data-procedencia': origem.selo, title: origem.detalhe,
@@ -377,6 +393,7 @@ function PaginaInterativa({ aoSalvar, revisaoRegioes = 0, corpoDemonstrativo = f
             return true
           }
           const alvo = e.target instanceof HTMLElement ? e.target : undefined
+          if (!e.isComposing && (e.key === 'Enter' || e.key === ' ') && alvo?.dataset.campo && acionarCampo(v, alvo)) return true
           if (editavel && ofereceNotas && (e.key === 'Backspace' || e.key === 'Delete')) {
             const sel = v.state.selection
             const antes = e.key === 'Backspace'
@@ -409,7 +426,7 @@ function PaginaInterativa({ aoSalvar, revisaoRegioes = 0, corpoDemonstrativo = f
           if (editavel && n.type === schemaTexto.nodes.referenciaResolucao) return editarResolucao(v, pos, n.attrs.id)
           if (editavel && ofereceNotas && n.type === schemaTexto.nodes.nota) return editarEntrada(v, pos, n.attrs.id)
           if (n.type !== schemaTexto.nodes.campo) return false
-          if (ultimo.current.editarValor) { ultimo.current.editarValor(n.attrs.campo_id); return true }
+          if (ultimo.current.editarValor) return false
           return comandos.current.abrirCampo(v, pos, pos + n.nodeSize, referenciaDoCampo(n))
         },
         handleDOMEvents: {
@@ -419,6 +436,8 @@ function PaginaInterativa({ aoSalvar, revisaoRegioes = 0, corpoDemonstrativo = f
           cut: (_v, e) => { if (protegido) { e.preventDefault(); return true }; return false },
           drop: (_v, e) => { if (protegido) { e.preventDefault(); return true }; return false },
           click: (v, e) => {
+            const campo = e.target instanceof Element ? e.target.closest<HTMLElement>('[data-campo]') : null
+            if (campo && acionarCampo(v, campo)) { e.preventDefault(); return true }
             const el = e.target instanceof Element ? e.target.closest<HTMLElement>('[data-ocorrencia]') : null
             if (!el || !editavel || !ultimo.current.enviarImagem) return false
             const pos = v.posAtDOM(el.parentNode!, Array.prototype.indexOf.call(el.parentNode!.childNodes, el))
