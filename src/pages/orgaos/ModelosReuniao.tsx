@@ -19,7 +19,7 @@ const regras = [
 const conjunta = 'Integrantes de vários órgãos/unidades'
 const opcoesGerais = {
   tipo: ['Ordinária', 'Extraordinária'],
-  natureza: ['Eclesiástica', 'Administrativa', 'Eleitoral', 'Judicial', 'Mista'],
+  natureza: ['Eclesiástica', 'Administrativa', 'Eleitoral', 'Disciplinar', 'Mista'],
   periodicidade: ['Conforme a necessidade', 'Semanal', 'Mensal', 'Trimestral', 'Semestral', 'Anual'],
   referencia: [
     'Membros comungantes',
@@ -102,8 +102,8 @@ function Formulario({
     : inicial))
   const opcoes = conselho ? {
     ...opcoesGerais,
-    tipo: ['Regular ou Periódica', 'Especial'],
-    natureza: config.tipo === 'Especial' ? ['Judicial'] : ['Eclesiástica/Administrativa', 'Eleitoral', 'Mista'],
+    tipo: ['Regular ou Periódica', 'Excepcional'],
+    natureza: config.tipo === 'Excepcional' ? ['Disciplinar'] : ['Eclesiástica/Administrativa', 'Eleitoral', 'Mista'],
   } : opcoesGerais
   const orgaos = useQuery({
     queryKey: ['secretaria', 'orgaos-configuracao', identidade],
@@ -112,7 +112,7 @@ function Formulario({
   })
   const mudar = <K extends keyof ConfigModeloReuniao>(k: K, v: ConfigModeloReuniao[K]) =>
     set((c) => ({ ...c, [k]: v,
-      ...(conselho && k === 'tipo' && { natureza: v === 'Especial' ? 'Judicial' : 'Eclesiástica/Administrativa' }),
+      ...(conselho && k === 'tipo' && { natureza: v === 'Excepcional' ? 'Disciplinar' : 'Eclesiástica/Administrativa' }),
       ...(k === 'referencia' && v !== conjunta && { orgaos_participantes: [] }) }))
   const salvar = useComando<{ finalidade: string; configuracao: ConfigModeloReuniao }>(
     (v) => secretariaApi.salvarModeloReuniao(contexto, { ...v, id: modelo?.id, revisao: modelo?.revisao }),

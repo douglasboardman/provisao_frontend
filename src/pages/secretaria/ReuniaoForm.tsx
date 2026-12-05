@@ -50,7 +50,7 @@ export function ReuniaoForm({ contexto, reuniao, pessoas, pronto, gerarEdital }:
     const tipo = modelo?.configuracao.tipo
     let modalidade = reuniao?.modalidade ?? v.modalidade
     if (modelo && id !== reuniao?.dados.modelo_reuniao_id) {
-      if (contexto.orgao?.tipo === 'CONSELHO') modalidade = tipo === 'Especial' ? 'ESPECIAL' : 'REGULAR'
+      if (contexto.orgao?.tipo === 'CONSELHO') modalidade = tipo === 'Excepcional' ? 'EXCEPCIONAL' : 'REGULAR'
       else if (contexto.tipo === 'ASSEMBLEIA_GERAL') modalidade = tipo === 'Ordinária' ? 'AGO' : 'AGE'
       else modalidade = tipo === 'Ordinária' ? 'ORDINARIA' : 'EXTRAORDINARIA'
     }

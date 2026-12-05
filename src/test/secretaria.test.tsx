@@ -472,7 +472,7 @@ describe('E04: interface da secretaria', () => {
     const junta: ContextoSecretaria = { ...conselho, id: 'junta', orgao_id: 'orgao-junta', nome: 'Junta Diaconal', orgao: { tipo: 'JUNTA', constituicao: 'OFICIAL' } }
     vi.mocked(secretariaApi.contextos).mockResolvedValue([contexto, conselho, junta])
     vi.spyOn(secretariaApi,'modelosReuniao').mockImplementation(async id=>[{id:id+'-modelo',revisao:1,finalidade:id==='conselho'?'Tribunal eclesiástico':'Ordinária da junta',configuracao:{
-      tipo:id==='conselho'?'Especial':'Ordinária',natureza:id==='conselho'?'Judicial':'Administrativa',obrigatoria:true,periodicidade:'Trimestral',referencia:'Integrantes do órgão/unidade',
+      tipo:id==='conselho'?'Excepcional':'Ordinária',natureza:id==='conselho'?'Disciplinar':'Administrativa',obrigatoria:true,periodicidade:'Trimestral',referencia:'Integrantes do órgão/unidade',
       orgaos_participantes:[],primeira:'Maioria absoluta',segunda:'Não prevista',colegiado:'Colegiado',fundamentacao:'Regimento',observacao:'',
       antecedencia_dias:null,intervalo_minutos:null,minimo_anual:null}}])
     vi.spyOn(secretariaApi, 'locais').mockResolvedValue([{ id: 'templo', descritivo: 'Templo', endereco_extenso: 'Rua Central, 100' }] as Awaited<ReturnType<typeof secretariaApi.locais>>)
@@ -483,7 +483,7 @@ describe('E04: interface da secretaria', () => {
       fireEvent.click(within(card).getByRole('button', { name: 'Consultar' }))
       fireEvent.click(await screen.findByRole('button', { name: 'Reuniões' }))
       fireEvent.click(await screen.findByRole('button', { name: 'Nova reunião' }))
-      await screen.findByRole('option',{name:id==='conselho'?'Tribunal eclesiástico · Especial':'Ordinária da junta · Ordinária'})
+      await screen.findByRole('option',{name:id==='conselho'?'Tribunal eclesiástico · Excepcional':'Ordinária da junta · Ordinária'})
       fireEvent.change(screen.getByLabelText('Modelo de reunião'),{target:{value:id+'-modelo'}})
       if (id === 'conselho') fireEvent.click(screen.getByRole('button', { name: 'Todos os órgãos' }))
     }
