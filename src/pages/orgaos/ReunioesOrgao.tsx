@@ -7,8 +7,8 @@ import { ICONES } from '../../lib/icones'
 import { ReunioesContexto } from '../secretaria/ReunioesContexto'
 import { ModelosReuniao } from './ModelosReuniao'
 
-export function ReunioesOrgao({ orgao, nome, contextoId, identidade, administrar }: {
-  orgao: string; nome: string; contextoId: string; identidade: string; administrar: boolean
+export function ReunioesOrgao({ orgao, nome, contextoId, identidade, administrar, conselho }: {
+  orgao: string; nome: string; contextoId: string; identidade: string; administrar: boolean; conselho: boolean
 }) {
   const [modelosAbertos, abrirModelos] = useState(false)
   const botaoModelos = useRef<HTMLButtonElement>(null)
@@ -31,7 +31,7 @@ export function ReunioesOrgao({ orgao, nome, contextoId, identidade, administrar
         <DialogContent className="min-w-0 max-w-4xl p-4 sm:p-6" onCloseAutoFocus={evento => { evento.preventDefault(); botaoModelos.current?.focus() }}>
           <DialogHeader className="pr-6"><DialogTitle>Modelos de reunião · {nome}</DialogTitle>
             <DialogDescription>{administrar ? 'Configure as finalidades, a periodicidade e os critérios de quórum.' : 'Consulte as finalidades, a periodicidade e os critérios de quórum. A edição é reservada à administração.'}</DialogDescription></DialogHeader>
-          <ModelosReuniao contexto={contextoId} orgao={orgao} identidade={identidade} editar={administrar}/>
+          <ModelosReuniao conselho={conselho} contexto={contextoId} orgao={orgao} identidade={identidade} editar={administrar}/>
         </DialogContent>
       </Dialog>}
   </section>

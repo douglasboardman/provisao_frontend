@@ -47,15 +47,23 @@ export function ReuniaoForm({ contexto, reuniao, pessoas, pronto, gerarEdital }:
   const config = (v.modelo_reuniao_id===reuniao?.dados.modelo_reuniao_id ? reuniao?.dados.modelo_reuniao?.configuracao : undefined) ?? modelos.data?.find(m=>m.id===v.modelo_reuniao_id)?.configuracao
   function selecionarModelo(id:string) {
     const modelo=modelos.data?.find(m=>m.id===id)
-    const ordinaria=modelo?.configuracao.tipo==='Ordinária'
+    const tipo = modelo?.configuracao.tipo
+    let modalidade = reuniao?.modalidade ?? v.modalidade
+    if (modelo && id !== reuniao?.dados.modelo_reuniao_id) {
+      if (contexto.orgao?.tipo === 'CONSELHO') modalidade = tipo === 'Especial' ? 'ESPECIAL' : 'REGULAR'
+      else if (contexto.tipo === 'ASSEMBLEIA_GERAL') modalidade = tipo === 'Ordinária' ? 'AGO' : 'AGE'
+      else modalidade = tipo === 'Ordinária' ? 'ORDINARIA' : 'EXTRAORDINARIA'
+    }
     set(s=>({...s,modelo_reuniao_id:id || undefined,convocacao:'Primeira',primeira_reuniao_id:null,
-      modalidade:!id ? reuniao?.modalidade ?? s.modalidade : contexto.tipo==='ASSEMBLEIA_GERAL' ? (ordinaria?'AGO':'AGE') : (ordinaria?'ORDINARIA':'EXTRAORDINARIA'),
+      modalidade,
       formato:s.formato??'Presencial',carater:s.carater??'Regular'}))
   }
   const agendamento = <div className="space-y-4">
     <div className="grid gap-4 md:grid-cols-2">{modelos.isError && <p role="alert">Falha ao carregar os modelos. <button type="button" onClick={()=>void modelos.refetch()}>Tentar novamente</button></p>}
       <Escolha label="Modelo de reunião" value={v.modelo_reuniao_id ?? ''} required={!reuniao || !!reuniao.dados.modelo_reuniao_id} onChange={selecionarModelo}>
         <option value="">{reuniao && !reuniao.dados.modelo_reuniao_id ? nomeModalidade(contexto,reuniao.modalidade)+' (registro anterior)' : 'Selecione o modelo'}</option>
+        {reuniao?.dados.modelo_reuniao_id && !modelos.data?.some(m => m.id === reuniao.dados.modelo_reuniao_id) &&
+          <option value={reuniao.dados.modelo_reuniao_id}>{reuniao.dados.modelo_reuniao?.finalidade ?? nomeModalidade(contexto, reuniao.modalidade)} (registro anterior)</option>}
         {modelos.data?.map(m=><option key={m.id} value={m.id}>{m.finalidade} · {m.configuracao.tipo}</option>)}
       </Escolha>
       <Escolha label="Modalidade" value={v.formato??''} required={!!v.modelo_reuniao_id} onChange={s=>editar('formato',s as DadosReuniao['formato'])}><option value="">Selecione</option>{['Presencial','Virtual','Híbrida'].map(s=><option key={s}>{s}</option>)}</Escolha>

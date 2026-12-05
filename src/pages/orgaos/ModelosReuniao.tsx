@@ -17,7 +17,7 @@ const regras = [
   'Pendente',
 ]
 const conjunta = 'Integrantes de vários órgãos/unidades'
-const opcoes = {
+const opcoesGerais = {
   tipo: ['Ordinária', 'Extraordinária'],
   natureza: ['Eclesiástica', 'Administrativa', 'Eleitoral', 'Judicial', 'Mista'],
   periodicidade: ['Conforme a necessidade', 'Semanal', 'Mensal', 'Trimestral', 'Semestral', 'Anual'],
@@ -54,7 +54,7 @@ const inicial: ConfigModeloReuniao = {
   fundamentacao: '',
   observacao: '',
 }
-type Props = { contexto: string; orgao: string; identidade: string; editar: boolean }
+type Props = { conselho: boolean; contexto: string; orgao: string; identidade: string; editar: boolean }
 
 export function ModelosReuniao(props: Props) {
   const { contexto, identidade, editar } = props
@@ -89,6 +89,7 @@ export function ModelosReuniao(props: Props) {
 
 function Formulario({
   contexto,
+  conselho,
   orgao,
   identidade,
   editar,
@@ -96,14 +97,23 @@ function Formulario({
   concluir,
 }: Props & { modelo?: ModeloReuniao; concluir: (id: string) => void }) {
   const [nome, definirNome] = useState(modelo?.finalidade ?? '')
-  const [config, set] = useState(modelo?.configuracao ?? inicial)
+  const [config, set] = useState(modelo?.configuracao ?? (conselho
+    ? { ...inicial, tipo: 'Regular ou Periódica', natureza: 'Eclesiástica/Administrativa' }
+    : inicial))
+  const opcoes = conselho ? {
+    ...opcoesGerais,
+    tipo: ['Regular ou Periódica', 'Especial'],
+    natureza: config.tipo === 'Especial' ? ['Judicial'] : ['Eclesiástica/Administrativa', 'Eleitoral', 'Mista'],
+  } : opcoesGerais
   const orgaos = useQuery({
     queryKey: ['secretaria', 'orgaos-configuracao', identidade],
     queryFn: secretariaApi.opcoesOrgaos,
     enabled: editar && config.referencia === conjunta,
   })
   const mudar = <K extends keyof ConfigModeloReuniao>(k: K, v: ConfigModeloReuniao[K]) =>
-    set((c) => ({ ...c, [k]: v, ...(k === 'referencia' && v !== conjunta && { orgaos_participantes: [] }) }))
+    set((c) => ({ ...c, [k]: v,
+      ...(conselho && k === 'tipo' && { natureza: v === 'Especial' ? 'Judicial' : 'Eclesiástica/Administrativa' }),
+      ...(k === 'referencia' && v !== conjunta && { orgaos_participantes: [] }) }))
   const salvar = useComando<{ finalidade: string; configuracao: ConfigModeloReuniao }>(
     (v) => secretariaApi.salvarModeloReuniao(contexto, { ...v, id: modelo?.id, revisao: modelo?.revisao }),
     (r) => concluir(r.id),

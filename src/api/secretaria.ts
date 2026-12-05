@@ -108,18 +108,21 @@ export const rotulosModalidadeReuniao = {
   ORDINARIA: 'Ordinária',
   EXTRAORDINARIA: 'Extraordinária',
   REGULAR: 'Regular',
+  ESPECIAL: 'Especial',
   AGO: 'Assembleia geral ordinária',
   AGE: 'Assembleia geral extraordinária',
 } as const
 type ModalidadeReuniao = keyof typeof rotulosModalidadeReuniao
 export function modalidadesParaContexto(contexto: ContextoSecretaria): ModalidadeReuniao[] {
   if (contexto.tipo === 'ASSEMBLEIA_GERAL') return ['AGO', 'AGE']
-  return (contexto.orgao?.tipo === 'CONSELHO' || contexto.orgao?.tipo === 'JUNTA')
+  if (contexto.orgao?.tipo === 'CONSELHO') return ['REGULAR', 'ESPECIAL', 'ORDINARIA', 'EXTRAORDINARIA']
+  return contexto.orgao?.tipo === 'JUNTA'
     ? ['ORDINARIA', 'EXTRAORDINARIA', 'REGULAR']
     : ['ORDINARIA', 'EXTRAORDINARIA']
 }
 export function nomeModalidade(contexto: ContextoSecretaria, modalidade: ModalidadeReuniao) {
-  if (modalidade === 'REGULAR' && contexto.orgao?.tipo === 'CONSELHO') return 'Reunião regular do Conselho'
+  if (modalidade === 'REGULAR' && contexto.orgao?.tipo === 'CONSELHO') return 'Reunião regular ou periódica do Conselho'
+  if (modalidade === 'ESPECIAL' && contexto.orgao?.tipo === 'CONSELHO') return 'Reunião especial do Conselho'
   if (modalidade === 'REGULAR' && contexto.orgao?.tipo === 'JUNTA') return 'Reunião regular da Junta Diaconal'
   return rotulosModalidadeReuniao[modalidade]
 }

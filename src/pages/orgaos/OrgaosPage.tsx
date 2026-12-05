@@ -240,7 +240,7 @@ export function OrgaosPage() {
             </BlocoOrgao>
             {ficha.consulta_nominal !== false && <HistoricoAtos key={`atos:${ficha.orgao.id}`} orgaoId={ficha.orgao.id} identidade={identidade} />}
           </>}
-          {secao === 'Reuniões' && (ficha.contexto_id || ficha.contexto_modelos_reuniao_id) && <ReunioesOrgao key={ficha.orgao.id} orgao={ficha.orgao.id} nome={ficha.orgao.nome} contextoId={(ficha.contexto_id ?? ficha.contexto_modelos_reuniao_id)!} identidade={identidade} administrar={perfil === Perfil.ADMINISTRADOR && ficha.orgao.ativo}/>}
+          {secao === 'Reuniões' && (ficha.contexto_id || ficha.contexto_modelos_reuniao_id) && <ReunioesOrgao conselho={ficha.orgao.tipo === 'CONSELHO'} key={ficha.orgao.id} orgao={ficha.orgao.id} nome={ficha.orgao.nome} contextoId={(ficha.contexto_id ?? ficha.contexto_modelos_reuniao_id)!} identidade={identidade} administrar={perfil === Perfil.ADMINISTRADOR && ficha.orgao.ativo}/>}
           {secao === 'Configuração e cadastro' && <div className="grid items-start gap-4 xl:grid-cols-2">
             {(ficha.versao || ficha.pode_configurar || podeManter) && <BlocoOrgao titulo="Estrutura e regras" descricao="Configuração institucional, cargos e acumulação de funções.">
               {ficha.versao && <p className="rounded-lg bg-background p-3 text-sm">Configuração {ficha.versao.numero} · {ficha.versao.fonte}</p>}
