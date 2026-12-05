@@ -713,13 +713,14 @@ describe('E04: interface da secretaria', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Arrolar pessoa' }))
     fireEvent.change(screen.getByLabelText('Papéis no documento (separados por vírgula)'), { target: { value: 'Presidente, Secretário' } })
     fireEvent.click(screen.getByLabelText('Responsável pelo documento'))
+    fireEvent.click(screen.getByLabelText('Assinatura obrigatória'))
     fireEvent.click(screen.getByLabelText('Secretário titular'))
     fireEvent.click(screen.getByLabelText('Tesoureiro'))
-    fireEvent.change(screen.getByLabelText('Fundamento do papel e da competência'), { target: { value: 'Indicação expressa' } })
+    expect(screen.queryByLabelText('Fundamento do papel e da competência')).toBeNull()
     fireEvent.focus(screen.getByLabelText('Adicionar arrolado'))
     expect(screen.queryByRole('option', { name: 'Pessoa da igreja' })).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Salvar documento' }))
-    await waitFor(() => expect(editar).toHaveBeenCalledWith('doc', expect.objectContaining({ revisao: 1, idempotencia: expect.any(String), versao: expect.objectContaining({ conteudo: expect.objectContaining({ arrolados: [{ pessoa_id: 'p', papeis: ['PRESIDENTE', 'SECRETARIO'], cargo_id: null, cargos_ids: ['cargo1', 'cargo2'], assina: false, obrigatorio: false, responsavel: true, fundamento: 'Indicação expressa' }] }) }) })))
+    await waitFor(() => expect(editar).toHaveBeenCalledWith('doc', expect.objectContaining({ revisao: 1, idempotencia: expect.any(String), versao: expect.objectContaining({ conteudo: expect.objectContaining({ arrolados: [{ pessoa_id: 'p', papeis: ['PRESIDENTE', 'SECRETARIO'], cargo_id: null, cargos_ids: ['cargo1', 'cargo2'], assina: true, obrigatorio: true, responsavel: true, fundamento: '' }] }) }) })))
   })
   it('permite preencher os destinatários quando a versão vinculada à minuta está fora da lista de modelos', async () => {
     const destinatarios = { tipo: 'texto', nome: 'Destinatários', origem: 'manual', multiplo: true } as const
