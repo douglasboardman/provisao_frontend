@@ -721,6 +721,32 @@ describe('E04: interface da secretaria', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Salvar documento' }))
     await waitFor(() => expect(editar).toHaveBeenCalledWith('doc', expect.objectContaining({ revisao: 1, idempotencia: expect.any(String), versao: expect.objectContaining({ conteudo: expect.objectContaining({ arrolados: [{ pessoa_id: 'p', papeis: ['PRESIDENTE', 'SECRETARIO'], cargo_id: null, cargos_ids: ['cargo1', 'cargo2'], assina: false, obrigatorio: false, responsavel: true, fundamento: 'Indicação expressa' }] }) }) })))
   })
+  it('permite preencher os destinatários quando a versão vinculada à minuta está fora da lista de modelos', async () => {
+    const destinatarios = { tipo: 'texto', nome: 'Destinatários', origem: 'manual', multiplo: true } as const
+    const d = documento()
+    const v = d.versoes[0]
+    v.modelo = { ...modelo.versoes[0], finalidade: 'CONVOCACAO', configuracao: {
+      ...modelo.versoes[0].configuracao, definicoes: { destinatarios }, obrigatorios_biblioteca: ['destinatarios'],
+    } }
+    vi.mocked(secretariaApi.modelos).mockResolvedValue([])
+    vi.mocked(secretariaApi.documento).mockResolvedValue({ ...d, atuacao: { criar: true, preparar: true } })
+    const opcoes = vi.spyOn(secretariaApi, 'opcoesDestinatarios').mockResolvedValue({
+      campo_id: 'destinatarios', pessoas: [], orgaos: [{ id: 'conselho', nome: 'Conselho' }],
+    })
+    const salvar = vi.spyOn(secretariaApi, 'editarDocumento').mockResolvedValue({ id: d.id, revisao: 2 })
+    montar(Perfil.COMUM, '/acervo/ctx/editor/documentos/doc')
+    const campo = await screen.findByLabelText('Todos os integrantes do órgão')
+    fireEvent.change(campo, { target: { value: 'Conselho' } })
+    fireEvent.click(await screen.findByRole('option', { name: 'Conselho' }))
+    expect(opcoes).toHaveBeenCalledWith('ctx', v.modelo_versao_id)
+    fireEvent.click(screen.getByRole('button', { name: 'Salvar documento' }))
+    await waitFor(() => expect(salvar).toHaveBeenCalledWith(d.id, expect.objectContaining({ versao: expect.objectContaining({
+      modelo_versao_id: v.modelo_versao_id,
+      conteudo: expect.objectContaining({ valores: { destinatarios: expect.objectContaining({
+        origem: { tipo: 'manual', destinatarios: { orgaos_ids: ['conselho'], pessoas_ids: [], textos: [] } },
+      }) } }),
+    }) })))
+  })
   it('identifica o modelo de origem no autocomplete e o vínculo opcional na preparação', async () => {
     const campo = { nome: 'Pauta', tipo: 'texto', origem: 'manual', multiplo: false, codigo: null, ativo: true, revisao: 1 } as const
     const campos = [{ ...campo, id: 'recebida' }, { ...campo, id: 'local' }]

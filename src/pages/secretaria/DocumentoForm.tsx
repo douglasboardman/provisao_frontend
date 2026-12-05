@@ -104,6 +104,10 @@ export function DocumentoForm({ contexto, documento, reuniaoInicial, modeloInici
       : atual?.modelo && finalidadeTermo(atual.modelo.finalidade) ? m.finalidade === atual.modelo.finalidade
         : m.id === atual?.modelo_versao_id || !finalidadeTermo(m.finalidade))
   const [paginaLivros, setPaginaLivros] = useState(0)
+  if (!novoAto && atual?.modelo && !todasVersoes.some(m => m.id === atual.modelo?.id)) {
+    // A lista de modelos para novos documentos pode omitir a versão vinculada à minuta.
+    todasVersoes.unshift({ ...atual.modelo, nome: atual.fonte_congelada?.titulo_modelo ?? 'Modelo vinculado', permissoes: undefined })
+  }
   const modelo = todasVersoes.find(m => m.id === v.modelo_versao_id)
   const origemDoDestino = destino?.startsWith('valor-') ? modelo?.configuracao.definicoes?.[destino.slice(6)]?.origem : undefined
   useEffect(() => {
