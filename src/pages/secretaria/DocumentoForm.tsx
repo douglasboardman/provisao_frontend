@@ -604,7 +604,8 @@ export function DocumentoForm({ contexto, documento, reuniaoInicial, modeloInici
     </>}
     </>}
   </div>
-  const painelResolucoes = (!preparando || ataNoEditor) && (politicaResolucoes !== 'NAO_PERMITE' || resolucoes.length > 0) && <div id="resolucoes" tabIndex={-1}><EditarResolucoes
+  const painelResolucoes = modelo?.finalidade !== 'CONVOCACAO' && (!preparando || ataNoEditor) &&
+    (politicaResolucoes !== 'NAO_PERMITE' || resolucoes.length > 0) && <div id="resolucoes" tabIndex={-1}><EditarResolucoes
       inserirNoCorpo={podeInserirResolucao && pagina && !definicoes.some(([id, campo]) => referenciasPagina.has(id) && campo.origem === 'deliberacoes_reuniao')
         ? r => inserirResolucao.current?.(r) : undefined}
       valor={resolucoes} pauta={pautaResolucoes} pessoas={pessoasResolucoes} permitido={politicaResolucoes !== 'NAO_PERMITE'}
