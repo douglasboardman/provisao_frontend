@@ -284,7 +284,7 @@ export interface PendenciaTramitacao { destino: string; mensagem: string }
 export interface DocumentoDetalhe extends Omit<DocumentoResumo, 'versoes'> {
   atuacao?: PermissoesModelo
   sugestoes_arrolados?: Arrolado[]
-  tramitacao?: { pendencias: PendenciaTramitacao[]; data_futura: boolean; livros: boolean; assinaturas: boolean }
+  tramitacao?: { pendencias: PendenciaTramitacao[]; data_futura: boolean; livros: boolean; assinaturas: boolean; pode_expedir_convocacao?: boolean }
   contexto_id: string; versoes: DocumentoVersao[] }
 export interface ResultadoSecretaria { id: string; estado?: string; revisao?: number; versao_id?: string }
 export interface ArtefatoDocumento {

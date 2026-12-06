@@ -648,6 +648,25 @@ describe('E04: interface da secretaria', () => {
       await waitFor(() => expect(registrar).toHaveBeenCalledWith(d.id, 'aprovar', expect.objectContaining({ conferencia: segunda.conferencia })))
     } finally { cleanup(); vi.unstubAllGlobals() }
   })
+  it('mostra a expedição direta da convocação ao emissor sem competência de aprovação', async () => {
+    vi.stubEnv('VITE_FEATURE_SECRETARIA_ASSINATURAS', 'true')
+    try {
+      const d = {
+        ...documento(),
+        atuacao: { criar: true, preparar: true },
+        tramitacao: { pendencias: [], livros: false, assinaturas: true, data_futura: false, pode_expedir_convocacao: true },
+      }
+      d.versoes[0].modelo = { ...modelo.versoes[0], finalidade: 'CONVOCACAO' }
+      vi.mocked(secretariaApi.contextos).mockResolvedValue([{ ...contexto, tipo: 'ORGAO', orgao: { tipo: 'CONSELHO', ativo: true, constituicao: 'OFICIAL' } }])
+      vi.mocked(secretariaApi.documento).mockResolvedValue(d)
+      montar(Perfil.COMUM, '/acervo/ctx/editor/documentos/doc?painel=tramitacao')
+      expect(await screen.findByRole('button', { name: 'Expedir convocação' })).toHaveProperty('disabled', false)
+      expect(screen.queryByRole('button', { name: 'Encaminhar para aprovação' })).toBeNull()
+      expect(screen.queryByRole('button', { name: 'Aprovar tecnicamente' })).toBeNull()
+    } finally {
+      vi.unstubAllEnvs()
+    }
+  })
   it('protege a aprovação de ata por revisão, deliberação e medição do livro', async () => {
     vi.stubEnv('VITE_FEATURE_SECRETARIA_LIVROS', 'true')
     try {
