@@ -12,6 +12,12 @@ export const servicos = {
 } as const
 export type Servico = string
 export type PermissoesNavegacao = Record<string, ('view' | 'create' | 'edit' | 'delete')[]>
+export interface Navegacao {
+  permissoes: PermissoesNavegacao
+  perfis_atuacao?: string[]
+  dashboard?: ModeloDashboard
+  exibir_data_referencia?: boolean
+}
 export type Liberacao = { acao: Servico; rotulo: string; estado: 'ATRIBUICAO' | 'PAUSADO'; revisao: number; permite_pausar: boolean }
 export type PreviaLiberacao = { acao: Servico; revisao: number; previa: string; contas_ativas: number;
   diferencas: { usuario_id: string; nome: string; perfil: string; rota: string; escopo?: string; antes: boolean; depois: boolean }[] }
@@ -39,7 +45,7 @@ export interface EventoAutorizacao {
   recurso_id: string | null; fundamento: string; dados: { acao?: string }
 }
 export const autorizacaoApi = {
-  navegacao: () => apiClient.get<{ permissoes: PermissoesNavegacao; perfis_atuacao?: string[]; dashboard?: ModeloDashboard }>('autorizacao/navegacao'),
+  navegacao: () => apiClient.get<Navegacao>('autorizacao/navegacao'),
   liberacoes: () => apiClient.get<Liberacao[]>('autorizacao/liberacoes'),
   previaLiberacao: (acao: Servico) =>
     apiClient.get<PreviaLiberacao>(`autorizacao/liberacoes/${encodeURIComponent(acao)}/previa`),

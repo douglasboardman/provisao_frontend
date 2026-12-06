@@ -37,7 +37,6 @@ export function SecretariaPage() {
   return <SecretariaConteudo key={identidade} identidade={identidade} admin={user?.perfil === Perfil.ADMINISTRADOR} />
 }
 function SecretariaConteudo({ identidade, admin }: { identidade: string; admin: boolean }) {
-  const consultaDeliberacoes = usePermissions('consulta-deliberacoes')
   const params = useParams()
   const [busca, setBusca] = useSearchParams()
   const navegar = useNavigate()
@@ -112,9 +111,7 @@ function SecretariaConteudo({ identidade, admin }: { identidade: string; admin: 
   }
 
   return <div className="workspace">
-    <CabecalhoArea area="acervo" title="Acervo Documental" description="Documentos, modelos e livros de cada contexto documental.">
-      {consultaDeliberacoes.canView && <Button variant="outline" onClick={() => navegar('/acervo/deliberacoes')}><ICONES.buscar />Consulta de deliberações</Button>}
-    </CabecalhoArea>
+    <CabecalhoArea area="acervo" title="Acervo Documental" description="Documentos, modelos e livros de cada contexto documental." />
     {!!contextos.data?.length && <ModificadorContexto icone={ICONES.acervo}>
       <Escolha label="Contexto documental" value={contexto?.id ?? ''} onChange={mudarContexto} required={false}>
         {contextos.data.map(c => <option key={c.id} value={c.id}>{c.nome} ({c.sigla}){c.orgao?.ativo === false && ' · Inativo'}</option>)}

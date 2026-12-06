@@ -1,5 +1,9 @@
 import { MemoryRouter } from 'react-router'
-vi.mock('../hooks/use-navegacao', () => ({ useNavegacao: () => ({ data: { permissoes: {orgaos: useAuthStore.getState().user?.perfil === Perfil.ADMINISTRADOR ? ['view','create','edit'] : ['view']} }, isPending: false }) }))
+vi.mock('../hooks/use-navegacao', () => ({ useNavegacao: () => ({
+  data: { permissoes: { orgaos: useAuthStore.getState().user?.perfil === Perfil.ADMINISTRADOR ? ['view', 'create', 'edit'] : ['view'] },
+    exibir_data_referencia: exibirDataReferencia },
+  isPending: false,
+}) }))
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -7,6 +11,8 @@ import { OrgaosPage } from '../pages/orgaos/OrgaosPage'
 import { useAuthStore } from '../stores/auth'
 import { Perfil } from '../types/enums'
 import { orgaosApi } from '../api/orgaos'
+
+let exibirDataReferencia: boolean
 
 vi.mock('../api/orgaos', () => ({ orgaosApi: {
   relogio: vi.fn(async () => ({ data_utc: '2026-11-17', data_operacional: '2026-11-16', fuso_iana: 'America/Sao_Paulo', data_no_fuso: '2026-11-16' })),
@@ -18,7 +24,31 @@ vi.mock('../api/orgaos', () => ({ orgaosApi: {
 
 describe('consulta de órgãos', () => {
   afterEach(() => { cleanup(); vi.unstubAllEnvs() })
-  beforeEach(() => useAuthStore.setState({ status: 'ready', user: { sub: 'user', igreja_id: 'igreja', perfil: Perfil.AUDITOR, login: 'x', username: 'x' } }))
+  beforeEach(() => {
+    exibirDataReferencia = false
+    useAuthStore.setState({ status: 'ready', user: { sub: 'user', igreja_id: 'igreja', perfil: Perfil.AUDITOR, login: 'x', username: 'x' } })
+  })
+  it('só oferece consulta em outra data quando habilitada e retoma a data da igreja ao desabilitar', async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    const tela = () => <QueryClientProvider client={client}><MemoryRouter><OrgaosPage /></MemoryRouter></QueryClientProvider>
+    const { rerender } = render(tela())
+    await screen.findByText('Conselho Central')
+    expect(screen.queryByLabelText('Data de referência')).toBeNull()
+    expect(orgaosApi.listar).toHaveBeenLastCalledWith(undefined, '2026-11-16')
+
+    exibirDataReferencia = true
+    rerender(tela())
+    const controle = await screen.findByLabelText<HTMLInputElement>('Data de referência')
+    expect(controle.value).toBe('2026-11-16')
+    fireEvent.change(controle, { target: { value: '2025-05-06' } })
+    expect(orgaosApi.listar).toHaveBeenLastCalledWith(undefined, '2025-05-06')
+
+    exibirDataReferencia = false
+    rerender(tela())
+    await screen.findByText('Conselho Central')
+    expect(screen.queryByLabelText('Data de referência')).toBeNull()
+    expect(orgaosApi.listar).toHaveBeenLastCalledWith(undefined, '2026-11-16')
+  })
   it('mostra a criação de ministério só na lista de órgãos', async () => {
     vi.stubEnv('VITE_FEATURE_ORGAOS_GESTAO', 'true')
     useAuthStore.setState({ user: { sub: 'presidente', igreja_id: 'igreja', perfil: Perfil.COMUM, login: 'x', username: 'Presidente' } })
@@ -48,7 +78,6 @@ describe('consulta de órgãos', () => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
     render(<QueryClientProvider client={client}><MemoryRouter><OrgaosPage /></MemoryRouter></QueryClientProvider>)
     await screen.findByText('Conselho Central')
-    expect((screen.getByLabelText('Data de referência') as HTMLInputElement).value).toBe('2026-11-16')
     fireEvent.click(screen.getByRole('button', { name: 'Consultar' }))
     fireEvent.click(await screen.findByRole('button', { name: 'Composição e mandatos' }))
     expect(screen.getByRole('navigation', { name: 'Seções da ficha' })).toBeTruthy()

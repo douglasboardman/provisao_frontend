@@ -16,6 +16,7 @@ import { LogsPage } from "./LogsPage"
 import { ParametrosRolMembrosPage } from "./ParametrosRolMembrosPage"
 import { ProfissoesPage } from "./ProfissoesPage"
 import { LiberacaoAcessos } from "./LiberacaoAcessos"
+import { FuncionalidadesOpcionais } from "./FuncionalidadesOpcionais"
 import type { LucideIcon } from "lucide-react"
 import type { Module } from "../../lib/permissions"
 
@@ -29,6 +30,7 @@ interface Tab {
 
 const TABS: Tab[] = [
   { key: "igreja", label: "Igreja", icon: ICONES.igreja, module: "igreja", component: IgrejaPage },
+  { key: "funcionalidades-opcionais", label: "Funcionalidades opcionais", icon: ICONES.parametros, module: "igreja", component: FuncionalidadesOpcionais },
   { key: "mfa", label: "Autenticação", icon: ICONES.perfisAcesso, module: "igreja", component: MfaPage },
   { key: "liberacoes", label: "Liberação de acessos", icon: ICONES.perfisAcesso, module: "igreja", component: LiberacaoAcessos },
   { key: "parametros-membresia", label: "Parâmetros Membresia", icon: ICONES.parametros, module: "regras-relacao-enum", component: ParametrosRolMembrosPage },

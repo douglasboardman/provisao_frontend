@@ -19,6 +19,7 @@ export interface Igreja {
   cidade: string | null
   estado: EstadoBrasil | null
   ativa: boolean
+  exibir_data_referencia: boolean
   created_at: string
   updated_at: string
 }

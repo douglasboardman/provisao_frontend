@@ -6,7 +6,6 @@ import { ErrorState } from '../../components/shared/ErrorState'
 import { CabecalhoArea } from '../../components/shared/Workspace'
 import { useNavegacao } from '../../hooks/use-navegacao'
 import { ICONES } from '../../lib/icones'
-import { formatarDataCivil } from '../../lib/membresia-temporal'
 import { useAuthStore } from '../../stores/auth'
 import { PaineisEclesiasticos } from './PaineisEclesiasticos'
 import { PaineisFinanceiros } from './PaineisFinanceiros'
@@ -61,9 +60,7 @@ export function DashboardPage() {
   const modelo = dados?.modelo ?? nav.data?.dashboard ?? 'padrao'
   return <div className="workspace">
     <CabecalhoArea area="dashboard" title={modelo === 'padrao' ? 'Dashboard' : 'Dashboard ' + modelosDashboard[modelo].toLocaleLowerCase('pt-BR')}
-      description={'Bem-vindo, ' + (user?.username ?? 'Usuário')}>
-      {dados && modelo !== 'padrao' && <span className="text-sm text-white/85">Até {formatarDataCivil(dados.dia)}</span>}
-    </CabecalhoArea>
+      description={'Bem-vindo, ' + (user?.username ?? 'Usuário')} />
     {nav.isError ? <ErrorState error={nav.error} onRetry={() => void nav.refetch()}/> :
       q.isError ? <ErrorState error={q.error} onRetry={() => void q.refetch()}/> :
       dados ? <Conteudo dados={dados} comum={user?.perfil === 'COMUM'}/> : <p role="status">Carregando dashboard…</p>}

@@ -2,6 +2,7 @@ import { ICONES } from '../../lib/icones'
 import './orgaos.css'
 import { BlocoOrgao, TabelaOrgao } from './apresentacao'
 import { usePermissions } from '../../hooks/use-permissions'
+import { useNavegacao } from '../../hooks/use-navegacao'
 import { ReunioesOrgao } from './ReunioesOrgao'
 import { LocaisReuniao } from './LocaisReuniao'
 import { Painel, SecaoPainel } from '../../components/shared/Painel'
@@ -47,6 +48,11 @@ function avisoMembresia(s: 'ELEGIVEL' | 'NAO_ELEGIVEL' | 'INDETERMINADA' | null)
 }
 
 export function OrgaosPage() {
+  const exibirDataReferencia = useNavegacao().data?.exibir_data_referencia === true
+  return <OrgaosConteudo key={String(exibirDataReferencia)} exibirDataReferencia={exibirDataReferencia} />
+}
+
+function OrgaosConteudo({ exibirDataReferencia }: { exibirDataReferencia: boolean }) {
   const gestaoHabilitada = import.meta.env.VITE_FEATURE_ORGAOS_GESTAO === 'true'
   const identidade = useAuthStore(s => `${s.user?.igreja_id ?? ''}:${s.user?.sub ?? ''}`)
   const permissaoOrgaos = usePermissions('orgaos')
@@ -287,7 +293,9 @@ export function OrgaosPage() {
       <Metric icon={ICONES.mandatos} label="Mandatos Vigentes" value={lista.data?.resumo?.mandatos_vigentes ?? '—'} />
     </div>}
     <Abas titulo="Seções da estrutura da igreja" ativa={aba} selecionar={setArea} ocultarSeUnica
-      controle={aba === 'estrutura' && <DataReferencia id="data-orgaos" data={data} mudar={valor => { setData(valor); limparHistoricos() }} />}
+      controle={exibirDataReferencia && aba === 'estrutura' ? <DataReferencia id="data-orgaos" data={data} mudar={valor => {
+        setData(valor); setCursor(undefined); setAnteriores([]); limparHistoricos()
+      }} /> : undefined}
       abas={[
         { id: 'estrutura', nome: 'Órgãos cadastrados', icone: ICONES.orgaos, conteudo: estrutura },
         ...(administracao ? [{ id: 'administracao', nome: 'Administração institucional', icone: ICONES.configuracoes, conteudo: administracao }] : []),

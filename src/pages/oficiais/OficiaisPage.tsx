@@ -3,6 +3,7 @@ import { ICONES } from '../../lib/icones'
 import { Pastores } from './Pastores'
 import './oficiais.css'
 import { usePermissions } from '../../hooks/use-permissions'
+import { useNavegacao } from '../../hooks/use-navegacao'
 import { Painel, SecaoPainel } from '../../components/shared/Painel'
 import { Link } from 'react-router'
 import { useCanAccessModule } from '../../hooks/use-permissions'
@@ -30,6 +31,11 @@ function dataLocal() { const hoje = new Date(); return `${hoje.getFullYear()}-${
 function dataCivil(valor: string) { return valor.slice(0, 10).split('-').reverse().join('/') }
 
 export function OficiaisPage() {
+  const exibirDataReferencia = useNavegacao().data?.exibir_data_referencia === true
+  return <OficiaisConteudo key={String(exibirDataReferencia)} exibirDataReferencia={exibirDataReferencia} />
+}
+
+function OficiaisConteudo({ exibirDataReferencia }: { exibirDataReferencia: boolean }) {
   const queryClient = useQueryClient()
   const perfil = useAuthStore(s => s.user?.perfil)
   const auditor = perfil === Perfil.AUDITOR
@@ -69,8 +75,8 @@ export function OficiaisPage() {
   function proxima() { if (!lista.data?.proximo_cursor) return; setAnteriores(a => [...a, cursor]); setCursor(lista.data.proximo_cursor); setSelecionado(null); setGerenciar(null); setRestrito(null) }
   function anterior() { const itens = [...anteriores]; setCursor(itens.pop()); setAnteriores(itens); setSelecionado(null); setGerenciar(null); setRestrito(null) }
   const mandatosTipo = vigentes.data?.filter(m => m.oficial.tipo === tipoQuadro) ?? []
-  const referencia = (area !== 'acessos') &&
-    <DataReferencia id="referencia-oficiais" data={data} mudar={setData} />
+  const referencia = exibirDataReferencia && area !== 'acessos'
+    ? <DataReferencia id="referencia-oficiais" data={data} mudar={setData} /> : undefined
   const visaoQuadro = auditor ? 'oficios' : quadro
   const conteudoQuadro = <div className="space-y-4">
     {!auditor && <AlternarConteudo titulo="Dados do quadro de oficiais" ativa={quadro} selecionar={setQuadro} opcoes={[
