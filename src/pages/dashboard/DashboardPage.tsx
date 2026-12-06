@@ -14,10 +14,11 @@ function Conteudo({ dados: resposta, comum }: { dados: Dashboard; comum: boolean
   const governanca = useRecurso('governanca'), orgaos = useRecurso('orgaos'), secretaria = useRecurso('secretaria')
   const dados = { ...resposta, oficiais: governanca ? resposta.oficiais : null,
     documentos: secretaria ? resposta.documentos : null,
+    diaconia: governanca && orgaos ? resposta.diaconia : null,
     orgaos: governanca && orgaos ? resposta.orgaos : null, reunioes: governanca && orgaos && secretaria ? resposta.reunioes : null }
-  const eclesiastico = dados.modelo === 'pastoral' || dados.modelo === 'institucional'
+  const eclesiastico = dados.modelo === 'pastoral' || dados.modelo === 'institucional' || dados.modelo === 'diaconal'
   const semPaineis = eclesiastico
-    ? !dados.membresia && !dados.oficiais && !dados.orgaos && !dados.reunioes && !dados.documentos
+    ? !dados.membresia && !dados.oficiais && !dados.orgaos && !dados.reunioes && !dados.documentos && !dados.fluxo && !dados.diaconia
     : !dados.fluxo && !dados.recentes
   const indicadores = [
     { nome: 'Pessoas', icone: ICONES.pessoas, cor: 'bg-purple', valor: dados.indicadores.pessoas },
@@ -58,8 +59,10 @@ export function DashboardPage() {
   })
   const dados = nav.isSuccess && q.isSuccess ? q.data : undefined
   const modelo = dados?.modelo ?? nav.data?.dashboard ?? 'padrao'
+  const titulo = modelo === 'diaconal' ? 'Dashboard da Diaconia'
+    : modelo === 'padrao' ? 'Dashboard' : 'Dashboard ' + modelosDashboard[modelo].toLocaleLowerCase('pt-BR')
   return <div className="workspace">
-    <CabecalhoArea area="dashboard" title={modelo === 'padrao' ? 'Dashboard' : 'Dashboard ' + modelosDashboard[modelo].toLocaleLowerCase('pt-BR')}
+    <CabecalhoArea area="dashboard" title={titulo}
       description={'Bem-vindo, ' + (user?.username ?? 'Usuário')} />
     {nav.isError ? <ErrorState error={nav.error} onRetry={() => void nav.refetch()}/> :
       q.isError ? <ErrorState error={q.error} onRetry={() => void q.refetch()}/> :

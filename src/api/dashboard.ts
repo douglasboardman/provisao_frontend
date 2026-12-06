@@ -3,7 +3,7 @@ import type { OficialResumo } from './oficiais'
 import type { MembresiaRol, MotivacaoEvento, TipoTransacao } from '../types/enums'
 
 export const modelosDashboard = {
-  padrao: 'Padrão', pastoral: 'Pastoral', financeiro: 'Financeiro', institucional: 'Institucional',
+  padrao: 'Padrão', pastoral: 'Pastoral', financeiro: 'Financeiro', institucional: 'Institucional', diaconal: 'Diaconia',
 } as const
 export type ModeloDashboard = keyof typeof modelosDashboard
 type PontoMembresia = { mes: string; ativos: number }
@@ -23,6 +23,14 @@ export interface OficialDashboard {
   posse: string | null
   termino: string | null
 }
+export interface MembroDiaconia {
+  id: string
+  nome: string
+  posse: string
+  termino: string
+  cargos: string[]
+  revisao_pendente: boolean
+}
 type IndicadoresDashboard =
   | { modelo: 'institucional'; indicadores: Record<'pessoas' | 'membros' | 'orgaos' | 'oficiais', number | null> }
   | { modelo: Exclude<ModeloDashboard, 'institucional'>; indicadores: Record<'pessoas' | 'acoes' | 'contas' | 'lancamentos', number | null> }
@@ -33,6 +41,7 @@ export type Dashboard = IndicadoresDashboard & {
   recentes: { id: string; observacao: string | null; tipo_transacao: TipoTransacao; data_transacao: string; valor: number }[] | null
   membresia: MembresiaDashboard | null
   oficiais: OficialDashboard[] | null
+  diaconia: MembroDiaconia[] | null
   orgaos: { id: string; nome: string; sigla: string | null; integrantes: number | null }[] | null
   reunioes: { id: string; data: string; modalidade: string; orgao: { id: string; nome: string } }[] | null
   documentos: { id: string; assunto: string; numero: string | null; contexto_id: string; orgao: string; data: string; data_de_expedicao: boolean }[] | null

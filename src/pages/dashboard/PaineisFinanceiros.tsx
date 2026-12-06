@@ -20,19 +20,6 @@ function ValorFinanceiro({ tipo, periodo, valor }: { tipo: 'receitas' | 'despesa
 export function PaineisFinanceiros({ dados }: { dados: Dashboard }) {
   const { fluxo, pagina, recentes } = dados
   const atual = fluxo?.[fluxo.length - 1]
-  const teto = Math.max(1, ...(fluxo ?? []).flatMap(m => [m.receitas, m.despesas]))
-  const painelFluxo = fluxo && <PainelDashboard key="fluxo" icone={ICONES.balancoMensal} titulo="Fluxo financeiro">
-    <div className="flex flex-wrap gap-x-4 text-xs text-muted-foreground">
-      <span className="flex items-center gap-1.5"><i className="size-2 rounded-full bg-receita"/>Receitas</span>
-      <span className="flex items-center gap-1.5"><i className="size-2 rounded-full bg-despesa"/>Despesas</span>
-    </div>
-    <ul className="divide-y">{fluxo.map(m => <li key={m.mes} className="grid grid-cols-[3.6rem_minmax(0,1fr)] items-center gap-x-3 py-2">
-      <span className="text-xs font-medium">{mesCurto(m.mes)}</span>
-      <div className="grid grid-cols-[minmax(1rem,1fr)_auto] items-center gap-x-2 gap-y-1">
-        {(['receitas', 'despesas'] as const).map(tipo => <LinhaFluxo key={tipo} tipo={tipo} valor={m[tipo]} teto={teto}/>)}
-      </div>
-    </li>)}</ul>
-  </PainelDashboard>
   const painelRecentes = recentes && (recentes.length > 0 || dados.modelo === 'financeiro') && <PainelDashboard key="recentes" icone={ICONES.lancamentos} titulo="Últimos lançamentos">
     {recentes.length ? <ul className="divide-y">{recentes.map(l => {
       const receita = l.tipo_transacao === 'RECEITA'
@@ -49,9 +36,26 @@ export function PaineisFinanceiros({ dados }: { dados: Dashboard }) {
       pagina && <ValorFinanceiro key="despesas-pagina" tipo="despesas" periodo="(página atual)" valor={pagina.despesas}/>],
     [atual && <ValorFinanceiro key="receitas-mes" tipo="receitas" periodo="do mês" valor={atual.receitas}/>,
       atual && <ValorFinanceiro key="despesas-mes" tipo="despesas" periodo="do mês" valor={atual.despesas}/>],
-    [atual && <ValorFinanceiro key="resultado" tipo="balancoMensal" periodo="do mês" valor={atual.receitas - atual.despesas}/>, painelFluxo],
+    [atual && <ValorFinanceiro key="resultado" tipo="balancoMensal" periodo="do mês" valor={atual.receitas - atual.despesas}/>,
+      fluxo && <PainelFluxoMensal key="fluxo" fluxo={fluxo} titulo="Fluxo financeiro"/>],
     [painelRecentes, null],
   ]}/>
+}
+
+export function PainelFluxoMensal({ fluxo, titulo = 'Arrecadação e gastos mensais' }: { fluxo: NonNullable<Dashboard['fluxo']>; titulo?: string }) {
+  const teto = Math.max(1, ...fluxo.flatMap(m => [m.receitas, m.despesas]))
+  return <PainelDashboard icone={ICONES.balancoMensal} titulo={titulo}>
+    <div className="flex flex-wrap gap-x-4 text-xs text-muted-foreground">
+      <span className="flex items-center gap-1.5"><i className="size-2 rounded-full bg-receita"/>Receitas</span>
+      <span className="flex items-center gap-1.5"><i className="size-2 rounded-full bg-despesa"/>Despesas</span>
+    </div>
+    <ul className="divide-y">{fluxo.map(m => <li key={m.mes} className="grid grid-cols-[3.6rem_minmax(0,1fr)] items-center gap-x-3 py-2">
+      <time dateTime={m.mes} className="text-xs font-medium">{mesCurto(m.mes)}</time>
+      <div className="grid grid-cols-[minmax(1rem,1fr)_auto] items-center gap-x-2 gap-y-1">
+        {(['receitas', 'despesas'] as const).map(tipo => <LinhaFluxo key={tipo} tipo={tipo} valor={m[tipo]} teto={teto}/>)}
+      </div>
+    </li>)}</ul>
+  </PainelDashboard>
 }
 
 function LinhaFluxo({ tipo, valor, teto }: { tipo: 'receitas' | 'despesas'; valor: number; teto: number }) {

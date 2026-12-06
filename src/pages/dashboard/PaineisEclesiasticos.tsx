@@ -7,6 +7,7 @@ import type { Dashboard, MembresiaDashboard, OficialDashboard } from '../../api/
 import { rotulosModalidadeReuniao } from '../../api/secretaria'
 import { MosaicoDashboard } from './MosaicoDashboard'
 import { PainelDashboard } from './PainelDashboard'
+import { PainelFluxoMensal } from './PaineisFinanceiros'
 import { ICONES } from '../../lib/icones'
 import { MOTIVACAO_LABELS, ROL_LABELS } from '../../lib/membresia-labels'
 import { formatarDataCivil } from '../../lib/membresia-temporal'
@@ -45,14 +46,20 @@ function Composicao({ membresia }: { membresia: MembresiaDashboard }) {
 const vazio = 'text-sm text-muted-foreground'
 const linhaLink = 'group flex items-center justify-between gap-3 rounded-lg px-2 py-3 hover:bg-muted focus-visible:-outline-offset-2 focus-visible:outline-purple'
 
-function LinhaOficial({ oficial, dia }: { oficial: OficialDashboard; dia: string }) {
-  const { nome, tipo, vigente, posse, termino } = oficial
+function LinhaMandato({ oficial, descricao, dia, revisaoPendente }: {
+  oficial: Pick<OficialDashboard, 'nome' | 'vigente' | 'posse' | 'termino'>
+  descricao: string
+  dia: string
+  revisaoPendente?: boolean
+}) {
+  const { nome, vigente, posse, termino } = oficial
   const percentual = vigente && posse && termino ? percentualMandato(posse, termino, dia) : null
   return <li className="space-y-2 py-3 text-sm">
     <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
       <div className="min-w-0">
         <span className="block break-words font-semibold">{nome}</span>
-        <span className={vazio}>{tipos[tipo]} · {vigente ? 'Mandato vigente' : 'Sem mandato vigente'}</span>
+        <span className={vazio}>{descricao} · {vigente ? 'Mandato vigente' : 'Sem mandato vigente'}</span>
+        {revisaoPendente && <p className="text-xs text-muted-foreground">Revisão institucional pendente</p>}
       </div>
       <span className="text-xs text-muted-foreground">
         {termino ? <>{vigente ? 'Término em ' : 'Último mandato encerrado em '}
@@ -67,8 +74,8 @@ function LinhaOficial({ oficial, dia }: { oficial: OficialDashboard; dia: string
 }
 
 export function PaineisEclesiasticos({ dados }: { dados: Dashboard }) {
-  const { membresia, orgaos, reunioes, oficiais, documentos } = dados
-  const institucional = dados.modelo === 'institucional'
+  const { membresia, orgaos, reunioes, oficiais, documentos, diaconia, fluxo } = dados
+  const diaconal = dados.modelo === 'diaconal'
   const [periodicidade, selecionarPeriodo] = useState<PeriodicidadeMembresia>('semestral')
   const painelReunioes = reunioes && <PainelDashboard key="reunioes" icone={ICONES.reunioes} titulo="Últimas reuniões registradas">
     {reunioes.length ? <ul className="divide-y">{reunioes.map(r => <li key={r.id}>
@@ -78,7 +85,8 @@ export function PaineisEclesiasticos({ dados }: { dados: Dashboard }) {
         </div><ChevronRight size={16} aria-hidden="true" className="shrink-0 text-purple"/>
       </Link></li>)}</ul> : <p className={vazio}>Nenhuma reunião disponível até esta data.</p>}
   </PainelDashboard>
-  const painelDocumentos = documentos && <PainelDashboard key="documentos" icone={ICONES.documentos} titulo="Últimos documentos expedidos">
+  const painelDocumentos = documentos && <PainelDashboard key="documentos" icone={ICONES.documentos}
+    titulo={diaconal ? 'Últimos documentos e atas expedidos' : 'Últimos documentos expedidos'}>
     {documentos.length ? <ul className="divide-y">{documentos.map(d => <li key={d.id}>
       <Link className={linhaLink} to={`/acervo/${encodeURIComponent(d.contexto_id)}/documentos/${encodeURIComponent(d.id)}`}>
         <div className="min-w-0">
@@ -113,21 +121,35 @@ export function PaineisEclesiasticos({ dados }: { dados: Dashboard }) {
     </Link></li>)}</ul> : <p className={vazio}>Nenhum órgão ativo disponível.</p>}
   </PainelDashboard>
   const painelOficiais = oficiais && <PainelDashboard key="oficiais" icone={ICONES.oficiais} titulo="Oficiais da Igreja">
-    {oficiais.length ? <ul className="divide-y">{oficiais.map(o => <LinhaOficial key={o.id} oficial={o} dia={dados.dia}/>)}</ul>
+    {oficiais.length ? <ul className="divide-y">{oficiais.map(o => <LinhaMandato key={o.id} oficial={o} descricao={tipos[o.tipo]} dia={dados.dia}/>)}</ul>
       : <p className={vazio}>Nenhum oficial cadastrado nesta igreja.</p>}
   </PainelDashboard>
 
-  if (institucional) return <MosaicoDashboard pares={[
+  if (dados.modelo === 'institucional') return <MosaicoDashboard pares={[
     [composicao, painelOficiais],
     [admitidos, painelOrgaos],
     [painelDocumentos, painelReunioes],
   ]}/>
 
+  const painelFluxo = fluxo && <PainelFluxoMensal key="fluxo" fluxo={fluxo}/>
+  if (diaconal) {
+    const painelDiaconia = diaconia && <PainelDashboard key="diaconia" icone={ICONES.diaconos} titulo="Composição da Diaconia">
+      {diaconia.length ? <ul className="divide-y">{diaconia.map(m => <LinhaMandato key={m.id} oficial={{ ...m, vigente: true }}
+        descricao={m.cargos.length ? m.cargos.join(', ') : 'Diácono'} dia={dados.dia} revisaoPendente={m.revisao_pendente}/>)}</ul>
+        : <p className={vazio}>Nenhum diácono em exercício na data.</p>}
+    </PainelDashboard>
+    return <MosaicoDashboard pares={[
+      [composicao, painelFluxo],
+      [admitidos, painelDiaconia],
+      [painelDocumentos, null],
+    ]}/>
+  }
+
   const evolucao = !!membresia?.evolucao.length && <EvolucaoMembresia key="evolucao" membresia={membresia}
     periodicidade={periodicidade} selecionarPeriodo={selecionarPeriodo}/>
   return <MosaicoDashboard pares={membresia ? [
-    [evolucao, composicao],
-    [admitidos, painelOrgaos],
-    [null, painelOficiais],
-  ] : [[painelOrgaos, painelOficiais]]}/>
+    [composicao, painelFluxo],
+    [evolucao, painelOrgaos],
+    [admitidos, painelOficiais],
+  ] : [[null, painelFluxo], [painelOrgaos, painelOficiais]]}/>
 }
