@@ -24,7 +24,7 @@ import { AssinaturasDocumento } from '../AssinaturasDocumento'
 import { assinaturasHabilitadas } from '../../../api/assinaturas'
 import { Metadados } from '../FichaDocumento'
 import { DocumentoLeitura } from '../DocumentoLeitura'
-import { useComando } from '../formulario'
+import { Escolha, useComando } from '../formulario'
 import { EditorPagina } from './EditorPagina'
 import { EspacoEditor, revelarCampo, type SessaoEditor } from './EspacoEditor'
 import { caminhoEditor } from './navegacao'
@@ -198,6 +198,10 @@ function Conteudo({ contexto, identidade, id, entidade, sessao }: {
       painel={<>
         {v.congelado_em && <ArtefatosDocumento documento={d} contexto={contexto} identidade={identidade} versaoId={v.id}/>}
         <details className="espaco-grupo" open={!conferencia}><summary>Dados da versão</summary>
+          {d.estado !== 'LEGADA_CONFERIDA' && d.versoes.length > 1 &&
+            <Escolha label="Versão do documento" value={v.id} onChange={versao => setBusca({ versao }, { replace: true, state: local.state })}>
+              {d.versoes.map(item => <option key={item.id} value={item.id}>Versão {item.numero} · {item.assunto}</option>)}
+            </Escolha>}
           <Metadados contexto={contexto} documento={d} identidade={identidade} versaoId={v.id}/>
         </details>
         {conferencia && d.estado !== 'LEGADA_CONFERIDA' && <details className="espaco-grupo" open><summary>Tramitação e assinaturas</summary>
@@ -218,7 +222,7 @@ function Conteudo({ contexto, identidade, id, entidade, sessao }: {
           : <Button onClick={() => trocar(caminhoEditor(contexto.id, entidade, id))}>Retomar edição</Button>)
         : !contexto.somente_consulta_documental && v.numero === d.versao_atual && d.estado !== 'LEGADA_CONFERIDA' && <Button onClick={() => trocar(caminhoEditor(contexto.id, entidade, id, { painel: 'tramitacao' }))}>Conferir tramitação</Button>}
       previa={d.estado === 'LEGADA_CONFERIDA' ? <article className="doc-sheet"><AtaLegadaLeitura documento={d} versaoId={v.id}/></article> :
-        <DocumentoLeitura documento={d} versaoAberta={v.id} mudarVersao={versao => setBusca({ versao }, { replace: true, state: local.state })} menuAtivo={false}/>}/>
+        <DocumentoLeitura documento={d} versaoAberta={v.id} menuAtivo={false}/>}/>
   }
   if (!editavel || ler) return aviso('Esta versão está disponível somente para consulta.')
   const l = livro.data

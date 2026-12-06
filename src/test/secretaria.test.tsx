@@ -1378,3 +1378,21 @@ it('abre a versão histórica referenciada mesmo sem campos ou transcrição no 
   expect(await screen.findByText('Esta versão não contém texto transcrito.')).toBeTruthy()
   expect(screen.getAllByRole('heading', { name: 'Ata histórica referenciada' }).length).toBeGreaterThan(0)
 })
+
+it.each(['ATA', 'OUTRO'] as const)('exibe o conteúdo de %s acima e mantém a troca de versão no painel Dados', async tipo => {
+  const d = documento()
+  d.tipo = tipo
+  d.estado = 'APROVADO'
+  d.versao_atual = 2
+  d.versoes[0].congelado_em = '2026-01-10'
+  d.versoes.push({ ...d.versoes[0], id: 'v2', numero: 2, assunto: 'Versão atual',
+    conteudo: { ...d.versoes[0].conteudo, teor: 'Conteúdo da versão atual' } })
+  vi.mocked(secretariaApi.documento).mockResolvedValue(d)
+  montar(Perfil.COMUM, '/acervo/ctx/editor/documentos/doc?versao=v1')
+
+  const original = await screen.findByText('Conteúdo original')
+  expect(original.closest('.doc-sheet')?.parentElement?.tagName).not.toBe('DETAILS')
+  expect(screen.queryByText('Versão 1: Carta antiga · Conteúdo congelado')).toBeNull()
+  fireEvent.change(screen.getByLabelText('Versão do documento'), { target: { value: 'v2' } })
+  expect(await screen.findByText('Conteúdo da versão atual')).toBeTruthy()
+})

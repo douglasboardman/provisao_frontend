@@ -9,7 +9,7 @@ import { secretariaApi, numeroDaVersao, type DocumentoDetalhe } from '../../api/
 import { carimbosDasAssinaturas } from '../../api/assinaturas'
 import { AssinaturasClassicas, LeituraEstrutura } from './Compositor'
 
-export function DocumentoLeitura({ documento: d, versaoAberta, mudarVersao, menuAtivo, referenciaInicial, linha }: { linha?: number; referenciaInicial?: string; menuAtivo: boolean; documento: DocumentoDetalhe; versaoAberta?: string; mudarVersao: (id: string) => void }) {
+export function DocumentoLeitura({ documento: d, versaoAberta, mudarVersao, menuAtivo, referenciaInicial, linha }: { linha?: number; referenciaInicial?: string; menuAtivo: boolean; documento: DocumentoDetalhe; versaoAberta?: string; mudarVersao?: (id: string) => void }) {
   const selecionada = d.versoes.find(v => v.id === versaoAberta) ?? d.versoes.find(v => v.numero === d.versao_atual)
   const carimbos = carimbosDasAssinaturas(selecionada?.evidencias)
   const retratos = new Map(selecionada?.arrolados.map(p => [p.pessoa_id, p.retrato]))
@@ -25,9 +25,8 @@ export function DocumentoLeitura({ documento: d, versaoAberta, mudarVersao, menu
   const signatarios = carimbos.size > 0 && !usaPaginaPaginada ? leitura?.signatarios : undefined
   const estrutura = selecionada?.conteudo.estrutura
   const temBlocoDeAssinaturas = estrutura && [...estrutura.cabecalho, ...estrutura.corpo, ...estrutura.rodape].some(b => b.tipo === 'ASSINATURAS')
-  return <div className="space-y-3">{d.versoes.map(v => <details key={v.id} open={v.id === selecionada?.id} className="doc-version">
-    <summary onClick={e => { e.preventDefault(); mudarVersao(v.id) }} className="rounded-xl border bg-white px-4 py-3 text-sm font-semibold">Versão {v.numero}: {v.assunto}{v.congelado_em ? ' · Conteúdo congelado' : ''}</summary>
-    {v.id === selecionada?.id && <article className="doc-sheet mt-3">
+  const v = selecionada
+  const conteudo = v && <article className={mudarVersao ? 'doc-sheet mt-3' : 'doc-sheet'}>
       <header className="doc-heading">{v.congelado_em && <p className="text-sm">Leitura do conteúdo preservado</p>}<div className="mx-auto mb-3 h-1 w-10 bg-purple" />{v.fonte_congelada?.igreja?.nome && <p className="font-semibold">{v.fonte_congelada.igreja.nome}</p>}
         <p className="text-sm">{v.fonte_congelada?.contexto?.nome}</p><p className="mt-3 text-sm">{numeroDaVersao(d, v)}</p>
         <h3 className="my-2 text-2xl font-bold">{v.assunto}</h3><time className="text-sm">{dataCivil(v.data_documento)}</time>
@@ -42,6 +41,10 @@ export function DocumentoLeitura({ documento: d, versaoAberta, mudarVersao, menu
       {signatarios && !temBlocoDeAssinaturas && <AssinaturasClassicas signatarios={signatarios} />}
       {v.arrolados.length > 0 && <footer className="border-t pt-4"><h4 className="font-semibold">Pessoas e responsabilidades</h4>{v.arrolados.map(p => <p key={p.pessoa_id}>{p.retrato.nome}{cargosDaPessoa(p.pessoa_id).length > 0 && ' (' + cargosDaPessoa(p.pessoa_id).join(', ') + ')'} · {p.papeis.join(', ')}{p.responsavel && ' · Responsável'}{p.assina ? p.obrigatorio ? ' · Signatário obrigatório' : ' · Signatário' : ' · Sem assinatura'}</p>)}</footer>}
       {v.anexos.map(f => <p key={f.arquivo_id}><a className="underline" href={secretariaApi.anexoUrl(d.id, v.id, f.arquivo_id)}>{f.nome}</a> · {f.arquivo.tamanho} bytes</p>)}
-    </article>}
+    </article>
+  if (!mudarVersao) return conteudo
+  return <div className="space-y-3">{d.versoes.map(v => <details key={v.id} open={v.id === selecionada?.id} className="doc-version">
+    <summary onClick={e => { e.preventDefault(); mudarVersao(v.id) }} className="rounded-xl border bg-white px-4 py-3 text-sm font-semibold">Versão {v.numero}: {v.assunto}{v.congelado_em ? ' · Conteúdo congelado' : ''}</summary>
+    {v.id === selecionada?.id && conteudo}
   </details>)}</div>
 }
