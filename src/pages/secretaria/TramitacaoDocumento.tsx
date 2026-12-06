@@ -11,13 +11,14 @@ import { Area, Campo, Escolha, Salvar, hoje, useComando } from './formulario'
 type Acao = 'encaminhar' | 'deliberar' | 'aprovar' | 'expedir-convocacao' | 'cancelar' | 'anular'
 const rotulos: Record<Acao, string> = {
   encaminhar: 'Encaminhar para aprovação', deliberar: 'Registrar deliberação da ata',
-  aprovar: 'Aprovar tecnicamente', 'expedir-convocacao': 'Expedir convocação', cancelar: 'Cancelar documento', anular: 'Anular documento',
+  aprovar: 'Aprovar tecnicamente', 'expedir-convocacao': 'Expedir documento', cancelar: 'Cancelar documento', anular: 'Anular documento',
 }
-export function TramitacaoDocumento({ documento: d, contexto, identidade, corrigir, retificar, fluxoLeitura = false }: {
+export function TramitacaoDocumento({ documento: d, contexto, identidade, corrigir, retificar, fluxoLeitura = false, acaoInicial }: {
   fluxoLeitura?: boolean; documento: DocumentoDetalhe; contexto: ContextoSecretaria; identidade: string; corrigir: (destino: string) => void; retificar: () => void
+  acaoInicial?: 'expedir-convocacao' | 'aprovar'
 }) {
   const v = d.versoes.find(v => v.numero === d.versao_atual)!
-  const [acao, selecionar] = useState<Acao>()
+  const [acao, selecionar] = useState<Acao | undefined>(acaoInicial)
   const arquivos = useArtefatosDocumento(d, identidade)
   const edicao = d.estado === 'EM_EDICAO'
   const convocacaoConselho = d.tipo === 'OUTRO' && v.modelo?.finalidade === 'CONVOCACAO' && contexto.orgao?.tipo === 'CONSELHO'

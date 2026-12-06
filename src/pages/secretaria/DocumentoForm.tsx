@@ -27,6 +27,7 @@ import { SeletorPessoa } from '../../components/shared/SeletorPessoa'
 import { useEffect, useMemo, useRef, useState, type ComponentProps } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Button } from '../../components/ui/button'
+import { assinaturasHabilitadas } from '../../api/assinaturas'
 import { ICONES } from '../../lib/icones'
 import { nomeModalidade, secretariaApi, numeroDocumento, finalidadeTermo, livrosHabilitados, nomeLivro, politicaLivro, type EstadoLivro, type ReuniaoSecretaria, type ContextoSecretaria, type ModeloDocumento, type ModeloVersao, type DocumentoResumo, type DocumentoDetalhe, type VersaoInput } from '../../api/secretaria'
 import { Area, Campo, CampoPapeis, Escolha, Check, ErroAoSalvar, Salvar, hoje, useComando } from './formulario'
@@ -61,8 +62,9 @@ function focarDestino(alvo: HTMLElement) {
   controle.focus()
 }
 
-export function DocumentoForm({ contexto, documento, reuniaoInicial, modeloInicial, retificar = false, modelos, atualizarModelos, documentos, pessoas, cargos, pronto, identidade, novoTermo, conferir, aprovarAta, destino, sessao, recuperarAcesso }: {
+export function DocumentoForm({ contexto, documento, reuniaoInicial, modeloInicial, retificar = false, modelos, atualizarModelos, documentos, pessoas, cargos, pronto, identidade, novoTermo, conferir, aprovarAta, expedir, destino, sessao, recuperarAcesso }: {
   recuperarAcesso?: () => void; sessao?: SessaoEditor; reuniaoInicial?: ReuniaoSecretaria; modeloInicial?: ModeloVersao;
+  expedir?: (revisao: number, acao: 'expedir-convocacao' | 'aprovar') => void;
   aprovarAta?: (id: string, revisao: number) => void; conferir?: (revisao: number) => void; destino?: string; contexto: ContextoSecretaria; documento?: DocumentoDetalhe; identidade?: string; novoTermo?: NovoTermo; retificar?: boolean; modelos: ModeloDocumento[]; atualizarModelos: () => void; documentos: DocumentoResumo[]; pessoas: { id: string; nome_completo: string }[]; cargos: { id: string; nome: string }[]; pronto: (id: string) => void
 }) {
   const preparando = !documento && !novoTermo && contexto.editor_pagina !== false
@@ -307,7 +309,12 @@ export function DocumentoForm({ contexto, documento, reuniaoInicial, modeloInici
     return secretariaApi.criarDocumento({ ...pedido, ...(novoTermo?.previa && { conferencia_abertura: novoTermo.previa.conferencia }),
       ...(soMinuta && { acao: 'preparar' }), ...(preparando && { usar_modelo_vigente: true }), contexto_id: contexto.id, restrito })
   }, r => {
-    const concluir = () => { if (aposSalvar.current === 'aprovar-ata' && aprovarAta && r.revisao) aprovarAta(r.id, r.revisao); else if (aposSalvar.current === 'salvar-conferir' && conferir && r.revisao) conferir(r.revisao); else pronto(r.id) }
+    const concluir = () => {
+      if (aposSalvar.current === 'aprovar-ata' && aprovarAta && r.revisao) aprovarAta(r.id, r.revisao)
+      else if (aposSalvar.current === 'expedir-convocacao' && expedir && r.revisao) expedir(r.revisao, 'expedir-convocacao')
+      else if (aposSalvar.current === 'salvar-conferir' && conferir && r.revisao) conferir(r.revisao)
+      else pronto(r.id)
+    }
     if (sessao) sessao.gravou(concluir)
     else concluir()
   }, `${documento?.id}:${documento?.revisao}:${contexto.id}:${retificar}:${restrito}:${autoridade}:${evidencia}`)
@@ -596,7 +603,7 @@ export function DocumentoForm({ contexto, documento, reuniaoInicial, modeloInici
     {seletorLivro}
     {termo === 'TERMO_ENCERRAMENTO' && <p>Os totais do encerramento vêm do inventário do livro.</p>}
     {!aguardaAnterior && <>
-    <div className="grid gap-4 md:grid-cols-2"><Campo label="Assunto" value={v.assunto} onChange={s => editar('assunto', s)} />{novoTermo?.previa ? <p className="text-sm">Data do termo · {v.data_documento.split('-').reverse().join('/')}</p> : <Campo label={modelo?.tipo === 'ATA' ? 'Data do ato' : 'Data do documento'} type="date" value={v.data_documento} onChange={s => editar('data_documento', s)} />}</div>
+    <div className="grid gap-4 md:grid-cols-2"><Campo label="Assunto" value={v.assunto} onChange={s => editar('assunto', s)} />{novoTermo?.previa ? <p className="text-sm">Data do termo · {v.data_documento.split('-').reverse().join('/')}</p> : <div id="data-documento"><Campo label={modelo?.tipo === 'ATA' ? 'Data do ato' : 'Data do documento'} type="date" value={v.data_documento} onChange={s => editar('data_documento', s)} /></div>}</div>
     {documento?.criado_em && modelo?.tipo === 'ATA' && <p className="text-sm">Minuta preparada em {new Date(documento.criado_em).toLocaleDateString('pt-BR')} · {numeroDocumento(documento)}</p>}
     <PainelCamposDocumento {...painelCampos} grupo={sessao ? 'preenchimento' : undefined}/>
       {catalogoPessoas.isError && <p role="alert">Falha ao carregar as pessoas cadastradas. <button type="button" onClick={() => void catalogoPessoas.refetch()}>Tentar novamente</button></p>}
@@ -638,6 +645,7 @@ export function DocumentoForm({ contexto, documento, reuniaoInicial, modeloInici
     mesa: 'Conferir mesa da reunião', 'mesa-PRESIDENTE': 'Conferir mesa da reunião', 'mesa-SECRETARIO': 'Conferir mesa da reunião',
     'quorum-ata': 'Conferir contagem e quórum', comparecentes: 'Conferir listas de comparecentes', efetivos: 'Conferir dados efetivos',
     'encerramento-ata': 'Conferir data e hora de encerramento',
+    'data-documento': 'Conferir data do documento',
     arrolados: 'Conferir signatários',
   }
   const revisaoDesatualizada = documento && documento.revisao !== revisaoInicial
@@ -700,9 +708,21 @@ export function DocumentoForm({ contexto, documento, reuniaoInicial, modeloInici
     {avisos}
   </div> : undefined
   const salvarMinutaAta = prepararAta || documento?.tipo === 'ATA'
+  const convocacaoConselho = modelo?.finalidade === 'CONVOCACAO' && contexto.orgao?.tipo === 'CONSELHO'
+  const acaoExpedicao = convocacaoConselho ? 'expedir-convocacao' : 'aprovar'
+  const temPermissaoExpedicao = convocacaoConselho ? !!documento?.tramitacao?.pode_expedir_convocacao :
+    contexto.pode_aprovar && !!documento?.encaminhado_em && !!documento.numero && !v.livro_id && !exigeGravacao &&
+    !documento.tramitacao?.data_futura && !documento.tramitacao?.pendencias.length
+  const podeExpedir = expedir && documento?.tipo === 'OUTRO' && documento.estado === 'EM_EDICAO' && !retificar &&
+    documento.tramitacao?.assinaturas && assinaturasHabilitadas() && temPermissaoExpedicao &&
+    fontes.conferida && !fontes.pendente && !fontes.erro && !haCamposPendentes && !pendenciaLeitura && !erroGravacao
   const acoes = <>
     {preparando && !prepararAta && pagina && !editarPreparacao && <Button type="button" variant="outline" onClick={() => abrirPagina(true)}>Editar página antes de criar</Button>}
     <Salvar pending={reatribuicao.carregando || reatribuicao.aberto || enviar.isPending || upload || imagensPagina.enviando} disabled={precisaRevisarLista || !!documento && documento.revisao !== revisaoInicial || !modelo || !documento && modelo?.tipo === 'ATA' && restrito && !contexto.pode_classificar_ata || prepararAta && (!v.reuniao_id || escolherLivro && politica === 'OBRIGATORIO' && !v.livro_id) || !!novoTermo && todasVersoes.length === 0 || modelo?.configuracao.motivador === 'OBRIGATORIO' && !v.motivador_id} error={sessao ? null : enviar.error} success={enviar.isSuccess} label={retificar ? 'Criar retificação' : salvarMinutaAta ? 'Salvar minuta da ata' : !documento && soMinuta ? 'Preparar minuta' : preparando ? 'Criar documento' : 'Salvar documento'} />
+    {podeExpedir && <Button type={exigeGravacao ? 'submit' : 'button'} name={acaoExpedicao} variant="outline"
+      disabled={conferenciaDesabilitada} onClick={() => { if (!exigeGravacao) expedir(documento.revisao, acaoExpedicao) }}>
+      Expedir documento
+    </Button>}
     {salvarMinutaAta && aprovarAta && !retificar && <>
       <Button type="submit" name="aprovar-ata" variant="outline"
         disabled={conferenciaDesabilitada || !v.assunto.trim() || fontes.pendente || !fontes.conferida || !resolvida || !!resolvida.pendencia_leitura}

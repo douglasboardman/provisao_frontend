@@ -660,9 +660,46 @@ describe('E04: interface da secretaria', () => {
       vi.mocked(secretariaApi.contextos).mockResolvedValue([{ ...contexto, tipo: 'ORGAO', orgao: { tipo: 'CONSELHO', ativo: true, constituicao: 'OFICIAL' } }])
       vi.mocked(secretariaApi.documento).mockResolvedValue(d)
       montar(Perfil.COMUM, '/acervo/ctx/editor/documentos/doc?painel=tramitacao')
-      expect(await screen.findByRole('button', { name: 'Expedir convocação' })).toHaveProperty('disabled', false)
+      expect(await screen.findByRole('button', { name: 'Expedir documento' })).toHaveProperty('disabled', false)
       expect(screen.queryByRole('button', { name: 'Encaminhar para aprovação' })).toBeNull()
       expect(screen.queryByRole('button', { name: 'Aprovar tecnicamente' })).toBeNull()
+    } finally {
+      vi.unstubAllEnvs()
+    }
+  })
+  it('oferece Expedir documento ao lado de Salvar e abre a conferência da revisão que acabou de salvar', async () => {
+    vi.stubEnv('VITE_FEATURE_SECRETARIA_ASSINATURAS', 'true')
+    try {
+      const d = {
+        ...documento(),
+        atuacao: { criar: true, preparar: true },
+        tramitacao: { pendencias: [], livros: false, assinaturas: true, data_futura: false, pode_expedir_convocacao: true },
+      }
+      d.versoes[0].modelo = { ...modelo.versoes[0], finalidade: 'CONVOCACAO' }
+      vi.mocked(secretariaApi.contextos).mockResolvedValue([{ ...contexto, tipo: 'ORGAO', orgao: { tipo: 'CONSELHO', ativo: true, constituicao: 'OFICIAL' } }])
+      vi.mocked(secretariaApi.modelos).mockResolvedValue([])
+      const detalhe = vi.mocked(secretariaApi.documento).mockResolvedValue(d)
+      vi.mocked(secretariaApi.previaFontes).mockImplementation(async (_, entrada) => ({
+        ...respostaFontes(entrada),
+        pendencia_leitura: entrada.assunto === 'Carta antiga' ? 'Indique o responsável pelo documento.' : null,
+      }))
+      const salvar = vi.spyOn(secretariaApi, 'editarDocumento').mockImplementation(async () => {
+        detalhe.mockResolvedValue({ ...d, revisao: 2 })
+        return { id: d.id, revisao: 2 }
+      })
+      const conferencia = vi.spyOn(secretariaApi, 'conferencia').mockRejectedValue(new Error('Fim da simulação'))
+
+      montar(Perfil.COMUM, '/acervo/ctx/editor/documentos/doc')
+      await screen.findByText('Indique o responsável pelo documento.')
+      const rodape = within(screen.getByRole('contentinfo', { name: 'Ações do editor' }))
+      expect(rodape.queryByRole('button', { name: 'Expedir documento' })).toBeNull()
+      fireEvent.change(screen.getByLabelText('Assunto'), { target: { value: 'Convocação atualizada' } })
+      expect(rodape.getByRole('button', { name: 'Salvar documento' })).toBeTruthy()
+      fireEvent.click(await rodape.findByRole('button', { name: 'Expedir documento' }))
+      await waitFor(() => expect(salvar).toHaveBeenCalledWith(d.id, expect.objectContaining({
+        revisao: 1, versao: expect.objectContaining({ assunto: 'Convocação atualizada' }),
+      })))
+      await waitFor(() => expect(conferencia).toHaveBeenCalledWith(d.id, 2, 'expedir-convocacao'))
     } finally {
       vi.unstubAllEnvs()
     }

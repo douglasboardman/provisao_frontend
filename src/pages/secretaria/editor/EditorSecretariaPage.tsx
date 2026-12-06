@@ -97,6 +97,8 @@ function Conteudo({ contexto, identidade, id, entidade, sessao }: {
   const [busca, setBusca] = useSearchParams()
   const versao = busca.get('versao')
   const conferencia = !contexto.somente_consulta_documental && busca.get('painel') === 'tramitacao' && !novo && !deModelo && versao === null
+  const acaoSolicitada = busca.get('acao')
+  const acaoExpedicao = acaoSolicitada === 'expedir-convocacao' || acaoSolicitada === 'aprovar' ? acaoSolicitada : undefined
   const ler = versao !== null || conferencia
   const reuniaoId = novo && !deModelo ? busca.get('reuniao') : null
   const livroId = busca.get('livro')
@@ -200,6 +202,7 @@ function Conteudo({ contexto, identidade, id, entidade, sessao }: {
         </details>
         {conferencia && d.estado !== 'LEGADA_CONFERIDA' && <details className="espaco-grupo" open><summary>Tramitação e assinaturas</summary>
           {v.numero === d.versao_atual && <TramitacaoDocumento fluxoLeitura={d.tipo === 'ATA'} key={d.id + ':' + d.revisao} documento={d} contexto={contexto} identidade={identidade}
+            acaoInicial={d.tipo === 'OUTRO' ? acaoExpedicao : undefined}
             corrigir={campo => trocar(caminhoEditor(contexto.id, entidade, id, { campo }))}
             retificar={() => irParaFicha('retificar')}/>}
           {!v.congelado_em && <ArtefatosDocumento documento={d} contexto={contexto} identidade={identidade} versaoId={v.id}/>}
@@ -234,6 +237,7 @@ function Conteudo({ contexto, identidade, id, entidade, sessao }: {
     novoTermo={l && finalidade ? { livro: l, finalidade, ...previaTermo.data } : undefined} atualizarModelos={() => void modelos.refetch()} sessao={sessao}
     destino={busca.get('campo') ?? undefined} documentos={documentos.data ?? []} pessoas={pessoas.data ?? []} cargos={cargos.data ?? []}
     aprovarAta={(doc, revisao) => navegar(caminhoEditor(contexto.id, entidade, doc, { painel: 'tramitacao', acao: 'aprovar' }), { replace: true, state: { ...local.state, revisaoSalva: revisao } })}
+    expedir={d ? (revisao, acao) => navegar(caminhoEditor(contexto.id, entidade, id, { painel: 'tramitacao', acao }), { replace: true, state: { ...local.state, revisaoSalva: revisao } }) : undefined}
     conferir={d ? revisao => navegar(caminhoEditor(contexto.id, entidade, id, { painel: 'tramitacao' }), { replace: true, state: { ...local.state, revisaoSalva: revisao } }) : undefined}
     pronto={async salvo => {
       if (novo) trocar(caminhoEditor(contexto.id, entidade, salvo))
