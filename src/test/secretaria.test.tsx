@@ -1360,10 +1360,14 @@ describe('E08: resoluções e atuação', () => {
     await waitFor(() => expect(consulta).toHaveBeenLastCalledWith({ tipo: 'resolucoes', pessoa: 'p', resultado: 'REJEITADA' }, 0))
     expect(await screen.findByText('Sem proponente informado')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Abrir versão' }))
-    expect((await screen.findByText('Versão 1: Carta antiga')).closest('details')?.open).toBe(true)
-    expect(screen.getByText('Versão 2: Versão atual da carta').closest('details')?.open).toBe(false)
+    const versao = await screen.findByRole<HTMLSelectElement>('combobox', { name: 'Versão do documento' })
+    expect(versao.value).toBe('v1')
+    expect(screen.queryByText('Versão 1: Carta antiga')).toBeNull()
     expect(screen.queryByRole('region', { name: 'Tramitação da versão salva' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Editar conteúdo' })).toBeNull()
+    fireEvent.change(versao, { target: { value: 'v2' } })
+    const titulos = await screen.findAllByRole('heading', { name: 'Versão atual da carta' })
+    expect(titulos.some(titulo => titulo.closest('.doc-sheet'))).toBe(true)
   })
 })
 
@@ -1379,7 +1383,11 @@ it('abre a versão histórica referenciada mesmo sem campos ou transcrição no 
   expect(screen.getAllByRole('heading', { name: 'Ata histórica referenciada' }).length).toBeGreaterThan(0)
 })
 
-it.each(['ATA', 'OUTRO'] as const)('exibe o conteúdo de %s acima e mantém a troca de versão no painel Dados', async tipo => {
+it.each([
+  ['ATA', '/acervo/ctx/editor/documentos/doc?versao=v1'],
+  ['OUTRO', '/acervo/ctx/editor/documentos/doc?versao=v1'],
+  ['OUTRO', '/acervo/ctx/documentos/doc?versao=v1'],
+] as const)('exibe cabeçalho compacto e mantém a troca de versão para %s em %s', async (tipo, rota) => {
   const d = documento()
   d.tipo = tipo
   d.estado = 'APROVADO'
@@ -1390,7 +1398,7 @@ it.each(['ATA', 'OUTRO'] as const)('exibe o conteúdo de %s acima e mantém a tr
   d.versoes.push({ ...d.versoes[0], id: 'v2', numero: 2, assunto: 'Versão atual',
     conteudo: { ...d.versoes[0].conteudo, teor: 'Conteúdo da versão atual' } })
   vi.mocked(secretariaApi.documento).mockResolvedValue(d)
-  montar(Perfil.COMUM, '/acervo/ctx/editor/documentos/doc?versao=v1')
+  montar(Perfil.COMUM, rota)
 
   const original = await screen.findByText('Conteúdo original')
   expect(original.closest('.doc-sheet')?.parentElement?.tagName).not.toBe('DETAILS')

@@ -222,7 +222,7 @@ function Conteudo({ contexto, identidade, id, entidade, sessao }: {
           : <Button onClick={() => trocar(caminhoEditor(contexto.id, entidade, id))}>Retomar edição</Button>)
         : !contexto.somente_consulta_documental && v.numero === d.versao_atual && d.estado !== 'LEGADA_CONFERIDA' && <Button onClick={() => trocar(caminhoEditor(contexto.id, entidade, id, { painel: 'tramitacao' }))}>Conferir tramitação</Button>}
       previa={d.estado === 'LEGADA_CONFERIDA' ? <article className="doc-sheet"><AtaLegadaLeitura documento={d} versaoId={v.id}/></article> :
-        <DocumentoLeitura documento={d} versaoAberta={v.id} menuAtivo={false}/>}/>
+        <DocumentoLeitura documento={d} versaoAberta={v.id}/>}/>
   }
   if (!editavel || ler) return aviso('Esta versão está disponível somente para consulta.')
   const l = livro.data

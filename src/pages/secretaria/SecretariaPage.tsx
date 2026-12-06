@@ -8,7 +8,7 @@ import { ListaDocumentos } from './ListaDocumentos'
 import { PendenciasDocumentais, RegistrosVinculados } from './RegistrosDocumentais'
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router'
 import { ArrowLeft } from 'lucide-react'
-import { ModificadorContexto, CabecalhoArea, WorkspaceHeader } from '../../components/shared/Workspace'
+import { ModificadorContexto, CabecalhoArea } from '../../components/shared/Workspace'
 import { Metadados } from './FichaDocumento'
 import { useEffect, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
@@ -70,7 +70,21 @@ function SecretariaConteudo({ identidade, admin }: { identidade: string; admin: 
     ? abaPedida : contexto ? 'documentos' : abasExtras[0]
   const retornoReuniao = typeof local.state?.origemReuniao === 'string' && local.state.origemReuniao.startsWith('/orgaos?') ? local.state.origemReuniao : undefined
   const origemConsulta = local.state?.origemConsulta === true
-  if (documentoId && contexto) return <div className="workspace"><WorkspaceHeader icon={ICONES.documento} title="Documento" description={contexto.nome} /><Button variant="outline" onClick={() => origemConsulta ? navegar(-1) : navegar(retornoReuniao ?? '/acervo' + (local.state?.retorno || '?contexto=' + encodeURIComponent(contexto.id)))}><ArrowLeft />{origemConsulta ? 'Voltar à consulta' : retornoReuniao ? 'Voltar à reunião' : 'Voltar ao contexto'}</Button><ContextoConteudo key={documentoId} documentoId={documentoId} versaoAberta={busca.get('versao') ?? undefined} identidade={identidade} contexto={contexto} admin={admin} abrir={(id, editar) => abrir(contexto.id, id, undefined, editar)} /></div>
+  if (documentoId && contexto) return <div className="workspace space-y-3">
+    <header className="flex flex-wrap items-center justify-between gap-2">
+      <div className="flex items-center gap-2">
+        <ICONES.documento aria-hidden="true" className="size-5 shrink-0 text-purple" />
+        <div className="flex flex-wrap items-baseline gap-x-3">
+          <h1 className="text-lg font-bold">Documento</h1>
+          <p className="text-sm text-muted-foreground">{contexto.nome}</p>
+        </div>
+      </div>
+      <Button variant="outline" size="sm" onClick={() => origemConsulta ? navegar(-1) : navegar(retornoReuniao ?? '/acervo' + (local.state?.retorno || '?contexto=' + encodeURIComponent(contexto.id)))}>
+        <ArrowLeft />{origemConsulta ? 'Voltar à consulta' : retornoReuniao ? 'Voltar à reunião' : 'Voltar ao contexto'}
+      </Button>
+    </header>
+    <ContextoConteudo key={documentoId} documentoId={documentoId} versaoAberta={busca.get('versao') ?? undefined} identidade={identidade} contexto={contexto} admin={admin} abrir={(id, editar) => abrir(contexto.id, id, undefined, editar)} />
+  </div>
 
   const abas: Aba[] = []
   if (contexto) {
@@ -161,6 +175,7 @@ function ContextoConteudo({ identidade, contexto, contextos = [contexto], admin,
   const editando = modo === 'institucional' && !!d && (d.estado === 'LEGADA_CONFERIDA'
     ? podeEditarLegada : contexto.pode_aprovar && ['APROVADO', 'EXPEDIDO', 'ANULADO'].includes(d.estado) && !finalidadeTermo(atual?.modelo?.finalidade))
   const operacoesDocumentais = !contexto.somente_atas && !contexto.somente_consulta_documental
+  const exibirTramitacao = operacoesDocumentais && d && atual && lendoAtual && d.estado !== 'LEGADA_CONFERIDA' && !(local.state?.revisaoSalva > d.revisao)
   const reunioes = useQuery({ queryKey: ['secretaria', identidade, contexto.id, 'reunioes', 0], queryFn: () => secretariaApi.reunioes(contexto.id, 0), enabled: operacoesDocumentais && (!!editando && d?.tipo === 'ATA' || form === 'ata-legada'), gcTime: 0 })
   const corrigindoMesa = !!docId && form === 'reuniao'
   const mesa = useQuery({ queryKey: ['secretaria', identidade, contexto.id, 'reuniao-vinculada', atual?.reuniao_id],
@@ -191,14 +206,15 @@ function ContextoConteudo({ identidade, contexto, contextos = [contexto], admin,
     {form === 'ata-legada' && pessoas.data && <AtaLegadaForm contexto={contexto} reunioes={reunioes.data ?? []} pessoas={pessoas.data} pronto={selecionar} />}
     {corrigindoMesa && contexto.pode_preparar && d && mesa.data && pessoas.data && <ReuniaoForm key={mesa.data.id + ':' + mesa.data.revisao} contexto={contexto} reuniao={mesa.data} pessoas={pessoas.data} pronto={pronto} />}
     {corrigindoMesa && (mesa.isError || pessoas.isError) && <p role="alert">Não foi possível abrir os dados da reunião.</p>}
-    {aba === 'documentos' && docId && !corrigindoMesa && <section className="space-y-4 rounded border p-4">{detalhe.isPending && <p>Carregando documento…</p>}{detalhe.isError && <p role="alert">Não foi possível consultar este documento.</p>}<div className="flex flex-wrap items-start gap-3" role="group" aria-label="Ações do documento">
+    {aba === 'documentos' && docId && !corrigindoMesa && <section className="space-y-3 rounded border p-3">{detalhe.isPending && <p>Carregando documento…</p>}{detalhe.isError && <p role="alert">Não foi possível consultar este documento.</p>}<div className="flex flex-wrap items-center gap-2" role="group" aria-label="Ações do documento">
       {d?.estado === 'LEGADA_CONFERIDA' && !contexto.somente_atas && podeEditarLegada && !editando && <Button onClick={() => { setCorrecaoSalva(false); mudarVersao(undefined); setModo('institucional') }}>Editar ata legada</Button>}
       {d && !contexto.somente_atas && !editando && selecionada && <Button variant="outline" onClick={() => abrirEditor('documentos', docId, { versao: selecionada.id })}>{selecionada.congelado_em ? 'Consultar versão' : 'Abrir prévia'}</Button>}
       <Button variant="outline" onClick={() => { setModo(null); void detalhe.refetch() }}>Recarregar documento</Button>
       {d && selecionada?.congelado_em && !editando && <ArtefatosDocumento key={`artefatos:${d.id}`} documento={d} contexto={contexto} identidade={identidade} versaoId={selecionada.id} />}
-      {d?.estado === 'LEGADA_CONFERIDA' && d.versoes.length > 1 && !editando && <label className="ml-auto flex items-center gap-2 text-sm">
-        <span className="whitespace-nowrap">Versão da ata</span>
-        <select className="h-10 min-w-40 rounded border bg-background px-2" value={selecionada?.id ?? ''} onChange={e => mudarVersao(e.target.value)}>
+      {exibirTramitacao && !editando && selecionada?.conteudo.composicao && <Button variant="ghost" onClick={() => document.getElementById('tramitacao-documento')?.focus()}>Tramitação</Button>}
+      {d && d.versoes.length > 1 && !editando && <label className="flex flex-wrap items-center gap-2 text-sm sm:ml-auto">
+        <span>{d.estado === 'LEGADA_CONFERIDA' ? 'Versão da ata' : 'Versão do documento'}</span>
+        <select className="h-10 rounded border bg-background px-2" value={selecionada?.id ?? ''} onChange={e => mudarVersao(e.target.value)}>
           {d.versoes.map(v => <option value={v.id} key={v.id}>Versão {v.numero}{v.numero === d.versao_atual ? ' (atual)' : ''}</option>)}
         </select>
       </label>}
@@ -216,13 +232,13 @@ function ContextoConteudo({ identidade, contexto, contextos = [contexto], admin,
       {!editando && <><div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_18rem]"><div className="min-w-0">
       {detalhe.data.estado === 'LEGADA_CONFERIDA'
         ? <article className="doc-sheet"><AtaLegadaLeitura linha={linha} documento={detalhe.data} versaoId={versaoLida} /></article>
-        : <DocumentoLeitura linha={linha} referenciaInicial={alvo?.referencia_texto_id} documento={detalhe.data} versaoAberta={versaoLida} mudarVersao={mudarVersao} menuAtivo={operacoesDocumentais && lendoAtual && !editando} />}</div><aside className="doc-aside"><h2 className="flex items-center gap-2 font-semibold"><ICONES.documento size={18} />Dados do documento</h2><Metadados documento={detalhe.data} identidade={identidade} versaoId={versaoLida} contexto={contexto} /></aside></div>
+        : <DocumentoLeitura linha={linha} referenciaInicial={alvo?.referencia_texto_id} documento={detalhe.data} versaoAberta={versaoLida} />}</div><aside className="doc-aside"><h2 className="flex items-center gap-2 font-semibold"><ICONES.documento size={18} />Dados do documento</h2><Metadados documento={detalhe.data} identidade={identidade} versaoId={versaoLida} contexto={contexto} /></aside></div>
       {detalhe.data.estado === 'LEGADA_CONFERIDA' && livrosHabilitados() && contexto.pode_aprovar
         && <VinculoLivroLegado key={`VinculoLivroLegado:${detalhe.data.id}`} documento={detalhe.data} identidade={identidade} />}
       {operacoesDocumentais && vinculos.canView && detalhe.data.tipo === 'ATA' && <RegistrosVinculados key={`RegistrosVinculados:${detalhe.data.id}`} id={detalhe.data.id} identidade={identidade} />}
 
       {operacoesDocumentais && selecionada?.congelado_em && detalhe.data.tramitacao?.assinaturas !== false && detalhe.data.estado !== 'LEGADA_CONFERIDA' && assinaturasHabilitadas() && !editando && <AssinaturasDocumento versaoId={selecionada.id} key={`AssinaturasDocumento:${selecionada.id}:${detalhe.data.revisao}`} documento={detalhe.data} contexto={contexto} identidade={identidade} />}
-      {operacoesDocumentais && d && !(local.state?.revisaoSalva > d.revisao) && atual && lendoAtual && d.estado !== 'LEGADA_CONFERIDA' && <TramitacaoDocumento fluxoLeitura={d.tipo === 'ATA' && !!atual.conteudo.numeracao_minuta} key={d.id+':'+d.revisao} documento={d} contexto={contexto} identidade={identidade} corrigir={editar} retificar={() => setModo('institucional')}/>}
+      {exibirTramitacao && d && atual && <TramitacaoDocumento fluxoLeitura={d.tipo === 'ATA' && !!atual.conteudo.numeracao_minuta} key={d.id+':'+d.revisao} documento={d} contexto={contexto} identidade={identidade} corrigir={editar} retificar={() => setModo('institucional')}/>}
       {!contexto.somente_consulta_documental && <HistoricoDocumento key={`HistoricoDocumento:${detalhe.data.id}`} id={detalhe.data.id} identidade={identidade} revisao={detalhe.data.revisao} />}
       </>}
       {lendoAtual && detalhe.data.estado === 'EM_EDICAO' && contexto.pode_preparar && (!detalhe.data.atuacao || detalhe.data.atuacao.criar || detalhe.data.atuacao.preparar) && <Button variant="outline" onClick={() => editando ? setModo(null) : editar()}>{editando ? 'Sair da edição' : 'Editar conteúdo'}</Button>}

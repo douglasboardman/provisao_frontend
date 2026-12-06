@@ -113,7 +113,6 @@
   .workspace > .max-w-xs input[type=date] { @apply w-auto bg-card; }
   .workspace .flex.gap-2:has(> button) { flex-wrap: wrap; }
   .workspace .grid > * { min-width: 0; }
-  .workspace .doc-sheet .doc-heading { @apply mb-5 border-b pb-5 text-center; }
 }
 @layer components {
   progress { appearance: none; border-radius: 1rem; height: .5rem; overflow: hidden; background: #e9e3f0; }
