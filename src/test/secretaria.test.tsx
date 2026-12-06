@@ -1385,6 +1385,8 @@ it.each(['ATA', 'OUTRO'] as const)('exibe o conteúdo de %s acima e mantém a tr
   d.estado = 'APROVADO'
   d.versao_atual = 2
   d.versoes[0].congelado_em = '2026-01-10'
+  d.versoes[0].fonte_congelada = { numero: '001/2026/CIPU', contexto: { nome: 'Conselho IPU' },
+    igreja: { nome: 'Igreja Presbiteriana de Uruguaiana' } }
   d.versoes.push({ ...d.versoes[0], id: 'v2', numero: 2, assunto: 'Versão atual',
     conteudo: { ...d.versoes[0].conteudo, teor: 'Conteúdo da versão atual' } })
   vi.mocked(secretariaApi.documento).mockResolvedValue(d)
@@ -1393,6 +1395,10 @@ it.each(['ATA', 'OUTRO'] as const)('exibe o conteúdo de %s acima e mantém a tr
   const original = await screen.findByText('Conteúdo original')
   expect(original.closest('.doc-sheet')?.parentElement?.tagName).not.toBe('DETAILS')
   expect(screen.queryByText('Versão 1: Carta antiga · Conteúdo congelado')).toBeNull()
+  const cabecalho = original.closest('.doc-sheet')!.querySelector('header')!
+  expect(within(cabecalho).getByText('Igreja Presbiteriana de Uruguaiana')).toBeTruthy()
+  expect(within(cabecalho).queryByText('Leitura do conteúdo preservado')).toBeNull()
+  expect(within(cabecalho).getByText('10/01/2026').parentElement?.textContent).toBe('001/2026/CIPU - 10/01/2026')
   fireEvent.change(screen.getByLabelText('Versão do documento'), { target: { value: 'v2' } })
   expect(await screen.findByText('Conteúdo da versão atual')).toBeTruthy()
 })

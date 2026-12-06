@@ -26,11 +26,20 @@ export function DocumentoLeitura({ documento: d, versaoAberta, mudarVersao, menu
   const estrutura = selecionada?.conteudo.estrutura
   const temBlocoDeAssinaturas = estrutura && [...estrutura.cabecalho, ...estrutura.corpo, ...estrutura.rodape].some(b => b.tipo === 'ASSINATURAS')
   const v = selecionada
-  const conteudo = v && <article className={mudarVersao ? 'doc-sheet mt-3' : 'doc-sheet'}>
-      <header className="doc-heading">{v.congelado_em && <p className="text-sm">Leitura do conteúdo preservado</p>}<div className="mx-auto mb-3 h-1 w-10 bg-purple" />{v.fonte_congelada?.igreja?.nome && <p className="font-semibold">{v.fonte_congelada.igreja.nome}</p>}
+  const conteudo = v && <article className={mudarVersao ? 'doc-sheet mt-3' : 'doc-sheet pt-2 sm:pt-2'}>
+      {mudarVersao ? <header className="doc-heading">
+        {v.congelado_em && <p className="text-sm">Leitura do conteúdo preservado</p>}
+        <div className="mx-auto mb-3 h-1 w-10 bg-purple" />
+        {v.fonte_congelada?.igreja?.nome && <p className="font-semibold">{v.fonte_congelada.igreja.nome}</p>}
         <p className="text-sm">{v.fonte_congelada?.contexto?.nome}</p><p className="mt-3 text-sm">{numeroDaVersao(d, v)}</p>
         <h3 className="my-2 text-2xl font-bold">{v.assunto}</h3><time className="text-sm">{dataCivil(v.data_documento)}</time>
-      </header>
+      </header> : <header className="text-center text-base leading-tight">
+        {v.fonte_congelada?.igreja?.nome && <p className="font-semibold">{v.fonte_congelada.igreja.nome}</p>}
+        {v.fonte_congelada?.contexto?.nome && <p>{v.fonte_congelada.contexto.nome}</p>}
+        <div aria-hidden="true" className="mx-auto my-2 h-1 w-10 bg-purple" />
+        <h3 className="font-semibold">{v.assunto}</h3>
+        <p>{numeroDaVersao(d, v)}{' - '}<time dateTime={v.data_documento.slice(0, 10)}>{dataCivil(v.data_documento)}</time></p>
+      </header>}
       {v.conteudo.estrutura && <LeituraEstrutura documentoId={d.id} versao={v} secaoUnica="cabecalho" valor={v.conteudo.estrutura} campos={v.conteudo.campos} tipos={v.modelo?.configuracao.tipos_campos} signatarios={signatarios} />}
       {v.conteudo.antecedente && <p>Documento anterior · {v.conteudo.antecedente.identificacao}</p>}
       {v.conteudo.composicao ? <EditorPagina referenciaInicial={referenciaInicial} dadosLeitura={leitura} imagemUrl={id => secretariaApi.anexoUrl(d.id, v.id, id) + '?visualizacao=imagem'} acoesDocumento={menuAtivo && <button type="button" onClick={() => document.getElementById('tramitacao-documento')?.focus()}>Tramitação</button>} margensConcilio={v.livro?.perfil === 'CONCILIO_IPB_2025'} valor={preencherPagina(v.conteudo.composicao, v.conteudo.campos, v.modelo?.configuracao.tipos_campos)} valores={v.conteudo.valores ?? {}} /> : <TeorDocumento linha={linha} texto={v.conteudo.teor} />}
