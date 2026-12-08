@@ -31,28 +31,44 @@ import { despesasApi } from "../../api/despesas"
 import { receitasApi } from "../../api/receitas"
 import { ApiRequestError } from "../../api/client"
 import { TipoTransacao } from "../../types/enums"
-import type { Lancamento } from "../../types/models"
+import type { ComprovanteLancamento, Lancamento } from "../../types/models"
+import { formatarDataCivil } from "../../lib/membresia-temporal"
+import { CampoComprovante, ComprovanteVinculado } from "./CampoComprovante"
 
-const TIPO_LABELS: Record<TipoTransacao, string> = { [TipoTransacao.RECEITA]: "Receita", [TipoTransacao.DESPESA]: "Despesa" }
+const TIPO_LABELS: Record<TipoTransacao, string> = { RECEITA: "Receita", DESPESA: "Despesa", TRANSFERENCIA: "Transferência" }
+const APARENCIA = {
+  RECEITA: { badge: "success", cor: "text-receita" },
+  DESPESA: { badge: "destructive", cor: "text-despesa" },
+  TRANSFERENCIA: { badge: "secondary", cor: "text-foreground" },
+} as const
 
 const schema = z.object({
-  data_transacao: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Data inválida"),
+  data_transacao: z.iso.date("Data inválida"),
   valor: z.coerce.number<number>().positive("Valor deve ser positivo"),
   tipo_transacao: z.nativeEnum(TipoTransacao),
   conta_id: z.string().uuid("Conta é obrigatória"),
+  conta_destino_id: z.string(),
   acao_id: z.string().optional().or(z.literal("")),
   receita_id: z.coerce.number<number>().optional().or(z.literal(0)),
   despesa_id: z.coerce.number<number>().optional().or(z.literal(0)),
   pessoa_id: z.string().optional().or(z.literal("")),
   observacao: z.string().max(1000).optional().or(z.literal("")),
+}).refine(d => d.tipo_transacao !== TipoTransacao.TRANSFERENCIA || (d.conta_destino_id && d.conta_destino_id !== d.conta_id), {
+  path: ["conta_destino_id"], message: "Selecione uma conta de destino diferente da origem.",
 })
 
 type FormData = z.infer<typeof schema>
+const FORMULARIO_VAZIO: FormData = {
+  data_transacao: "", valor: 0, tipo_transacao: TipoTransacao.RECEITA, conta_id: "", conta_destino_id: "",
+  acao_id: "", receita_id: 0, despesa_id: 0, pessoa_id: "", observacao: "",
+}
 
 export function LancamentosPage() {
   const [dialogOpen, setDialogOpen] = useState(false)
   const [editing, setEditing] = useState<Lancamento | null>(null)
   const [deleteTarget, setDeleteTarget] = useState<Lancamento | null>(null)
+  const [comprovante, setComprovante] = useState<ComprovanteLancamento | null>(null)
+  const [urlAnterior, setUrlAnterior] = useState<string | null>(null)
   const [filters, setFilters] = useState<LancamentosFilters>({ page: 1 })
   const { canCreate, canEdit, canDelete } = usePermissions("lancamentos")
   const queryClient = useQueryClient()
@@ -70,55 +86,72 @@ export function LancamentosPage() {
 
   const form = useForm<FormData>({
     resolver: zodResolver(schema),
-    defaultValues: { data_transacao: "", valor: 0, tipo_transacao: TipoTransacao.RECEITA, conta_id: "", acao_id: "", receita_id: 0, despesa_id: 0, pessoa_id: "", observacao: "" },
+    defaultValues: FORMULARIO_VAZIO,
   })
 
   const tipoWatch = form.watch("tipo_transacao")
+  const transferencia = tipoWatch === TipoTransacao.TRANSFERENCIA
+  const origem = form.watch("conta_id")
 
   useEffect(() => {
     if (tipoWatch === "RECEITA") form.setValue("despesa_id", 0)
     else form.setValue("receita_id", 0)
   }, [tipoWatch, form])
 
-  const createMut = useMutation({
-    mutationFn: (d: FormData) => lancamentosApi.create({
-      data_transacao: d.data_transacao, valor: d.valor, tipo_transacao: d.tipo_transacao, conta_id: d.conta_id,
-      acao_id: d.acao_id || null, pessoa_id: d.pessoa_id || null, observacao: d.observacao || null,
-      receita_id: d.receita_id || null, despesa_id: d.despesa_id || null,
-    }),
-    onSuccess: () => { queryClient.invalidateQueries({ queryKey: ["lancamentos"] }); toast({ title: "Lançamento criado com sucesso" }); closeDialog() },
-    onError: (e) => toast({ title: "Erro", description: e instanceof ApiRequestError ? e.messages[0] : "Erro ao criar", variant: "destructive" }),
+  const salvar = useMutation({
+    mutationFn: ({ id, dados }: { id?: string; dados: Partial<Lancamento> }) =>
+      id ? lancamentosApi.update(id, dados) : lancamentosApi.create(dados),
+    onSuccess: (_, { id }) => {
+      void queryClient.invalidateQueries({ queryKey: ["lancamentos"] })
+      void queryClient.invalidateQueries({ queryKey: ["dashboard"] })
+      toast({ title: id ? "Lançamento atualizado" : "Lançamento criado com sucesso" })
+      closeDialog()
+    },
+    onError: (e) => toast({ title: "Erro", description: e instanceof ApiRequestError ? e.messages[0] : "Erro ao salvar", variant: "destructive" }),
   })
-
-  const updateMut = useMutation({
-    mutationFn: ({ id, d }: { id: string; d: FormData }) => lancamentosApi.update(id, {
-      data_transacao: d.data_transacao, valor: d.valor, tipo_transacao: d.tipo_transacao, conta_id: d.conta_id,
-      acao_id: d.acao_id || null, pessoa_id: d.pessoa_id || null, observacao: d.observacao || null,
-      receita_id: d.receita_id || null, despesa_id: d.despesa_id || null,
+  const upload = useMutation({
+    mutationFn: (arquivo: File) => lancamentosApi.enviarComprovante(arquivo, editing?.id),
+    onSuccess: (item) => {
+      setComprovante(item)
+      setUrlAnterior(null)
+      void queryClient.invalidateQueries({ queryKey: ["lancamentos", "comprovantes"] })
+    },
+    onError: (e) => toast({
+      title: "Erro ao enviar comprovante",
+      description: e instanceof ApiRequestError ? e.messages[0] : "Tente novamente.",
+      variant: "destructive",
     }),
-    onSuccess: () => { queryClient.invalidateQueries({ queryKey: ["lancamentos"] }); toast({ title: "Lançamento atualizado" }); closeDialog() },
-    onError: (e) => toast({ title: "Erro", description: e instanceof ApiRequestError ? e.messages[0] : "Erro ao atualizar", variant: "destructive" }),
   })
 
   const deleteMut = useMutation({
     mutationFn: (id: string) => lancamentosApi.remove(id),
-    onSuccess: () => { queryClient.invalidateQueries({ queryKey: ["lancamentos"] }); toast({ title: "Lançamento excluído" }); setDeleteTarget(null) },
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["lancamentos"] })
+      void queryClient.invalidateQueries({ queryKey: ["dashboard"] })
+      toast({ title: "Lançamento excluído" })
+      setDeleteTarget(null)
+    },
     onError: (e) => toast({ title: "Erro", description: e instanceof ApiRequestError ? e.messages[0] : "Erro ao excluir", variant: "destructive" }),
   })
 
   function openCreate() {
     setEditing(null)
-    form.reset({ data_transacao: new Date().toISOString().split("T")[0], valor: 0, tipo_transacao: TipoTransacao.RECEITA, conta_id: "", acao_id: "", receita_id: 0, despesa_id: 0, pessoa_id: "", observacao: "" })
+    setComprovante(null)
+    setUrlAnterior(null)
+    form.reset({ ...FORMULARIO_VAZIO, data_transacao: new Date().toISOString().split("T")[0] })
     setDialogOpen(true)
   }
 
   function openEdit(item: Lancamento) {
     setEditing(item)
+    setComprovante(item.comprovante ?? null)
+    setUrlAnterior(item.comprovante_url)
     form.reset({
       data_transacao: item.data_transacao.split("T")[0],
-      valor: item.valor,
+      valor: Number(item.valor),
       tipo_transacao: item.tipo_transacao,
       conta_id: item.conta_id,
+      conta_destino_id: item.conta_destino_id ?? "",
       acao_id: item.acao_id ?? "",
       receita_id: item.receita_id ?? 0,
       despesa_id: item.despesa_id ?? 0,
@@ -131,8 +164,17 @@ export function LancamentosPage() {
   function closeDialog() { setDialogOpen(false); setEditing(null); form.reset() }
 
   function onSubmit(d: FormData) {
-    if (editing) updateMut.mutate({ id: editing.id, d })
-    else createMut.mutate(d)
+    if (upload.isPending) return
+    const transferir = d.tipo_transacao === TipoTransacao.TRANSFERENCIA
+    salvar.mutate({ id: editing?.id, dados: {
+      data_transacao: d.data_transacao, valor: d.valor, tipo_transacao: d.tipo_transacao,
+      conta_id: d.conta_id, conta_destino_id: transferir ? d.conta_destino_id : null,
+      acao_id: transferir ? null : d.acao_id || null, pessoa_id: transferir ? null : d.pessoa_id || null,
+      receita_id: d.tipo_transacao === TipoTransacao.RECEITA ? d.receita_id || null : null,
+      despesa_id: d.tipo_transacao === TipoTransacao.DESPESA ? d.despesa_id || null : null,
+      observacao: d.observacao || null,
+      comprovante_id: comprovante?.id ?? null, comprovante_url: comprovante ? null : urlAnterior,
+    } })
   }
 
   const lancamentos = response?.data ?? []
@@ -143,13 +185,13 @@ export function LancamentosPage() {
       key: "data_transacao",
       header: "Data",
       sortable: true,
-      render: (item) => <span className="text-sm">{new Date(item.data_transacao).toLocaleDateString("pt-BR")}</span>,
+      render: (item) => <span className="text-sm">{formatarDataCivil(item.data_transacao)}</span>,
     },
     {
       key: "tipo_transacao",
       header: "Tipo",
       render: (item) => (
-        <Badge variant={item.tipo_transacao === TipoTransacao.RECEITA ? "success" : "destructive"}>
+        <Badge variant={APARENCIA[item.tipo_transacao].badge}>
           {TIPO_LABELS[item.tipo_transacao]}
         </Badge>
       ),
@@ -159,7 +201,7 @@ export function LancamentosPage() {
       header: "Valor",
       sortable: true,
       render: (item) => (
-        <span className={`font-mono font-medium ${item.tipo_transacao === TipoTransacao.RECEITA ? "text-receita" : "text-despesa"}`}>
+        <span className={`font-mono font-medium ${APARENCIA[item.tipo_transacao].cor}`}>
           {Number(item.valor).toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}
         </span>
       ),
@@ -167,7 +209,7 @@ export function LancamentosPage() {
     {
       key: "conta",
       header: "Conta",
-      render: (item) => <span>{item.contas?.descricao ?? "—"}</span>,
+      render: (item) => <span>{item.contas?.descricao ?? "—"}{item.conta_destino ? ` → ${item.conta_destino.descricao}` : ""}</span>,
     },
     {
       key: "pessoa",
@@ -178,6 +220,11 @@ export function LancamentosPage() {
       key: "observacao",
       header: "Obs.",
       render: (item) => <span className="text-xs text-muted-foreground truncate max-w-[150px] block">{item.observacao ?? "—"}</span>,
+    },
+    {
+      key: "comprovante",
+      header: "Comprovante",
+      render: (item) => <span className="block max-w-[220px] text-sm"><ComprovanteVinculado comprovante={item.comprovante} url={item.comprovante_url} /></span>,
     },
   ]
 
@@ -205,6 +252,7 @@ export function LancamentosPage() {
             <SelectItem value="all">Todos</SelectItem>
             <SelectItem value="RECEITA">Receitas</SelectItem>
             <SelectItem value="DESPESA">Despesas</SelectItem>
+            <SelectItem value="TRANSFERENCIA">Transferências</SelectItem>
           </SelectContent>
         </Select>
         <Select value={filters.conta_id ?? "all"} onValueChange={(v) => setFilters((f) => ({ ...f, conta_id: v === "all" ? undefined : v, page: 1 }))}>
@@ -239,8 +287,8 @@ export function LancamentosPage() {
         </>
       )}
 
-      <Dialog open={dialogOpen} onOpenChange={(o) => !o && closeDialog()}>
-        <DialogContent className="max-w-2xl max-h-[85vh] overflow-y-auto">
+      <Dialog open={dialogOpen} onOpenChange={(o) => !o && !upload.isPending && !salvar.isPending && closeDialog()}>
+        <DialogContent aria-describedby={undefined} className="max-w-2xl max-h-[85vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>{editing ? "Editar" : "Novo"} Lançamento</DialogTitle>
           </DialogHeader>
@@ -259,7 +307,7 @@ export function LancamentosPage() {
               <div className="space-y-2">
                 <Label>Tipo *</Label>
                 <Select value={tipoWatch} onValueChange={(v) => form.setValue("tipo_transacao", v as TipoTransacao)}>
-                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectTrigger aria-label="Tipo"><SelectValue /></SelectTrigger>
                   <SelectContent>
                     {Object.entries(TIPO_LABELS).map(([k, v]) => <SelectItem key={k} value={k}>{v}</SelectItem>)}
                   </SelectContent>
@@ -268,16 +316,28 @@ export function LancamentosPage() {
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="space-y-2">
-                <Label>Conta *</Label>
-                <Select value={form.watch("conta_id")} onValueChange={(v) => form.setValue("conta_id", v)}>
-                  <SelectTrigger><SelectValue placeholder="Selecione" /></SelectTrigger>
+                <Label>{transferencia ? "Conta de origem *" : "Conta *"}</Label>
+                <Select value={origem} onValueChange={(v) => {
+                  form.setValue("conta_id", v)
+                  if (v === form.getValues("conta_destino_id")) form.setValue("conta_destino_id", "")
+                }}>
+                  <SelectTrigger aria-label={transferencia ? "Conta de origem" : "Conta"}><SelectValue placeholder="Selecione" /></SelectTrigger>
                   <SelectContent>
                     {contas?.map((c) => <SelectItem key={c.id} value={c.id}>{c.descricao}</SelectItem>)}
                   </SelectContent>
                 </Select>
                 {form.formState.errors.conta_id && <p className="text-xs text-destructive">{form.formState.errors.conta_id.message}</p>}
               </div>
-              <div className="space-y-2">
+              {transferencia ? <div className="space-y-2">
+                <Label>Conta de destino *</Label>
+                <Select value={form.watch("conta_destino_id")} onValueChange={(v) => form.setValue("conta_destino_id", v, { shouldValidate: true })}>
+                  <SelectTrigger aria-label="Conta de destino"><SelectValue placeholder="Selecione" /></SelectTrigger>
+                  <SelectContent>
+                    {contas?.filter(c => c.id !== origem).map(c => <SelectItem key={c.id} value={c.id}>{c.descricao}</SelectItem>)}
+                  </SelectContent>
+                </Select>
+                {form.formState.errors.conta_destino_id && <p className="text-xs text-destructive">{form.formState.errors.conta_destino_id.message}</p>}
+              </div> : <div className="space-y-2">
                 <Label>Ação</Label>
                 <Select value={form.watch("acao_id") ?? ""} onValueChange={(v) => form.setValue("acao_id", v === "__none__" ? "" : v)}>
                   <SelectTrigger><SelectValue placeholder="Nenhuma" /></SelectTrigger>
@@ -286,9 +346,9 @@ export function LancamentosPage() {
                     {acoes?.map((a) => <SelectItem key={a.id} value={a.id}>{a.nome}</SelectItem>)}
                   </SelectContent>
                 </Select>
-              </div>
+              </div>}
             </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            {!transferencia && <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="space-y-2">
                 <Label>{tipoWatch === TipoTransacao.RECEITA ? "Tipo de Receita" : "Tipo de Despesa"}</Label>
                 {tipoWatch === TipoTransacao.RECEITA ? (
@@ -311,15 +371,19 @@ export function LancamentosPage() {
                 <Label>Pessoa</Label>
                 <SeletorPessoa value={form.watch("pessoa_id") ?? ""} onChange={(v) => form.setValue("pessoa_id", v)} rotulo="Pessoa" opcoes={pessoas?.map(p => ({ id: p.id, nome: p.nome_completo }))} />
               </div>
-            </div>
+            </div>}
             <div className="space-y-2">
               <Label htmlFor="observacao">Observação</Label>
               <Textarea id="observacao" {...form.register("observacao")} rows={2} />
             </div>
+            <CampoComprovante comprovante={comprovante} url={urlAnterior} enviando={upload.isPending}
+              selecionar={item => { setComprovante(item); setUrlAnterior(null) }}
+              remover={() => { setComprovante(null); setUrlAnterior(null) }}
+              enviar={arquivo => upload.mutate(arquivo)} />
             <DialogFooter>
-              <Button type="button" variant="outline" onClick={closeDialog}>Cancelar</Button>
-              <Button type="submit" disabled={createMut.isPending || updateMut.isPending}>
-                {(createMut.isPending || updateMut.isPending) ? "Salvando..." : "Salvar"}
+              <Button type="button" variant="outline" onClick={closeDialog} disabled={upload.isPending || salvar.isPending}>Cancelar</Button>
+              <Button type="submit" disabled={upload.isPending || salvar.isPending}>
+                {salvar.isPending ? "Salvando..." : "Salvar"}
               </Button>
             </DialogFooter>
           </form>

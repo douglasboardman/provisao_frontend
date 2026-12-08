@@ -40,6 +40,7 @@ export enum TipoConta {
 export enum TipoTransacao {
   RECEITA = "RECEITA",
   DESPESA = "DESPESA",
+  TRANSFERENCIA = "TRANSFERENCIA",
 }
 
 export enum TipoEvento {

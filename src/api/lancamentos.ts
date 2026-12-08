@@ -1,5 +1,5 @@
 import { apiClient } from "./client"
-import type { Lancamento } from "../types/models"
+import type { ComprovanteLancamento, Lancamento } from "../types/models"
 import type { PaginatedResponse } from "../types/api"
 
 export interface LancamentosFilters {
@@ -17,6 +17,14 @@ export interface BalancoMensal {
   total_despesas: number
   saldo: number
   lancamentos: Lancamento[]
+  saldos_contas?: {
+    id: string
+    descricao: string
+    saldo_anterior: number
+    saldo_final: number
+    transferencias_recebidas: number
+    transferencias_enviadas: number
+  }[]
 }
 
 function buildQuery(filters?: LancamentosFilters): string {
@@ -49,4 +57,19 @@ export const lancamentosApi = {
 
   remove: (id: string) =>
     apiClient.delete<Lancamento>(`lancamentos/${id}`),
+
+  listarComprovantes: (busca: string, page: number) => {
+    const params = new URLSearchParams({ busca, page: String(page) })
+    return apiClient.get<PaginatedResponse<ComprovanteLancamento>>(`lancamentos/comprovantes?${params}`)
+  },
+
+  enviarComprovante: (arquivo: File, lancamentoId?: string) => {
+    const form = new FormData()
+    form.append("file", arquivo)
+    const path = lancamentoId ? `lancamentos/${lancamentoId}/comprovantes` : "lancamentos/comprovantes"
+    return apiClient.postForm<ComprovanteLancamento>(path, form)
+  },
+
+  urlComprovante: (id: string) =>
+    `${import.meta.env.VITE_API_URL || "http://localhost:3000"}/lancamentos/comprovantes/${encodeURIComponent(id)}`,
 }

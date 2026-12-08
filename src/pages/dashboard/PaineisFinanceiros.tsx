@@ -23,10 +23,11 @@ export function PaineisFinanceiros({ dados }: { dados: Dashboard }) {
   const painelRecentes = recentes && (recentes.length > 0 || dados.modelo === 'financeiro') && <PainelDashboard key="recentes" icone={ICONES.lancamentos} titulo="Últimos lançamentos">
     {recentes.length ? <ul className="divide-y">{recentes.map(l => {
       const receita = l.tipo_transacao === 'RECEITA'
+      const transferencia = l.tipo_transacao === 'TRANSFERENCIA'
       return <li key={l.id} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 py-3 text-sm">
-        <div className="min-w-0"><p className="break-words font-medium">{l.observacao || (receita ? 'Receita' : 'Despesa')}</p>
+        <div className="min-w-0"><p className="break-words font-medium">{l.observacao || (transferencia ? 'Transferência' : receita ? 'Receita' : 'Despesa')}</p>
           <p className="text-xs text-muted-foreground">{formatarDataCivil(l.data_transacao)}</p></div>
-        <strong className={'tabular-nums ' + (receita ? 'text-receita' : 'text-despesa')}>{receita ? '+' : '−'}{moeda.format(l.valor)}</strong>
+        <strong className={'tabular-nums ' + (transferencia ? 'text-foreground' : receita ? 'text-receita' : 'text-despesa')}>{transferencia ? '' : receita ? '+' : '−'}{moeda.format(l.valor)}</strong>
       </li>
     })}</ul> : <p className="text-sm text-muted-foreground">Nenhum lançamento registrado.</p>}
   </PainelDashboard>

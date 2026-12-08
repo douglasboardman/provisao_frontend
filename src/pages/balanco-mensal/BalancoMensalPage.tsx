@@ -7,6 +7,7 @@ import { Button } from "../../components/ui/button"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../../components/ui/select"
 import { lancamentosApi } from "../../api/lancamentos"
 import { TipoTransacao } from "../../types/enums"
+import { formatarDataCivil } from "../../lib/membresia-temporal"
 
 const MESES = [
   "Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho",
@@ -32,6 +33,7 @@ export function BalancoMensalPage() {
   const totalDespesas = balanco?.total_despesas ?? 0
   const saldo = balanco?.saldo ?? 0
   const lancamentos = balanco?.lancamentos ?? []
+  const saldos = balanco?.saldos_contas ?? []
 
   return (
     <div className="workspace">
@@ -65,28 +67,57 @@ export function BalancoMensalPage() {
         <div className="py-16 text-center text-muted-foreground">Carregando...</div>
       ) : (
         <>
+          {saldos.length > 0 && (
+            <section className="surface space-y-3" aria-label="Saldos por conta">
+              <CabecalhoPainel icone={Scale} titulo="Saldos por conta" />
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[580px] text-sm">
+                  <thead><tr className="border-b text-muted-foreground">
+                    <th scope="col" className="p-2 text-left">Conta</th>
+                    <th scope="col" className="p-2 text-right">Saldo anterior</th>
+                    <th scope="col" className="p-2 text-right">Transferências recebidas</th>
+                    <th scope="col" className="p-2 text-right">Transferências enviadas</th>
+                    <th scope="col" className="p-2 text-right">Saldo final</th>
+                  </tr></thead>
+                  <tbody>
+                    {saldos.map(c => <tr key={c.id} className="border-b last:border-0">
+                      <th scope="row" className="p-2 text-left font-medium">{c.descricao}</th>
+                      <td className="whitespace-nowrap p-2 text-right tabular-nums">{fmt(c.saldo_anterior)}</td>
+                      <td className="whitespace-nowrap p-2 text-right tabular-nums">{fmt(c.transferencias_recebidas)}</td>
+                      <td className="whitespace-nowrap p-2 text-right tabular-nums">{fmt(c.transferencias_enviadas)}</td>
+                      <td className="whitespace-nowrap p-2 text-right font-medium tabular-nums">{fmt(c.saldo_final)}</td>
+                    </tr>)}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          )}
           {lancamentos.length > 0 && (
             <div className="surface space-y-4">
               <CabecalhoPainel icone={ArrowRightLeft} titulo={`Lançamentos de ${MESES[mes]} ${ano}`} />
               <div className="space-y-2">
                 {lancamentos.map((l) => {
-                  const descricao = l.tipo_transacao === TipoTransacao.RECEITA
-                    ? (l.receitas?.nome ?? "Receita")
-                    : (l.despesas?.nome ?? "Despesa")
+                  const receita = l.tipo_transacao === TipoTransacao.RECEITA
+                  const transferencia = l.tipo_transacao === TipoTransacao.TRANSFERENCIA
+                  const descricao = transferencia ? "Transferência" : receita ? l.receitas?.nome ?? "Receita" : l.despesas?.nome ?? "Despesa"
+                  const cor = transferencia ? "text-foreground" : receita ? "text-receita" : "text-despesa"
                   return (
                     <div key={l.id} className="flex items-center justify-between py-2 border-b border-border last:border-0">
                       <div className="flex items-center gap-3">
-                        <div className={`w-2 h-2 rounded-full flex-shrink-0 ${l.tipo_transacao === TipoTransacao.RECEITA ? "bg-receita" : "bg-despesa"}`} />
+                        {transferencia
+                          ? <ArrowRightLeft size={15} className="shrink-0" aria-hidden="true" />
+                          : <div className={`w-2 h-2 rounded-full shrink-0 ${receita ? "bg-receita" : "bg-despesa"}`} />}
                         <div>
                           <p className="text-sm font-medium">{descricao}</p>
                           <p className="text-xs text-muted-foreground">
-                            {new Date(l.data_transacao).toLocaleDateString("pt-BR")}
+                            {formatarDataCivil(l.data_transacao)}
+                            {transferencia && ` · ${l.contas?.descricao ?? "—"} → ${l.conta_destino?.descricao ?? "—"}`}
                             {l.observacao && ` · ${l.observacao}`}
                           </p>
                         </div>
                       </div>
-                      <span className={`font-mono font-medium ${l.tipo_transacao === TipoTransacao.RECEITA ? "text-receita" : "text-despesa"}`}>
-                        {l.tipo_transacao === TipoTransacao.RECEITA ? "+" : "−"}{fmt(l.valor)}
+                      <span className={`shrink-0 font-mono font-medium ${cor}`}>
+                        {transferencia ? "" : receita ? "+" : "−"}{fmt(Number(l.valor))}
                       </span>
                     </div>
                   )

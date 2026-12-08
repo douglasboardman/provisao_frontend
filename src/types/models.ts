@@ -177,6 +177,13 @@ export interface Receita {
   cat_receita?: CatReceita
 }
 
+export interface ComprovanteLancamento {
+  id: string
+  nome: string
+  created_at: string
+  arquivo: { tamanho: number }
+}
+
 export interface Lancamento {
   id: string
   igreja_id: string
@@ -184,6 +191,7 @@ export interface Lancamento {
   valor: number
   tipo_transacao: TipoTransacao
   conta_id: string
+  conta_destino_id?: string | null
   acao_id: string | null
   receita_id: number | null
   despesa_id: number | null
@@ -191,9 +199,12 @@ export interface Lancamento {
   usuario_id: string
   observacao: string | null
   comprovante_url: string | null
+  comprovante_id?: string | null
   created_at: string
   updated_at: string
   contas?: Conta
+  conta_destino?: Conta | null
+  comprovante?: ComprovanteLancamento | null
   acoes?: Acao | null
   receitas?: Receita | null
   despesas?: Despesa | null
