@@ -121,7 +121,8 @@ function App() {
 
           {/* Financeiro */}
           <Route path="contas" element={<ContasPage />} />
-          <Route path="lancamentos" element={<LancamentosPage />} />
+          <Route path="lancamentos" element={<LancamentosPage key="lancamentos" />} />
+          <Route path="transferencias" element={<LancamentosPage key="transferencias" somenteTransferencias />} />
           <Route path="receitas" element={<TipoReceitaPage />} />
           <Route path="despesas" element={<TipoDespesaPage />} />
           <Route path="balanco-mensal" element={<BalancoMensalPage />} />

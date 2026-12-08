@@ -63,13 +63,15 @@ const FORMULARIO_VAZIO: FormData = {
   acao_id: "", receita_id: 0, despesa_id: 0, pessoa_id: "", observacao: "",
 }
 
-export function LancamentosPage() {
+export function LancamentosPage({ somenteTransferencias = false }: { somenteTransferencias?: boolean }) {
+  const area = somenteTransferencias ? "transferencias" : "lancamentos"
+  const tipoInicial = somenteTransferencias ? TipoTransacao.TRANSFERENCIA : TipoTransacao.RECEITA
   const [dialogOpen, setDialogOpen] = useState(false)
   const [editing, setEditing] = useState<Lancamento | null>(null)
   const [deleteTarget, setDeleteTarget] = useState<Lancamento | null>(null)
   const [comprovante, setComprovante] = useState<ComprovanteLancamento | null>(null)
   const [urlAnterior, setUrlAnterior] = useState<string | null>(null)
-  const [filters, setFilters] = useState<LancamentosFilters>({ page: 1 })
+  const [filters, setFilters] = useState<LancamentosFilters>({ page: 1, tipo: somenteTransferencias ? tipoInicial : undefined })
   const { canCreate, canEdit, canDelete } = usePermissions("lancamentos")
   const queryClient = useQueryClient()
 
@@ -79,14 +81,14 @@ export function LancamentosPage() {
   })
 
   const { data: contas } = useQuery({ queryKey: ["contas"], queryFn: contasApi.list })
-  const { data: acoes } = useQuery({ queryKey: ["acoes"], queryFn: acoesApi.list })
-  const { data: pessoas } = useQuery({ queryKey: ["pessoas"], queryFn: pessoasApi.list })
-  const { data: despesas } = useQuery({ queryKey: ["despesas"], queryFn: despesasApi.list })
-  const { data: receitas } = useQuery({ queryKey: ["receitas"], queryFn: receitasApi.list })
+  const { data: acoes } = useQuery({ queryKey: ["acoes"], queryFn: acoesApi.list, enabled: !somenteTransferencias })
+  const { data: pessoas } = useQuery({ queryKey: ["pessoas"], queryFn: pessoasApi.list, enabled: !somenteTransferencias })
+  const { data: despesas } = useQuery({ queryKey: ["despesas"], queryFn: despesasApi.list, enabled: !somenteTransferencias })
+  const { data: receitas } = useQuery({ queryKey: ["receitas"], queryFn: receitasApi.list, enabled: !somenteTransferencias })
 
   const form = useForm<FormData>({
     resolver: zodResolver(schema),
-    defaultValues: FORMULARIO_VAZIO,
+    defaultValues: { ...FORMULARIO_VAZIO, tipo_transacao: tipoInicial },
   })
 
   const tipoWatch = form.watch("tipo_transacao")
@@ -138,7 +140,7 @@ export function LancamentosPage() {
     setEditing(null)
     setComprovante(null)
     setUrlAnterior(null)
-    form.reset({ ...FORMULARIO_VAZIO, data_transacao: new Date().toISOString().split("T")[0] })
+    form.reset({ ...FORMULARIO_VAZIO, tipo_transacao: tipoInicial, data_transacao: new Date().toISOString().split("T")[0] })
     setDialogOpen(true)
   }
 
@@ -208,7 +210,7 @@ export function LancamentosPage() {
     },
     {
       key: "conta",
-      header: "Conta",
+      header: somenteTransferencias ? "Origem → destino" : "Conta",
       render: (item) => <span>{item.contas?.descricao ?? "—"}{item.conta_destino ? ` → ${item.conta_destino.descricao}` : ""}</span>,
     },
     {
@@ -239,14 +241,14 @@ export function LancamentosPage() {
 
   return (
     <div className="workspace">
-      <CabecalhoArea area="lancamentos" title="Lançamentos" description="Gerencie os lançamentos financeiros">
+      <CabecalhoArea area={area} description={somenteTransferencias ? "Movimentações entre contas" : "Gerencie os lançamentos financeiros"}>
         {canCreate && (
-          <Button onClick={openCreate}><Plus size={18} className="mr-2" />Novo Lançamento</Button>
+          <Button onClick={openCreate}><Plus size={18} className="mr-2" />{somenteTransferencias ? "Nova transferência" : "Novo Lançamento"}</Button>
         )}
       </CabecalhoArea>
 
-      <section aria-label="Filtros de lançamentos" className="surface flex flex-wrap gap-3">
-        <Select value={filters.tipo ?? "all"} onValueChange={(v) => setFilters((f) => ({ ...f, tipo: v === "all" ? undefined : v, page: 1 }))}>
+      <section aria-label={somenteTransferencias ? "Filtros de transferências" : "Filtros de lançamentos"} className="surface flex flex-wrap gap-3">
+        {!somenteTransferencias && <Select value={filters.tipo ?? "all"} onValueChange={(v) => setFilters((f) => ({ ...f, tipo: v === "all" ? undefined : v, page: 1 }))}>
           <SelectTrigger aria-label="Tipo de lançamento" className="w-[160px]"><SelectValue placeholder="Tipo" /></SelectTrigger>
           <SelectContent>
             <SelectItem value="all">Todos</SelectItem>
@@ -254,7 +256,7 @@ export function LancamentosPage() {
             <SelectItem value="DESPESA">Despesas</SelectItem>
             <SelectItem value="TRANSFERENCIA">Transferências</SelectItem>
           </SelectContent>
-        </Select>
+        </Select>}
         <Select value={filters.conta_id ?? "all"} onValueChange={(v) => setFilters((f) => ({ ...f, conta_id: v === "all" ? undefined : v, page: 1 }))}>
           <SelectTrigger aria-label="Conta bancária ou caixa" className="w-[200px]"><SelectValue placeholder="Conta" /></SelectTrigger>
           <SelectContent>
@@ -267,10 +269,13 @@ export function LancamentosPage() {
       {isLoading ? (
         <div className="py-16 text-center text-muted-foreground">Carregando...</div>
       ) : !lancamentos.length ? (
-        <EmptyState icon={ICONES.lancamentos} title="Nenhum lançamento" description="Nenhum lançamento encontrado" />
+        <EmptyState icon={ICONES[area]} title={somenteTransferencias ? "Nenhuma transferência" : "Nenhum lançamento"}
+          description={somenteTransferencias ? "Movimentações entre as contas selecionadas aparecem aqui." : "Nenhum lançamento encontrado"} />
       ) : (
         <>
-          <DataTable data={lancamentos} columns={columns} keyExtractor={(item) => item.id} actions={actions} />
+          <DataTable data={lancamentos}
+            columns={somenteTransferencias ? columns.filter(({ key }) => key !== "tipo_transacao" && key !== "pessoa") : columns}
+            keyExtractor={(item) => item.id} actions={actions} />
           {meta && meta.total_pages > 1 && (
             <div className="flex items-center justify-center gap-2 pt-4">
               <Button variant="outline" size="sm" disabled={meta.page <= 1} onClick={() => setFilters((f) => ({ ...f, page: meta.page - 1 }))}>
@@ -290,10 +295,10 @@ export function LancamentosPage() {
       <Dialog open={dialogOpen} onOpenChange={(o) => !o && !upload.isPending && !salvar.isPending && closeDialog()}>
         <DialogContent aria-describedby={undefined} className="max-w-2xl max-h-[85vh] overflow-y-auto">
           <DialogHeader>
-            <DialogTitle>{editing ? "Editar" : "Novo"} Lançamento</DialogTitle>
+            <DialogTitle>{somenteTransferencias ? (editing ? "Editar transferência" : "Nova transferência") : (editing ? "Editar Lançamento" : "Novo Lançamento")}</DialogTitle>
           </DialogHeader>
           <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div className={somenteTransferencias ? "grid grid-cols-1 gap-4 sm:grid-cols-2" : "grid grid-cols-1 gap-4 sm:grid-cols-3"}>
               <div className="space-y-2">
                 <Label htmlFor="data_transacao">Data *</Label>
                 <Input id="data_transacao" type="date" {...form.register("data_transacao")} />
@@ -304,7 +309,7 @@ export function LancamentosPage() {
                 <Input id="valor" type="number" step="0.01" {...form.register("valor", { valueAsNumber: true })} />
                 {form.formState.errors.valor && <p className="text-xs text-destructive">{form.formState.errors.valor.message}</p>}
               </div>
-              <div className="space-y-2">
+              {!somenteTransferencias && <div className="space-y-2">
                 <Label>Tipo *</Label>
                 <Select value={tipoWatch} onValueChange={(v) => form.setValue("tipo_transacao", v as TipoTransacao)}>
                   <SelectTrigger aria-label="Tipo"><SelectValue /></SelectTrigger>
@@ -312,7 +317,7 @@ export function LancamentosPage() {
                     {Object.entries(TIPO_LABELS).map(([k, v]) => <SelectItem key={k} value={k}>{v}</SelectItem>)}
                   </SelectContent>
                 </Select>
-              </div>
+              </div>}
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="space-y-2">

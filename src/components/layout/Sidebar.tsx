@@ -38,6 +38,7 @@ const navEntries: NavEntry[] = [
   { kind: "group", label: "Financeiro" },
   areaNav('contas', ["contas"]),
   areaNav('lancamentos', ["lancamentos"]),
+  areaNav('transferencias', ["lancamentos"]),
   areaNav('balancoMensal', ["balanco-mensal"]),
 
   { kind: "group", label: "Cadastros" },
