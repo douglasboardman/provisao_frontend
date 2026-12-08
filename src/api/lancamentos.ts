@@ -1,13 +1,26 @@
 import { apiClient } from "./client"
-import type { ComprovanteLancamento, Lancamento } from "../types/models"
+import type { ComprovanteLancamento, Lancamento, Conta, Pessoa } from "../types/models"
 import type { PaginatedResponse } from "../types/api"
+import type { TipoTransacao } from "../types/enums"
 
 export interface LancamentosFilters {
-  tipo?: string
+  tipo?: TipoTransacao
   conta_id?: string
+  pessoa_id?: string
+  cat_receita_id?: number
+  cat_despesa_id?: number
+  de?: string
+  ate?: string
   page?: number
   mes?: number
   ano?: number
+}
+
+export interface OpcoesFiltrosLancamentos {
+  contas: Pick<Conta, "id" | "descricao">[]
+  pessoas: Pick<Pessoa, "id" | "nome_completo">[]
+  categorias_receita: { id: number; nome: string }[]
+  categorias_despesa: { id: number; nome: string }[]
 }
 
 export interface BalancoMensal {
@@ -30,11 +43,9 @@ export interface BalancoMensal {
 function buildQuery(filters?: LancamentosFilters): string {
   if (!filters) return ""
   const params = new URLSearchParams()
-  if (filters.tipo) params.set("tipo", filters.tipo)
-  if (filters.conta_id) params.set("conta_id", filters.conta_id)
-  if (filters.page) params.set("page", String(filters.page))
-  if (filters.mes !== undefined) params.set("mes", String(filters.mes))
-  if (filters.ano !== undefined) params.set("ano", String(filters.ano))
+  for (const [chave, valor] of Object.entries(filters)) {
+    if (valor !== undefined && valor !== "") params.set(chave, String(valor))
+  }
   const qs = params.toString()
   return qs ? `?${qs}` : ""
 }
@@ -42,6 +53,8 @@ function buildQuery(filters?: LancamentosFilters): string {
 export const lancamentosApi = {
   list: (filters?: LancamentosFilters) =>
     apiClient.get<PaginatedResponse<Lancamento>>(`lancamentos${buildQuery(filters)}`),
+
+  opcoesDeFiltro: () => apiClient.get<OpcoesFiltrosLancamentos>("lancamentos/filtros"),
 
   balanco: (mes: number, ano: number) =>
     apiClient.get<BalancoMensal>(`lancamentos/balanco?mes=${mes}&ano=${ano}`),

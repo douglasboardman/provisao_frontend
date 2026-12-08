@@ -11,6 +11,7 @@ const rotas: Record<string, string[]> = {
   '/receitas': ['receitas'], '/despesas': ['despesas'],
   '/tipo-receita': ['receitas'], '/tipo-despesa': ['despesas'],
   '/cat-receita': ['cat-receita'], '/cat-despesa': ['cat-despesa'], '/balanco-mensal': ['balanco-mensal'],
+  '/relatorios-financeiros': ['balanco-mensal'],
   '/acoes': ['acoes'],
   '/usuarios': ['usuarios', 'solicitacoes-acesso'], '/solicitacoes-acesso': ['solicitacoes-acesso'],
   '/autorizacoes-financeiras': ['autorizacoes-financeiras'],

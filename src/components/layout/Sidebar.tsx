@@ -40,6 +40,7 @@ const navEntries: NavEntry[] = [
   areaNav('lancamentos', ["lancamentos"]),
   areaNav('transferencias', ["lancamentos"]),
   areaNav('balancoMensal', ["balanco-mensal"]),
+  areaNav('relatoriosFinanceiros', ['balanco-mensal']),
 
   { kind: "group", label: "Cadastros" },
   areaNav('receitas', ["cat-receita"]),

@@ -1,23 +1,33 @@
 import { useDeferredValue, useEffect, useRef, useState } from "react"
 import { useQuery } from "@tanstack/react-query"
-import { Paperclip, Upload } from "lucide-react"
+import { Upload } from "lucide-react"
 import { lancamentosApi } from "../../api/lancamentos"
 import { Button } from "../../components/ui/button"
 import { Input } from "../../components/ui/input"
 import { ICONES } from "../../lib/icones"
 import type { ComprovanteLancamento } from "../../types/models"
 
-export function ComprovanteVinculado({ comprovante, url }: { comprovante?: ComprovanteLancamento | null; url?: string | null }) {
-  if (comprovante) return (
-    <a href={lancamentosApi.urlComprovante(comprovante.id)} className="inline-flex min-w-0 items-center gap-2 underline underline-offset-4">
-      <Paperclip size={15} className="shrink-0" aria-hidden="true" />
-      <span className="break-all">{comprovante.nome}</span>
+export function ComprovanteVinculado({ comprovante, url, somenteIcone = false }: {
+  comprovante?: ComprovanteLancamento | null
+  url?: string | null
+  somenteIcone?: boolean
+}) {
+  const href = comprovante ? lancamentosApi.urlComprovante(comprovante.id) : url && /^https?:\/\//i.test(url) ? url : null
+  if (!href) return null
+  const destino = comprovante ? {} : { target: "_blank", rel: "noopener noreferrer" }
+  if (somenteIcone) return (
+    <Button asChild variant="ghost" size="icon">
+      <a href={href} {...destino} aria-label="Abrir comprovante" title="Abrir comprovante">
+        <ICONES.comprovante size={16} aria-hidden="true" />
+      </a>
+    </Button>
+  )
+  return (
+    <a href={href} {...destino} className="inline-flex min-w-0 items-center gap-2 underline underline-offset-4">
+      <ICONES.comprovante size={15} className="shrink-0" aria-hidden="true" />
+      <span className="break-all">{comprovante?.nome ?? "Comprovante anterior"}</span>
     </a>
   )
-  if (url && /^https?:\/\//i.test(url)) return (
-    <a href={url} target="_blank" rel="noopener noreferrer" className="underline underline-offset-4">Comprovante anterior</a>
-  )
-  return null
 }
 
 interface CampoProps {
@@ -61,7 +71,7 @@ export function CampoComprovante({ comprovante, url, enviando, selecionar, remov
         setOpcoes(!opcoes)
         if (opcoes) setAcervo(false)
       }}>
-        <Paperclip size={16} aria-hidden="true" />
+        <ICONES.comprovante size={16} aria-hidden="true" />
         {enviando ? "Enviando PDF…" : comprovante || url ? "Trocar comprovante" : "Adicionar comprovante"}
       </Button>
       <input ref={input} type="file" accept="application/pdf,.pdf" aria-label="Selecionar PDF do computador" className="hidden" onChange={(e) => {

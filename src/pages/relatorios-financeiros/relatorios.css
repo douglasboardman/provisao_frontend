@@ -1,0 +1,71 @@
+.rf-campo { display: grid; gap: .35rem; font-size: .875rem; font-weight: 550; max-width: 100% }
+.rf-campo select { min-width: 8rem; height: 2.5rem; padding: 0 .75rem; border: 1px solid var(--color-input); border-radius: var(--radius); background: var(--color-card) }
+.rf-campo input[type=number] { width: 8rem }
+.rf-folha { background: white; color: #202531; border: 1px solid #d9dce1; border-radius: .8rem; padding: clamp(1rem,4vw,3rem); max-width: 62rem; width: 100%; margin-inline: auto; font-variant-numeric: tabular-nums; }
+.rf-identidade { display: flex; align-items: center; gap: 1.3rem; border-bottom: 2px solid #37584d; padding-bottom: 1rem }
+.rf-identidade img { width: 5.5rem; height: 4.5rem; object-fit: contain; flex: none }
+.rf-identidade strong { font-size: 1.05rem }
+.rf-identidade p,.rf-titulo p { color: #4c5861; font-size: .85rem }
+.rf-titulo { margin: 1.5rem 0 1rem }
+.rf-titulo h2 { font: 650 clamp(1.5rem,3vw,2.3rem)/1.15 var(--font-heading), sans-serif; letter-spacing: -.025em; margin-bottom: .35rem }
+.rf-resumo { display: grid; grid-template-columns: repeat(3,1fr); gap: .7rem; margin-bottom: 1rem }
+.rf-resumo div { border-top: 3px solid #447360; background: #f0f5f3; padding: .7rem 1rem }
+.rf-resumo div:nth-child(2) { border-color: #af7650; background: #f8f3ef }
+.rf-resumo div:last-child { border-color: #423457; background: #f1eef5 }
+.rf-resumo dt { font-size: .78rem }
+.rf-resumo dd { font-weight: 700; font-size: clamp(.95rem,2vw,1.35rem) }
+.rf-folha section { margin-top: 1.4rem }
+.rf-folha h3 { font-size: 1.03rem; font-weight: 700; margin-bottom: .4rem }
+.rf-folha table { border-collapse: collapse; width: 100%; font-size: .875rem; text-align: left }
+.rf-folha :is(th,td) { padding: .34rem .65rem; border-bottom: 1px solid #e0e4e3; overflow-wrap: anywhere }
+.rf-folha thead th { background: #edf1ef; color: #36463f; font-weight: 600; font-size: .8rem }
+.rf-folha tr > :last-child:not([colspan]), .rf-contas tr > :nth-child(2) { text-align: right }
+.rf-folha td:last-child:not([colspan]), .rf-contas td:nth-child(2) { white-space: nowrap }
+.rf-folha .rf-subtotal { background: #f6f7f6; font-weight: 650 }
+.rf-folha .rf-detalhe td:first-child { padding-left: 1.25rem; color: #47534f }
+.rf-folha .rf-total { border-top: 1.5px solid #9daaa4; font-weight: 700 }
+.rf-legenda { display: flex; flex-wrap: wrap; gap: .35rem .8rem; align-items: center }
+.rf-legenda h3 { margin: 0 auto 0 0 }
+.rf-legenda span { font-size: .72rem; display: flex; gap: .3rem; align-items: center }
+.rf-legenda i { width: .55rem; height: .55rem }
+.rf-entrada { background: #52806b }
+.rf-saida { background: #b48058 }
+.rf-grafico { display: grid; grid-template-columns: repeat(12,minmax(0,1fr)); gap: .25rem; margin: .65rem 0; text-align: center }
+.rf-par { display: flex; height: 3.6rem; justify-content: center; align-items: flex-end; gap: 2px; border-bottom: 1px solid #adb7b0 }
+.rf-par i { width: 24%; max-width: .9rem }
+.rf-grafico span { font-size: .7rem; color: #49554e }
+.rf-responsaveis { margin: 1.3rem 0 .8rem; padding: .7rem 1rem; border-left: 3px solid #84988e; background: #f4f6f5 }
+.rf-responsaveis dl > div { display: grid; grid-template-columns: 9rem 1fr; align-items: baseline; gap: .4rem; font-size: .85rem }
+.rf-responsaveis dt { color: #4d5653 }
+.rf-responsaveis dd { font-weight: 600 }
+.rf-responsaveis p { margin-top: .4rem; font-size: .72rem; color: #515964 }
+.rf-folha footer { border-top: 1px solid #d6dcd9; padding-top: .6rem; display: flex; justify-content: space-between; gap: .7rem; font-size: .7rem; color: #53605a }
+@media screen and (max-width: 580px) {
+  .workspace .rf-resumo { grid-template-columns: 1fr; gap: .35rem }
+  .workspace .rf-resumo div { display: flex; justify-content: space-between; align-items: baseline; gap: .4rem }
+  .workspace .rf-identidade { flex-wrap: wrap; gap: .5rem }
+  .workspace .rf-folha :is(th,td) { padding: .3rem .2rem; font-size: .72rem }
+  .workspace .rf-folha .rf-detalhe td:first-child { padding-left: .5rem }
+  .workspace .rf-responsaveis dl > div { grid-template-columns: minmax(5rem,40%) 1fr }
+  .workspace .rf-grafico { gap: 0 }
+  .workspace .rf-grafico span { font-size: .6rem }
+}
+
+.rf-impressao { position: absolute; top: 0; left: -250mm; width: 210mm; pointer-events: none }
+.rf-pagina { box-sizing: border-box; width: 210mm; height: 296.5mm; max-width: none; margin: 0; padding: 14mm 15mm 10mm; display: grid; grid-template-rows: minmax(0,1fr) auto; row-gap: 5mm; border: 0; border-radius: 0; print-color-adjust: exact; -webkit-print-color-adjust: exact }
+.rf-corpo { display: flow-root; min-height: 0 }
+.rf-pagina .rf-titulo h2 { font-size: 23pt }
+.rf-pagina .rf-resumo dd { font-size: 13pt }
+.rf-pagina section { margin-top: 4mm }
+.rf-pagina table,.rf-pagina thead th { font-size: 9pt }
+.rf-pagina :is(th,td) { padding: 1.3mm 2mm }
+.rf-continuacao { padding-bottom: 2mm; border-bottom: 1px solid #84988e; font-size: 8pt; color: #49554e }
+.rf-pagina footer { font-size: 8pt }
+@media print {
+  @page financeiro { size: A4 portrait; margin: 0 }
+  body:has(> .rf-impressao) { page: financeiro; margin: 0; background: white }
+  body:has(> .rf-impressao) > :not(.rf-impressao) { display: none !important }
+  .rf-impressao { position: static; width: auto }
+  .rf-pagina { page: financeiro; break-after: page; break-inside: avoid }
+  .rf-pagina:last-child { break-after: auto }
+}

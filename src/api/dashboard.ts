@@ -31,13 +31,15 @@ export interface MembroDiaconia {
   cargos: string[]
   revisao_pendente: boolean
 }
+export type FluxoMensal = { mes: string; receitas: number; despesas: number }
 type IndicadoresDashboard =
   | { modelo: 'institucional'; indicadores: Record<'pessoas' | 'membros' | 'orgaos' | 'oficiais', number | null> }
   | { modelo: Exclude<ModeloDashboard, 'institucional'>; indicadores: Record<'pessoas' | 'acoes' | 'contas' | 'lancamentos', number | null> }
 export type Dashboard = IndicadoresDashboard & {
   dia: string
   pagina: { receitas: number; despesas: number } | null
-  fluxo: { mes: string; receitas: number; despesas: number }[] | null
+  fluxo: FluxoMensal[] | null
+  evolucao_financeira?: FluxoMensal[] | null
   recentes: { id: string; observacao: string | null; tipo_transacao: TipoTransacao; data_transacao: string; valor: number }[] | null
   membresia: MembresiaDashboard | null
   oficiais: OficialDashboard[] | null

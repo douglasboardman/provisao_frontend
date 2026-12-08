@@ -1,5 +1,6 @@
 import { percentualMandato } from '../../lib/mandatos'
 import { useState } from 'react'
+import { EvolucaoFinanceira, type PeriodoFinanceiro } from './EvolucaoFinanceira'
 import { EvolucaoMembresia, type PeriodicidadeMembresia } from './EvolucaoMembresia'
 import { Link } from 'react-router'
 import { ChevronRight } from 'lucide-react'
@@ -74,7 +75,8 @@ function LinhaMandato({ oficial, descricao, dia, revisaoPendente }: {
 }
 
 export function PaineisEclesiasticos({ dados }: { dados: Dashboard }) {
-  const { membresia, orgaos, reunioes, oficiais, documentos, diaconia, fluxo } = dados
+  const { membresia, orgaos, reunioes, oficiais, documentos, diaconia, fluxo, evolucao_financeira } = dados
+  const [periodoFinanceiro, selecionarPeriodoFinanceiro] = useState<PeriodoFinanceiro>(6)
   const diaconal = dados.modelo === 'diaconal'
   const [periodicidade, selecionarPeriodo] = useState<PeriodicidadeMembresia>('semestral')
   const painelReunioes = reunioes && <PainelDashboard key="reunioes" icone={ICONES.reunioes} titulo="Últimas reuniões registradas">
@@ -132,6 +134,8 @@ export function PaineisEclesiasticos({ dados }: { dados: Dashboard }) {
   ]}/>
 
   const painelFluxo = fluxo && <PainelFluxoMensal key="fluxo" fluxo={fluxo}/>
+  const painelEvolucaoFinanceira = evolucao_financeira && <EvolucaoFinanceira key="evolucao-financeira" historico={evolucao_financeira}
+    periodo={periodoFinanceiro} selecionarPeriodo={selecionarPeriodoFinanceiro}/>
   if (diaconal) {
     const painelDiaconia = diaconia && <PainelDashboard key="diaconia" icone={ICONES.diaconos} titulo="Composição da Diaconia">
       {diaconia.length ? <ul className="divide-y">{diaconia.map(m => <LinhaMandato key={m.id} oficial={{ ...m, vigente: true }}
@@ -139,17 +143,19 @@ export function PaineisEclesiasticos({ dados }: { dados: Dashboard }) {
         : <p className={vazio}>Nenhum diácono em exercício na data.</p>}
     </PainelDashboard>
     return <MosaicoDashboard pares={[
-      [composicao, painelFluxo],
-      [admitidos, painelDiaconia],
+      [composicao, painelEvolucaoFinanceira],
+      [admitidos, painelFluxo],
+      [null, painelDiaconia],
       [painelDocumentos, null],
     ]}/>
   }
 
   const evolucao = !!membresia?.evolucao.length && <EvolucaoMembresia key="evolucao" membresia={membresia}
     periodicidade={periodicidade} selecionarPeriodo={selecionarPeriodo}/>
-  return <MosaicoDashboard pares={membresia ? [
-    [composicao, painelFluxo],
-    [evolucao, painelOrgaos],
+  return <MosaicoDashboard pares={[
+    [composicao, painelEvolucaoFinanceira],
+    [evolucao, painelFluxo],
     [admitidos, painelOficiais],
-  ] : [[null, painelFluxo], [painelOrgaos, painelOficiais]]}/>
+    [painelOrgaos, null],
+  ]}/>
 }

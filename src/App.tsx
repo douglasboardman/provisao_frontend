@@ -27,6 +27,7 @@ import { AcoesPage } from "./pages/acoes/AcoesPage"
 import { UsuariosPage } from "./pages/configuracoes/UsuariosPage"
 import { MfaPage } from "./pages/configuracoes/MfaPage"
 
+const RelatoriosFinanceiros = lazy(() => import('./pages/relatorios-financeiros/RelatoriosFinanceiros'))
 const MinhaAssembleia = lazy(() => import('./pages/secretaria/MinhaAssembleia'))
 const PresidenciaAssembleia = lazy(() => import('./pages/secretaria/PresidenciaAssembleia'))
 const EditorSecretariaPage = lazy(() => import('./pages/secretaria/editor/EditorSecretariaPage'))
@@ -125,6 +126,7 @@ function App() {
           <Route path="transferencias" element={<LancamentosPage key="transferencias" somenteTransferencias />} />
           <Route path="receitas" element={<TipoReceitaPage />} />
           <Route path="despesas" element={<TipoDespesaPage />} />
+          <Route path="relatorios-financeiros" element={<AcessoModulo modulo="balanco-mensal" habilitado><RelatoriosFinanceiros /></AcessoModulo>} />
           <Route path="balanco-mensal" element={<BalancoMensalPage />} />
 
           {/* Cadastros */}

@@ -1,9 +1,11 @@
+import { useState } from 'react'
 import type { Dashboard } from '../../api/dashboard'
 import { MosaicoDashboard } from './MosaicoDashboard'
 import { PainelDashboard } from './PainelDashboard'
 import { ICONES } from '../../lib/icones'
 import { formatarDataCivil } from '../../lib/membresia-temporal'
 import { mesCurto } from './mes'
+import { EvolucaoFinanceira, type PeriodoFinanceiro } from './EvolucaoFinanceira'
 
 const moeda = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' })
 
@@ -18,7 +20,10 @@ function ValorFinanceiro({ tipo, periodo, valor }: { tipo: 'receitas' | 'despesa
 }
 
 export function PaineisFinanceiros({ dados }: { dados: Dashboard }) {
-  const { fluxo, pagina, recentes } = dados
+  const { fluxo, pagina, recentes, evolucao_financeira } = dados
+  const [periodo, selecionarPeriodo] = useState<PeriodoFinanceiro>(6)
+  const painelEvolucao = dados.modelo === 'financeiro' && evolucao_financeira && <EvolucaoFinanceira
+    key="evolucao-financeira" historico={evolucao_financeira} periodo={periodo} selecionarPeriodo={selecionarPeriodo}/>
   const atual = fluxo?.[fluxo.length - 1]
   const painelRecentes = recentes && (recentes.length > 0 || dados.modelo === 'financeiro') && <PainelDashboard key="recentes" icone={ICONES.lancamentos} titulo="Últimos lançamentos">
     {recentes.length ? <ul className="divide-y">{recentes.map(l => {
@@ -33,6 +38,7 @@ export function PaineisFinanceiros({ dados }: { dados: Dashboard }) {
   </PainelDashboard>
 
   return <MosaicoDashboard pares={[
+    [null, painelEvolucao],
     [pagina && <ValorFinanceiro key="receitas-pagina" tipo="receitas" periodo="(página atual)" valor={pagina.receitas}/>,
       pagina && <ValorFinanceiro key="despesas-pagina" tipo="despesas" periodo="(página atual)" valor={pagina.despesas}/>],
     [atual && <ValorFinanceiro key="receitas-mes" tipo="receitas" periodo="do mês" valor={atual.receitas}/>,

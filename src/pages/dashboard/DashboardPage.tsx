@@ -18,8 +18,8 @@ function Conteudo({ dados: resposta, comum }: { dados: Dashboard; comum: boolean
     orgaos: governanca && orgaos ? resposta.orgaos : null, reunioes: governanca && orgaos && secretaria ? resposta.reunioes : null }
   const eclesiastico = dados.modelo === 'pastoral' || dados.modelo === 'institucional' || dados.modelo === 'diaconal'
   const semPaineis = eclesiastico
-    ? !dados.membresia && !dados.oficiais && !dados.orgaos && !dados.reunioes && !dados.documentos && !dados.fluxo && !dados.diaconia
-    : !dados.fluxo && !dados.recentes
+    ? !dados.membresia && !dados.oficiais && !dados.orgaos && !dados.reunioes && !dados.documentos && !dados.fluxo && !dados.diaconia && !dados.evolucao_financeira
+    : !dados.fluxo && !dados.recentes && !dados.evolucao_financeira
   const indicadores = [
     { nome: 'Pessoas', icone: ICONES.pessoas, cor: 'bg-purple', valor: dados.indicadores.pessoas },
     ...(dados.modelo === 'institucional' ? [

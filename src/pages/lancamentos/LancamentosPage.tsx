@@ -6,7 +6,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query"
 import { useForm } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { z } from "zod"
-import { Plus, Pencil, Trash2 } from "lucide-react"
+import { Plus } from "lucide-react"
 import { Button } from "../../components/ui/button"
 import { Input } from "../../components/ui/input"
 import { Label } from "../../components/ui/label"
@@ -34,8 +34,9 @@ import { TipoTransacao } from "../../types/enums"
 import type { ComprovanteLancamento, Lancamento } from "../../types/models"
 import { formatarDataCivil } from "../../lib/membresia-temporal"
 import { CampoComprovante, ComprovanteVinculado } from "./CampoComprovante"
+import { DetalhesLancamento, TIPO_LABELS } from "./DetalhesLancamento"
+import { FiltrosLancamentos } from "./FiltrosLancamentos"
 
-const TIPO_LABELS: Record<TipoTransacao, string> = { RECEITA: "Receita", DESPESA: "Despesa", TRANSFERENCIA: "Transferência" }
 const APARENCIA = {
   RECEITA: { badge: "success", cor: "text-receita" },
   DESPESA: { badge: "destructive", cor: "text-despesa" },
@@ -68,6 +69,7 @@ export function LancamentosPage({ somenteTransferencias = false }: { somenteTran
   const tipoInicial = somenteTransferencias ? TipoTransacao.TRANSFERENCIA : TipoTransacao.RECEITA
   const [dialogOpen, setDialogOpen] = useState(false)
   const [editing, setEditing] = useState<Lancamento | null>(null)
+  const [visualizando, setVisualizando] = useState<Lancamento | null>(null)
   const [deleteTarget, setDeleteTarget] = useState<Lancamento | null>(null)
   const [comprovante, setComprovante] = useState<ComprovanteLancamento | null>(null)
   const [urlAnterior, setUrlAnterior] = useState<string | null>(null)
@@ -75,16 +77,19 @@ export function LancamentosPage({ somenteTransferencias = false }: { somenteTran
   const { canCreate, canEdit, canDelete } = usePermissions("lancamentos")
   const queryClient = useQueryClient()
 
-  const { data: response, isLoading } = useQuery({
+  const periodoInvalido = !!filters.de && !!filters.ate && filters.de > filters.ate
+  const { data: response, isLoading, isError } = useQuery({
     queryKey: ["lancamentos", filters],
     queryFn: () => lancamentosApi.list(filters),
+    enabled: !periodoInvalido,
   })
 
-  const { data: contas } = useQuery({ queryKey: ["contas"], queryFn: contasApi.list })
-  const { data: acoes } = useQuery({ queryKey: ["acoes"], queryFn: acoesApi.list, enabled: !somenteTransferencias })
-  const { data: pessoas } = useQuery({ queryKey: ["pessoas"], queryFn: pessoasApi.list, enabled: !somenteTransferencias })
-  const { data: despesas } = useQuery({ queryKey: ["despesas"], queryFn: despesasApi.list, enabled: !somenteTransferencias })
-  const { data: receitas } = useQuery({ queryKey: ["receitas"], queryFn: receitasApi.list, enabled: !somenteTransferencias })
+  const opcoes = useQuery({ queryKey: ["lancamentos", "opcoes-de-filtro"], queryFn: lancamentosApi.opcoesDeFiltro })
+  const { data: contas } = useQuery({ queryKey: ["contas"], queryFn: contasApi.list, enabled: dialogOpen })
+  const { data: acoes } = useQuery({ queryKey: ["acoes"], queryFn: acoesApi.list, enabled: dialogOpen && !somenteTransferencias })
+  const { data: pessoas } = useQuery({ queryKey: ["pessoas"], queryFn: pessoasApi.list, enabled: dialogOpen && !somenteTransferencias })
+  const { data: despesas } = useQuery({ queryKey: ["despesas"], queryFn: despesasApi.list, enabled: dialogOpen && !somenteTransferencias })
+  const { data: receitas } = useQuery({ queryKey: ["receitas"], queryFn: receitasApi.list, enabled: dialogOpen && !somenteTransferencias })
 
   const form = useForm<FormData>({
     resolver: zodResolver(schema),
@@ -181,6 +186,9 @@ export function LancamentosPage({ somenteTransferencias = false }: { somenteTran
 
   const lancamentos = response?.data ?? []
   const meta = response?.meta
+  const categoriaVisualizada = visualizando?.tipo_transacao === TipoTransacao.RECEITA
+    ? opcoes.data?.categorias_receita.find(c => c.id === visualizando.receitas?.cat_receita_id)?.nome
+    : opcoes.data?.categorias_despesa.find(c => c.id === visualizando?.despesas?.cat_despesa_id)?.nome
 
   const columns: Column<Lancamento>[] = [
     {
@@ -223,21 +231,26 @@ export function LancamentosPage({ somenteTransferencias = false }: { somenteTran
       header: "Obs.",
       render: (item) => <span className="text-xs text-muted-foreground truncate max-w-[150px] block">{item.observacao ?? "—"}</span>,
     },
-    {
-      key: "comprovante",
-      header: "Comprovante",
-      render: (item) => <span className="block max-w-[220px] text-sm"><ComprovanteVinculado comprovante={item.comprovante} url={item.comprovante_url} /></span>,
-    },
   ]
 
-  const actions = (canEdit || canDelete)
-    ? (item: Lancamento) => (
-        <div className="flex gap-1">
-          {canEdit && <Button variant="ghost" size="icon" onClick={() => openEdit(item)}><Pencil size={16} /></Button>}
-          {canDelete && <Button variant="ghost" size="icon" onClick={() => setDeleteTarget(item)}><Trash2 size={16} className="text-destructive" /></Button>}
-        </div>
-      )
-    : undefined
+  const actions = (item: Lancamento) => (
+    <>
+      <Button variant="ghost" size="icon" aria-label="Visualizar lançamento" title="Visualizar lançamento" onClick={() => setVisualizando(item)}>
+        <ICONES.visualizar size={16} aria-hidden="true" />
+      </Button>
+      <ComprovanteVinculado comprovante={item.comprovante} url={item.comprovante_url} somenteIcone />
+      {canEdit && (
+        <Button variant="ghost" size="icon" aria-label="Editar lançamento" title="Editar lançamento" onClick={() => openEdit(item)}>
+          <ICONES.editar size={16} aria-hidden="true" />
+        </Button>
+      )}
+      {canDelete && (
+        <Button variant="ghost" size="icon" aria-label="Excluir lançamento" title="Excluir lançamento" onClick={() => setDeleteTarget(item)}>
+          <ICONES.excluir size={16} className="text-destructive" aria-hidden="true" />
+        </Button>
+      )}
+    </>
+  )
 
   return (
     <div className="workspace">
@@ -247,27 +260,13 @@ export function LancamentosPage({ somenteTransferencias = false }: { somenteTran
         )}
       </CabecalhoArea>
 
-      <section aria-label={somenteTransferencias ? "Filtros de transferências" : "Filtros de lançamentos"} className="surface flex flex-wrap gap-3">
-        {!somenteTransferencias && <Select value={filters.tipo ?? "all"} onValueChange={(v) => setFilters((f) => ({ ...f, tipo: v === "all" ? undefined : v, page: 1 }))}>
-          <SelectTrigger aria-label="Tipo de lançamento" className="w-[160px]"><SelectValue placeholder="Tipo" /></SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">Todos</SelectItem>
-            <SelectItem value="RECEITA">Receitas</SelectItem>
-            <SelectItem value="DESPESA">Despesas</SelectItem>
-            <SelectItem value="TRANSFERENCIA">Transferências</SelectItem>
-          </SelectContent>
-        </Select>}
-        <Select value={filters.conta_id ?? "all"} onValueChange={(v) => setFilters((f) => ({ ...f, conta_id: v === "all" ? undefined : v, page: 1 }))}>
-          <SelectTrigger aria-label="Conta bancária ou caixa" className="w-[200px]"><SelectValue placeholder="Conta" /></SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">Todas as contas</SelectItem>
-            {contas?.map((c) => <SelectItem key={c.id} value={c.id}>{c.descricao}</SelectItem>)}
-          </SelectContent>
-        </Select>
-      </section>
+      <FiltrosLancamentos filtros={filters} opcoes={opcoes.data} erroOpcoes={opcoes.isError} periodoInvalido={periodoInvalido}
+        somenteTransferencias={somenteTransferencias} alterar={setFilters} />
 
-      {isLoading ? (
+      {periodoInvalido ? null : isLoading ? (
         <div className="py-16 text-center text-muted-foreground">Carregando...</div>
+      ) : isError ? (
+        <p role="alert" className="py-8 text-center text-destructive">Não foi possível consultar os lançamentos.</p>
       ) : !lancamentos.length ? (
         <EmptyState icon={ICONES[area]} title={somenteTransferencias ? "Nenhuma transferência" : "Nenhum lançamento"}
           description={somenteTransferencias ? "Movimentações entre as contas selecionadas aparecem aqui." : "Nenhum lançamento encontrado"} />
@@ -275,7 +274,7 @@ export function LancamentosPage({ somenteTransferencias = false }: { somenteTran
         <>
           <DataTable data={lancamentos}
             columns={somenteTransferencias ? columns.filter(({ key }) => key !== "tipo_transacao" && key !== "pessoa") : columns}
-            keyExtractor={(item) => item.id} actions={actions} />
+            keyExtractor={(item) => item.id} actions={actions} pageResetKey={JSON.stringify(filters)} />
           {meta && meta.total_pages > 1 && (
             <div className="flex items-center justify-center gap-2 pt-4">
               <Button variant="outline" size="sm" disabled={meta.page <= 1} onClick={() => setFilters((f) => ({ ...f, page: meta.page - 1 }))}>
@@ -291,6 +290,8 @@ export function LancamentosPage({ somenteTransferencias = false }: { somenteTran
           )}
         </>
       )}
+
+      <DetalhesLancamento item={visualizando} categoria={categoriaVisualizada} fechar={() => setVisualizando(null)} />
 
       <Dialog open={dialogOpen} onOpenChange={(o) => !o && !upload.isPending && !salvar.isPending && closeDialog()}>
         <DialogContent aria-describedby={undefined} className="max-w-2xl max-h-[85vh] overflow-y-auto">

@@ -14,7 +14,8 @@ import { toast } from "../../components/ui/use-toast"
 import { igrejaApi } from "../../api/igreja"
 import { ApiRequestError } from "../../api/client"
 import { EstadoBrasil } from "../../types/enums"
-import { useEffect } from "react"
+import { useRef, useState } from "react"
+import { useAuthStore } from "../../stores/auth"
 
 const schema = z.object({
   nome: z.string().min(1, "Nome é obrigatório"),
@@ -32,31 +33,22 @@ type FormData = z.infer<typeof schema>
 export function IgrejaPage() {
   const { canEdit } = usePermissions("igreja")
   const queryClient = useQueryClient()
+  const igrejaId = useAuthStore(s => s.user?.igreja_id)
+  const queryKey = ["igreja-me", igrejaId]
 
   const { data: igreja, isLoading } = useQuery({
-    queryKey: ["igreja-me"],
+    queryKey,
     queryFn: igrejaApi.getMe,
   })
 
   const form = useForm<FormData>({
     resolver: zodResolver(schema),
-    defaultValues: { nome: "", cnpj: "", logradouro: "", numero: "", complemento: "", bairro: "", cidade: "", estado: "" as EstadoBrasil },
+    values: {
+      nome: igreja?.nome ?? "", cnpj: igreja?.cnpj ?? "", logradouro: igreja?.logradouro ?? "",
+      numero: igreja?.numero ?? "", complemento: igreja?.complemento ?? "", bairro: igreja?.bairro ?? "",
+      cidade: igreja?.cidade ?? "", estado: igreja?.estado ?? ("" as EstadoBrasil),
+    },
   })
-
-  useEffect(() => {
-    if (igreja) {
-      form.reset({
-        nome: igreja.nome,
-        cnpj: igreja.cnpj ?? "",
-        logradouro: igreja.logradouro ?? "",
-        numero: igreja.numero ?? "",
-        complemento: igreja.complemento ?? "",
-        bairro: igreja.bairro ?? "",
-        cidade: igreja.cidade ?? "",
-        estado: igreja.estado ?? ("" as EstadoBrasil),
-      })
-    }
-  }, [igreja, form])
 
   const updateMut = useMutation({
     mutationFn: (d: FormData) => igrejaApi.updateMe({
@@ -77,6 +69,7 @@ export function IgrejaPage() {
   })
 
   if (isLoading) return <div className="py-16 text-center text-muted-foreground">Carregando...</div>
+  if (!igreja) return <p role="alert">Não foi possível carregar o cadastro da igreja.</p>
 
   return (
     <div className="space-y-6">
@@ -84,6 +77,9 @@ export function IgrejaPage() {
         <h2 className="text-xl font-heading font-bold">Dados da Igreja</h2>
         <p className="text-sm text-muted-foreground">Informações cadastrais da igreja</p>
       </div>
+
+      <CampoLogo key={igreja.id} nome={igreja.nome} url={igreja.url_logo} podeEditar={canEdit}
+        aoSalvar={url_logo => queryClient.setQueryData<typeof igreja>(queryKey, anterior => anterior && { ...anterior, url_logo })} />
 
       <form onSubmit={form.handleSubmit((d) => updateMut.mutate(d))} className="space-y-6 max-w-2xl">
         <div className="grid grid-cols-2 gap-4">
@@ -145,4 +141,50 @@ export function IgrejaPage() {
       </form>
     </div>
   )
+}
+
+function CampoLogo({ nome, url, podeEditar, aoSalvar }: {
+  nome: string
+  url: string | null
+  podeEditar: boolean
+  aoSalvar: (url: string | null) => void
+}) {
+  const [arquivo, selecionar] = useState<File | null>(null)
+  const entrada = useRef<HTMLInputElement>(null)
+  const envio = useMutation({
+    mutationFn: igrejaApi.uploadLogo,
+    onSuccess: igreja => {
+      aoSalvar(igreja.url_logo)
+      selecionar(null)
+      if (entrada.current) entrada.current.value = ""
+      toast({ title: "Logo da igreja atualizado" })
+    },
+  })
+  const excedeLimite = !!arquivo && arquivo.size > 2 * 1024 * 1024
+  const src = url?.startsWith('/uploads/') ? (import.meta.env.VITE_API_URL || 'http://localhost:3000') + url : url
+  return <section className="max-w-2xl space-y-3" aria-labelledby="titulo-logo">
+    <h3 id="titulo-logo" className="font-semibold">Logo da igreja</h3>
+    {src ? <img src={src} alt={`Logo da ${nome}`} className="h-24 max-w-full object-contain object-left" />
+      : <p className="text-sm text-muted-foreground">Nenhum logo cadastrado.</p>}
+    {podeEditar && <form className="space-y-2" onSubmit={e => {
+      e.preventDefault()
+      if (arquivo && !excedeLimite && !envio.isPending) envio.mutate(arquivo)
+    }}>
+      <Label htmlFor="arquivo-logo">Selecionar imagem</Label>
+      <div className="flex flex-col gap-2 sm:flex-row">
+        <Input ref={entrada} type="file" id="arquivo-logo" accept="image/png,image/jpeg,image/webp"
+          disabled={envio.isPending} aria-describedby="formatos-logo" onChange={e => {
+            selecionar(e.currentTarget.files?.[0] ?? null)
+            if (envio.isError) envio.reset()
+          }} />
+        <Button type="submit" variant="outline" disabled={!arquivo || excedeLimite || envio.isPending}>
+          {envio.isPending ? "Enviando…" : "Salvar logo"}
+        </Button>
+      </div>
+      <p id="formatos-logo" className="text-xs text-muted-foreground">PNG, JPEG ou WebP de até 2 MB e 16 megapixels.</p>
+      {excedeLimite && <p role="alert" className="text-sm text-destructive">Selecione uma imagem de até 2 MB.</p>}
+      {envio.isError && <p role="alert" className="text-sm text-destructive">{envio.error instanceof ApiRequestError
+        ? envio.error.messages[0] : "Não foi possível salvar o logo. Tente novamente."}</p>}
+    </form>}
+  </section>
 }
