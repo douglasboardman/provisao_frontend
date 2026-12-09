@@ -56,7 +56,8 @@ export function paginarRelatorio(fonte: HTMLElement) {
     const grupos: HTMLTableRowElement[][] = []
     for (const linha of Array.from(original.tBodies).flatMap(b => Array.from(b.rows))) {
       const anterior = grupos[grupos.length - 1]
-      if (anterior && (anterior[anterior.length - 1]?.classList.contains('rf-subtotal') || linha.classList.contains('rf-total'))) anterior.push(linha)
+      const primeiroDetalhe = linha.classList.contains('rf-detalhe') && linha.previousElementSibling?.classList.contains('rf-subtotal')
+      if (anterior && (primeiroDetalhe || linha.classList.contains('rf-total'))) anterior.push(linha)
       else grupos.push([linha])
     }
 

@@ -186,9 +186,12 @@ export function LancamentosPage({ somenteTransferencias = false }: { somenteTran
 
   const lancamentos = response?.data ?? []
   const meta = response?.meta
-  const categoriaVisualizada = visualizando?.tipo_transacao === TipoTransacao.RECEITA
-    ? opcoes.data?.categorias_receita.find(c => c.id === visualizando.receitas?.cat_receita_id)?.nome
-    : opcoes.data?.categorias_despesa.find(c => c.id === visualizando?.despesas?.cat_despesa_id)?.nome
+  function nomeCategoria(item: Lancamento) {
+    if (item.tipo_transacao === TipoTransacao.RECEITA)
+      return opcoes.data?.categorias_receita.find(c => c.id === item.receitas?.cat_receita_id)?.nome
+    if (item.tipo_transacao === TipoTransacao.DESPESA)
+      return opcoes.data?.categorias_despesa.find(c => c.id === item.despesas?.cat_despesa_id)?.nome
+  }
 
   const columns: Column<Lancamento>[] = [
     {
@@ -226,10 +229,14 @@ export function LancamentosPage({ somenteTransferencias = false }: { somenteTran
       header: "Pessoa",
       render: (item) => <span className="text-sm">{item.pessoas?.nome_completo ?? "—"}</span>,
     },
-    {
+    somenteTransferencias ? {
       key: "observacao",
       header: "Obs.",
       render: (item) => <span className="text-xs text-muted-foreground truncate max-w-[150px] block">{item.observacao ?? "—"}</span>,
+    } : {
+      key: "categoria",
+      header: "Categoria",
+      render: (item) => nomeCategoria(item) ?? "—",
     },
   ]
 
@@ -291,7 +298,7 @@ export function LancamentosPage({ somenteTransferencias = false }: { somenteTran
         </>
       )}
 
-      <DetalhesLancamento item={visualizando} categoria={categoriaVisualizada} fechar={() => setVisualizando(null)} />
+      <DetalhesLancamento item={visualizando} categoria={visualizando ? nomeCategoria(visualizando) : undefined} fechar={() => setVisualizando(null)} />
 
       <Dialog open={dialogOpen} onOpenChange={(o) => !o && !upload.isPending && !salvar.isPending && closeDialog()}>
         <DialogContent aria-describedby={undefined} className="max-w-2xl max-h-[85vh] overflow-y-auto">

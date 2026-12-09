@@ -1,5 +1,5 @@
 import { NavLink, Outlet } from 'react-router'
-import fundo from '../../assets/fundo.png'
+import fundo from '../../assets/fundo.webp'
 
 const linkBase =
   'text-xs font-semibold uppercase tracking-widest transition-colors pb-1'

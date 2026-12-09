@@ -19,6 +19,7 @@ export default function RelatoriosFinanceiros() {
 function Pagina({ identidade }: { identidade: string }) {
   const hoje = dataCivilLocal(new Date())
   const [modelo, selecionar] = useState<Modelo>('anual')
+  const [detalhado, setDetalhado] = useState(false)
   const [anoAnual, setAnoAnual] = useState('')
   const [anoMensal, setAnoMensal] = useState(hoje.slice(0, 4))
   const [mes, setMes] = useState(hoje.slice(5, 7))
@@ -69,6 +70,10 @@ function Pagina({ identidade }: { identidade: string }) {
           <label className="rf-campo">Data inicial<Input type="date" required max={fim || undefined} value={inicio} onChange={e => setInicio(e.target.value)} /></label>
           <label className="rf-campo">Data final<Input type="date" required min={inicio || undefined} value={fim} onChange={e => setFim(e.target.value)} /></label>
         </>}
+        <label className="flex h-10 cursor-pointer items-center gap-2 text-sm font-medium">
+          <input type="checkbox" className="size-4 accent-purple" checked={detalhado} onChange={e => setDetalhado(e.target.checked)} />
+          Detalhado
+        </label>
         <Button disabled={anualIndisponivel || (modelo === 'periodo' && (!inicio || !fim || inicio > fim)) || (!!periodo && previa.isFetching)}>Gerar prévia</Button>
         {periodo && previa.data && !previa.isError && !previa.isFetching && <Button variant="outline" type="button" onClick={() => window.print()}><ICONES.imprimir size={16} />Imprimir / salvar PDF</Button>}
       </div>
@@ -77,6 +82,6 @@ function Pagina({ identidade }: { identidade: string }) {
     </form>
     {periodo && previa.isFetching && <p role="status">Gerando relatório…</p>}
     {periodo && previa.isError && <ErrorState error={previa.error} onRetry={() => previa.refetch()} />}
-    {periodo && previa.data && !previa.isError && <FolhaFinanceira modelo={modelo} dados={previa.data} />}
+    {periodo && previa.data && !previa.isError && <FolhaFinanceira modelo={modelo} dados={previa.data} detalhado={detalhado} />}
   </div>
 }

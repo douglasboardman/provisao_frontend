@@ -14,12 +14,12 @@ export const meses = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho'
 const moeda = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' })
 const dinheiro = (centavos: number) => moeda.format(centavos / 100)
 
-function Categorias({ titulo, grupo }: { titulo: string; grupo: Classificacao }) {
+function Categorias({ titulo, grupo, detalhado }: { titulo: string; grupo: Classificacao; detalhado: boolean }) {
   return <section><h3>{titulo} por categoria</h3>
-    <table aria-label={titulo + ' por categoria'}><thead><tr><th>Categoria / subcategoria</th><th>Valor</th></tr></thead>
+    <table aria-label={titulo + ' por categoria'}><thead><tr><th>{detalhado ? 'Categoria / subcategoria' : 'Categoria'}</th><th>Valor</th></tr></thead>
       {grupo.categorias.map(c => <tbody key={JSON.stringify(c.nome)}>
         <tr className="rf-subtotal"><th scope="row">{c.nome ?? 'Sem categoria'}</th><td>{dinheiro(c.subtotal)}</td></tr>
-        {c.itens.map(i => <tr className="rf-detalhe" key={JSON.stringify(i.nome)}><td>{i.nome ?? 'Sem subcategoria'}</td><td>{dinheiro(i.valor)}</td></tr>)}
+        {detalhado && c.itens.map(i => <tr className="rf-detalhe" key={JSON.stringify(i.nome)}><td>{i.nome ?? 'Sem subcategoria'}</td><td>{dinheiro(i.valor)}</td></tr>)}
       </tbody>)}
       {!grupo.categorias.length && <tbody><tr><td colSpan={2}>Sem movimentação no período.</td></tr></tbody>}
       <tbody><tr className="rf-total"><th scope="row">Total de {titulo.toLowerCase()}</th><td>{dinheiro(grupo.total)}</td></tr></tbody>
@@ -42,7 +42,7 @@ function EvolucaoAnual({ dados }: { dados: RelatorioFinanceiro }) {
   </section>
 }
 
-export function FolhaFinanceira({ modelo, dados: d }: { modelo: Modelo; dados: RelatorioFinanceiro }) {
+export function FolhaFinanceira({ modelo, dados: d, detalhado }: { modelo: Modelo; dados: RelatorioFinanceiro; detalhado: boolean }) {
   const folha = useRef<HTMLElement>(null)
   useEffect(() => {
     let impressao: HTMLElement | undefined
@@ -78,8 +78,8 @@ export function FolhaFinanceira({ modelo, dados: d }: { modelo: Modelo; dados: R
     <dl className="rf-resumo">{resumo.map(([label, v]) =>
       <div key={label}><dt>{label}</dt><dd>{dinheiro(v)}</dd></div>)}</dl>
     {modelo === 'anual' && <EvolucaoAnual dados={d} />}
-    <Categorias titulo="Receitas" grupo={d.receitas} />
-    <Categorias titulo="Despesas" grupo={d.despesas} />
+    <Categorias titulo="Receitas" grupo={d.receitas} detalhado={detalhado} />
+    <Categorias titulo="Despesas" grupo={d.despesas} detalhado={detalhado} />
     <section><h3>Transferências entre contas</h3>
       <table aria-label="Transferências entre contas"><thead><tr><th>Origem</th><th>Destino</th><th>Qtd.</th><th>Valor</th></tr></thead>
         <tbody>{d.transferencias.map((t, i) => <tr key={i}><td>{t.origem}</td><td>{t.destino}</td><td>{t.quantidade}</td><td>{dinheiro(t.valor)}</td></tr>)}
