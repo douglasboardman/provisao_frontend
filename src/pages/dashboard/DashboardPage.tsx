@@ -8,7 +8,7 @@ import { useNavegacao } from '../../hooks/use-navegacao'
 import { ICONES } from '../../lib/icones'
 import { useAuthStore } from '../../stores/auth'
 import { PaineisEclesiasticos } from './PaineisEclesiasticos'
-import { PaineisFinanceiros } from './PaineisFinanceiros'
+import { PaineisFinanceiros, TotaisMesCorrente } from './PaineisFinanceiros'
 
 function Conteudo({ dados: resposta, comum }: { dados: Dashboard; comum: boolean }) {
   const governanca = useRecurso('governanca'), orgaos = useRecurso('orgaos'), secretaria = useRecurso('secretaria')
@@ -42,6 +42,7 @@ function Conteudo({ dados: resposta, comum }: { dados: Dashboard; comum: boolean
           </div>
         </div>)}
     </div>
+    {dados.mes_corrente && <TotaisMesCorrente mes={dados.mes_corrente}/>}
     {eclesiastico ? <PaineisEclesiasticos dados={dados}/> : <PaineisFinanceiros dados={dados}/>}
     {semPaineis && <div className="surface space-y-2 text-sm">
       <p>Os demais painéis deste modelo dependem das permissões de consulta da conta.</p>

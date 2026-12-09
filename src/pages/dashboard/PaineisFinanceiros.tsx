@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import type { Dashboard } from '../../api/dashboard'
+import type { Dashboard, FluxoMensal } from '../../api/dashboard'
 import { MosaicoDashboard } from './MosaicoDashboard'
 import { PainelDashboard } from './PainelDashboard'
 import { ICONES } from '../../lib/icones'
@@ -9,14 +9,24 @@ import { EvolucaoFinanceira, type PeriodoFinanceiro } from './EvolucaoFinanceira
 
 const moeda = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' })
 
-function ValorFinanceiro({ tipo, periodo, valor }: { tipo: 'receitas' | 'despesas' | 'balancoMensal'; periodo: string; valor: number }) {
+function ValorFinanceiro({ tipo, titulo, valor, referencia }: { tipo: 'receitas' | 'despesas' | 'balancoMensal'; titulo: string; valor: number; referencia?: string }) {
   const Icone = ICONES[tipo]
-  const titulo = { receitas: 'Receitas', despesas: 'Despesas', balancoMensal: 'Resultado' }[tipo]
   const cor = tipo === 'balancoMensal' ? 'text-purple' : tipo === 'receitas' ? 'text-receita' : 'text-despesa'
   return <section className="surface min-w-0 space-y-3">
-    <h2 className="flex items-center gap-2 text-sm font-semibold"><Icone aria-hidden="true" size={18} className={cor}/>{titulo} {periodo}</h2>
+    <h2 className="flex items-center gap-2 text-sm font-semibold"><Icone aria-hidden="true" size={18} className={cor}/>{titulo}</h2>
     <p className={'break-words font-heading text-2xl font-bold tabular-nums xl:text-3xl ' + cor}>{moeda.format(valor)}</p>
+    {referencia && <p className="text-xs text-muted-foreground">{referencia}</p>}
   </section>
+}
+
+const mesPorExtenso = new Intl.DateTimeFormat('pt-BR', { month: 'long', year: 'numeric', timeZone: 'UTC' })
+
+export function TotaisMesCorrente({ mes }: { mes: FluxoMensal }) {
+  const referencia = mesPorExtenso.format(new Date(mes.mes + '-01T00:00:00Z'))
+  return <div className="grid min-w-0 gap-4 sm:grid-cols-2">
+    <ValorFinanceiro tipo="receitas" titulo="Total de entradas do mês" valor={mes.receitas} referencia={referencia}/>
+    <ValorFinanceiro tipo="despesas" titulo="Total de saídas do mês" valor={mes.despesas} referencia={referencia}/>
+  </div>
 }
 
 export function PaineisFinanceiros({ dados }: { dados: Dashboard }) {
@@ -24,7 +34,7 @@ export function PaineisFinanceiros({ dados }: { dados: Dashboard }) {
   const [periodo, selecionarPeriodo] = useState<PeriodoFinanceiro>(6)
   const painelEvolucao = dados.modelo === 'financeiro' && evolucao_financeira && <EvolucaoFinanceira
     key="evolucao-financeira" historico={evolucao_financeira} periodo={periodo} selecionarPeriodo={selecionarPeriodo}/>
-  const atual = fluxo?.[fluxo.length - 1]
+  const atual = dados.mes_corrente
   const painelRecentes = recentes && (recentes.length > 0 || dados.modelo === 'financeiro') && <PainelDashboard key="recentes" icone={ICONES.lancamentos} titulo="Últimos lançamentos">
     {recentes.length ? <ul className="divide-y">{recentes.map(l => {
       const receita = l.tipo_transacao === 'RECEITA'
@@ -39,11 +49,9 @@ export function PaineisFinanceiros({ dados }: { dados: Dashboard }) {
 
   return <MosaicoDashboard pares={[
     [null, painelEvolucao],
-    [pagina && <ValorFinanceiro key="receitas-pagina" tipo="receitas" periodo="(página atual)" valor={pagina.receitas}/>,
-      pagina && <ValorFinanceiro key="despesas-pagina" tipo="despesas" periodo="(página atual)" valor={pagina.despesas}/>],
-    [atual && <ValorFinanceiro key="receitas-mes" tipo="receitas" periodo="do mês" valor={atual.receitas}/>,
-      atual && <ValorFinanceiro key="despesas-mes" tipo="despesas" periodo="do mês" valor={atual.despesas}/>],
-    [atual && <ValorFinanceiro key="resultado" tipo="balancoMensal" periodo="do mês" valor={atual.receitas - atual.despesas}/>,
+    [pagina && <ValorFinanceiro key="receitas-pagina" tipo="receitas" titulo="Receitas (página atual)" valor={pagina.receitas}/>,
+      pagina && <ValorFinanceiro key="despesas-pagina" tipo="despesas" titulo="Despesas (página atual)" valor={pagina.despesas}/>],
+    [atual && <ValorFinanceiro key="resultado" tipo="balancoMensal" titulo="Resultado do mês" valor={atual.receitas - atual.despesas}/>,
       fluxo && <PainelFluxoMensal key="fluxo" fluxo={fluxo} titulo="Fluxo financeiro"/>],
     [painelRecentes, null],
   ]}/>
@@ -52,6 +60,7 @@ export function PaineisFinanceiros({ dados }: { dados: Dashboard }) {
 export function PainelFluxoMensal({ fluxo, titulo = 'Arrecadação e gastos mensais' }: { fluxo: NonNullable<Dashboard['fluxo']>; titulo?: string }) {
   const teto = Math.max(1, ...fluxo.flatMap(m => [m.receitas, m.despesas]))
   return <PainelDashboard icone={ICONES.balancoMensal} titulo={titulo}>
+    {!fluxo.length ? <p className="text-sm text-muted-foreground">Nenhum mês encerrado com lançamentos.</p> : <>
     <div className="flex flex-wrap gap-x-4 text-xs text-muted-foreground">
       <span className="flex items-center gap-1.5"><i className="size-2 rounded-full bg-receita"/>Receitas</span>
       <span className="flex items-center gap-1.5"><i className="size-2 rounded-full bg-despesa"/>Despesas</span>
@@ -61,7 +70,7 @@ export function PainelFluxoMensal({ fluxo, titulo = 'Arrecadação e gastos mens
       <div className="grid grid-cols-[minmax(1rem,1fr)_auto] items-center gap-x-2 gap-y-1">
         {(['receitas', 'despesas'] as const).map(tipo => <LinhaFluxo key={tipo} tipo={tipo} valor={m[tipo]} teto={teto}/>)}
       </div>
-    </li>)}</ul>
+    </li>)}</ul></>}
   </PainelDashboard>
 }
 

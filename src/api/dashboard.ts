@@ -38,6 +38,7 @@ type IndicadoresDashboard =
 export type Dashboard = IndicadoresDashboard & {
   dia: string
   pagina: { receitas: number; despesas: number } | null
+  mes_corrente: FluxoMensal | null
   fluxo: FluxoMensal[] | null
   evolucao_financeira?: FluxoMensal[] | null
   recentes: { id: string; observacao: string | null; tipo_transacao: TipoTransacao; data_transacao: string; valor: number }[] | null
