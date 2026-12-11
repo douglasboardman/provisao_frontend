@@ -132,6 +132,22 @@
   }
 }
 
+.data-table-container { container: data-table / inline-size; }
+.data-table-ordenacao, .data-table-rotulo-coluna { display: none; }
+@container data-table (width < 48rem) {
+  .data-table-ordenacao { display: flex; }
+  .data-table-rotulo-coluna { display: inline; }
+  .data-table-ordenar-coluna { display: none; }
+  .data-table-registros, .data-table-registros tbody { display: block; }
+  .data-table-registros thead { @apply sr-only; }
+  .data-table-registros tbody tr { @apply block px-3 py-2; }
+  .data-table-registros td { @apply grid grid-cols-[6rem_minmax(0,1fr)] items-baseline gap-x-3 px-0 py-1.5 whitespace-normal; }
+  .data-table-registros td::before { content: attr(data-label); @apply text-xs text-muted-foreground; }
+  .data-table-registros td:first-child { @apply block border-b pb-2; }
+  .data-table-registros td[data-label=Ações] { @apply mt-1 block; }
+  .data-table-registros td:first-child::before, .data-table-registros td[data-label=Ações]::before { display: none; }
+}
+
 .painel-secao { max-height: 75dvh; overflow-y: auto; }
 @media (prefers-reduced-motion: no-preference) {
   .painel-retorno { animation: painel-volta 150ms ease-out; }

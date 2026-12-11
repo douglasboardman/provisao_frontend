@@ -58,7 +58,7 @@ function Pagina({ identidade }: { identidade: string }) {
             <span><strong className="block text-sm">{modelos[id].titulo}</strong><span className="text-sm text-muted-foreground">{modelos[id].descricao}</span></span>
           </label>)}</div>
       </fieldset>
-      <div className="flex flex-wrap items-end gap-3">
+      <div className="grid min-w-0 gap-3 sm:flex sm:flex-wrap sm:items-end">
         {modelo === 'anual' && <label className="rf-campo">Ano<select value={ano} disabled={!anos.data?.length} onChange={e => setAnoAnual(e.target.value)}>
           {!anos.data?.length && <option value="">—</option>}{anos.data?.map(a => <option key={a}>{a}</option>)}</select></label>}
         {modelo === 'mensal' && <>
@@ -70,7 +70,7 @@ function Pagina({ identidade }: { identidade: string }) {
           <label className="rf-campo">Data inicial<Input type="date" required max={fim || undefined} value={inicio} onChange={e => setInicio(e.target.value)} /></label>
           <label className="rf-campo">Data final<Input type="date" required min={inicio || undefined} value={fim} onChange={e => setFim(e.target.value)} /></label>
         </>}
-        <label className="flex h-10 cursor-pointer items-center gap-2 text-sm font-medium">
+        <label className="flex min-h-10 cursor-pointer items-center gap-2 text-sm font-medium">
           <input type="checkbox" className="size-4 accent-purple" checked={detalhado} onChange={e => setDetalhado(e.target.checked)} />
           Detalhado
         </label>

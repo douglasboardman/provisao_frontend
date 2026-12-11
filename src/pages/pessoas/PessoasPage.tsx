@@ -1,4 +1,5 @@
 import { ICONES } from '../../lib/icones'
+import { Link } from "react-router"
 import { useState } from "react"
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query"
 import { Plus, Pencil, Trash2 } from "lucide-react"
@@ -70,14 +71,17 @@ export function PessoasPage() {
     },
   ]
 
-  const actions = (canEdit || canDelete)
-    ? (item: Pessoa) => (
-        <div className="flex gap-1">
-          {canEdit && <Button aria-label={'Editar ' + item.nome_completo} variant="ghost" size="icon" onClick={() => push({ type: "pessoa-edit", pessoaId: item.id })}><Pencil size={16} /></Button>}
-          {canDelete && <Button aria-label={'Excluir ' + item.nome_completo} variant="ghost" size="icon" onClick={() => setDeleteTarget(item)}><Trash2 size={16} className="text-destructive" /></Button>}
-        </div>
-      )
-    : undefined
+  const actions = (item: Pessoa) => (
+    <div className="flex gap-1">
+      <Button asChild variant="ghost" size="icon">
+        <Link to={`/pessoas/${item.id}`} aria-label={`Ver ficha de ${item.nome_completo}`} title="Ver ficha">
+          <ICONES.visualizar size={16} aria-hidden="true" />
+        </Link>
+      </Button>
+      {canEdit && <Button aria-label={'Editar ' + item.nome_completo} variant="ghost" size="icon" onClick={() => push({ type: "pessoa-edit", pessoaId: item.id })}><Pencil size={16} /></Button>}
+      {canDelete && <Button aria-label={'Excluir ' + item.nome_completo} variant="ghost" size="icon" onClick={() => setDeleteTarget(item)}><Trash2 size={16} className="text-destructive" /></Button>}
+    </div>
+  )
 
   const termo = normalizarBusca(busca)
   const filtradas = (data ?? []).filter(p =>

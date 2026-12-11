@@ -12,6 +12,7 @@ export interface LancamentosFilters {
   de?: string
   ate?: string
   page?: number
+  per_page?: number
   mes?: number
   ano?: number
 }

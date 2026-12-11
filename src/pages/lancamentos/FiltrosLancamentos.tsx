@@ -26,7 +26,7 @@ export function FiltrosLancamentos({ filtros, opcoes, erroOpcoes, periodoInvalid
     { tipo: TipoTransacao.DESPESA, nome: "Despesas", opcoes: opcoes?.categorias_despesa },
   ].filter(g => (!tipo || tipo === g.tipo) && g.opcoes?.length)
   const categoria = cat_receita_id ? `RECEITA:${cat_receita_id}` : cat_despesa_id ? `DESPESA:${cat_despesa_id}` : "todas"
-  const atualizar = (mudancas: Partial<LancamentosFilters>) => alterar({ ...filtros, ...mudancas, page: 1 })
+  const atualizar = (mudancas: Partial<LancamentosFilters>) => alterar({ ...filtros, ...mudancas })
 
   function alterarTipo(valor: string) {
     const novoTipo = valor === "todos" ? undefined : valor as TipoTransacao
@@ -48,7 +48,7 @@ export function FiltrosLancamentos({ filtros, opcoes, erroOpcoes, periodoInvalid
 
   return (
     <section aria-label={somenteTransferencias ? "Filtros de transferências" : "Filtros de lançamentos"} className="surface space-y-3">
-      <div className="grid grid-cols-1 items-start gap-3 min-[360px]:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-6">
+      <div className={`grid grid-cols-1 items-start gap-3 sm:grid-cols-2 lg:grid-cols-3 ${somenteTransferencias ? "" : "2xl:grid-cols-6"}`}>
         {!somenteTransferencias && (
           <div className="min-w-0 space-y-1.5">
             <Label htmlFor={`${id}-tipo`}>Tipo</Label>
@@ -112,7 +112,7 @@ export function FiltrosLancamentos({ filtros, opcoes, erroOpcoes, periodoInvalid
       {periodoInvalido && <p id={`${id}-periodo-erro`} role="alert" className="text-sm text-destructive">A data final deve ser igual ou posterior à inicial.</p>}
       {erroOpcoes && <p role="alert" className="text-sm text-destructive">Não foi possível carregar as opções de filtro.</p>}
       {temFiltro && (
-        <Button variant="outline" size="sm" onClick={() => alterar({ page: 1, tipo: somenteTransferencias ? TipoTransacao.TRANSFERENCIA : undefined })}>
+        <Button variant="outline" size="sm" onClick={() => alterar({ tipo: somenteTransferencias ? TipoTransacao.TRANSFERENCIA : undefined })}>
           Limpar filtros
         </Button>
       )}

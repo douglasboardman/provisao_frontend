@@ -1,6 +1,9 @@
-.rf-campo { display: grid; gap: .35rem; font-size: .875rem; font-weight: 550; max-width: 100% }
+.rf-campo { display: grid; min-width: 0; grid-template-columns: minmax(0, 1fr); gap: .35rem; font-size: .875rem; font-weight: 550; max-width: 100% }
 .rf-campo select { min-width: 8rem; height: 2.5rem; padding: 0 .75rem; border: 1px solid var(--color-input); border-radius: var(--radius); background: var(--color-card) }
-.rf-campo input[type=number] { width: 8rem }
+@media (min-width: 640px) {
+  .rf-campo input[type=number] { width: 8rem }
+  .rf-campo input[type=date] { width: 13rem }
+}
 .rf-folha { background: white; color: #202531; border: 1px solid #d9dce1; border-radius: .8rem; padding: clamp(1rem,4vw,3rem); max-width: 62rem; width: 100%; margin-inline: auto; font-variant-numeric: tabular-nums; }
 .rf-identidade { display: flex; align-items: center; gap: 1.3rem; border-bottom: 2px solid #37584d; padding-bottom: 1rem }
 .rf-identidade img { width: 5.5rem; height: 4.5rem; object-fit: contain; flex: none }
@@ -46,13 +49,15 @@
   .workspace .rf-identidade { flex-wrap: wrap; gap: .5rem }
   .workspace .rf-folha :is(th,td) { padding: .3rem .2rem; font-size: .72rem }
   .workspace .rf-folha .rf-detalhe td:first-child { padding-left: .5rem }
+  .workspace .rf-folha section:has(> table) { overflow-x: auto }
   .workspace .rf-responsaveis dl > div { grid-template-columns: minmax(5rem,40%) 1fr }
   .workspace .rf-grafico { gap: 0 }
   .workspace .rf-grafico span { font-size: .6rem }
 }
 
 .rf-impressao { position: absolute; top: 0; left: -250mm; width: 210mm; pointer-events: none }
-.rf-pagina { box-sizing: border-box; width: 210mm; height: 296.5mm; max-width: none; margin: 0; padding: 14mm 15mm 10mm; display: grid; grid-template-rows: minmax(0,1fr) auto; row-gap: 5mm; border: 0; border-radius: 0; print-color-adjust: exact; -webkit-print-color-adjust: exact }
+/* Reserva altura para as margens nativas do A4 sem reduzir a área medida do corpo. */
+.rf-pagina { box-sizing: border-box; width: 210mm; height: 268mm; max-width: none; margin: 0; padding: 0 15mm; display: grid; grid-template-rows: minmax(0,1fr) auto; row-gap: .5mm; border: 0; border-radius: 0; print-color-adjust: exact; -webkit-print-color-adjust: exact }
 .rf-corpo { display: flow-root; min-height: 0 }
 .rf-pagina .rf-titulo h2 { font-size: 23pt }
 .rf-pagina .rf-resumo dd { font-size: 13pt }
@@ -62,7 +67,7 @@
 .rf-continuacao { padding-bottom: 2mm; border-bottom: 1px solid #84988e; font-size: 8pt; color: #49554e }
 .rf-pagina footer { font-size: 8pt }
 @media print {
-  @page financeiro { size: A4 portrait; margin: 0 }
+  @page financeiro { size: A4 portrait; margin: 14mm 0 10mm }
   body:has(> .rf-impressao) { page: financeiro; margin: 0; background: white }
   body:has(> .rf-impressao) > :not(.rf-impressao) { display: none !important }
   .rf-impressao { position: static; width: auto }

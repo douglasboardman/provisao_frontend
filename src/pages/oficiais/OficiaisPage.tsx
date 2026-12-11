@@ -20,12 +20,12 @@ import { GestaoOficial } from './GestaoOficial'
 import { pessoasApi } from '../../api/pessoas'
 import { ApiRequestError } from '../../api/client'
 import { oficiaisApi, type OficialResumo } from '../../api/oficiais'
+import { rotulosOficio as tipos } from '../../lib/oficiais-labels'
 import { Button } from '../../components/ui/button'
 import { Abas } from '../../components/ui/abas'
 import { Label } from '../../components/ui/label'
 import { useAuthStore } from '../../stores/auth'
 
-const tipos: Record<OficialResumo['tipo'], string> = { DIACONO: 'Diácono', PRESBITERO_REGENTE: 'Presbítero regente', PRESBITERO_DOCENTE: 'Presbítero docente' }
 const situacoes = { EM_EXERCICIO: 'Em exercício', FORA_DE_EXERCICIO: 'Fora de exercício', INDETERMINADA: 'Histórico incompleto ou ambíguo' }
 function dataLocal() { const hoje = new Date(); return `${hoje.getFullYear()}-${String(hoje.getMonth() + 1).padStart(2, '0')}-${String(hoje.getDate()).padStart(2, '0')}` }
 function dataCivil(valor: string) { return valor.slice(0, 10).split('-').reverse().join('/') }

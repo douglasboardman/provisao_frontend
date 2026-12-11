@@ -7,6 +7,10 @@ export interface PaginaOficiais { itens: OficialResumo[]; proximo_cursor: string
 export interface ExercicioOficial { situacao: 'EM_EXERCICIO' | 'FORA_DE_EXERCICIO' | 'INDETERMINADA'; data_referencia: string; revisao_pendente?: boolean }
 export interface AlertaOficial { id: string; data_alerta: string; natureza: 'ENCERRAMENTO_REGISTRADO' | 'TERMINO_PREVISTO'; oficial: { tipo: OficialResumo['tipo']; pessoa: { nome_completo: string } } }
 export interface PeriodosOficial { mandatos: { id: string; data_eleicao: string; data_posse: string; termino_previsto: string; termino_efetivo: string | null; revisao_pendente?: boolean }[]; vinculos: { id: string; modalidade: string; concilio: string; data_inicio: string; data_fim: string | null; exercicio_institucional: boolean }[] }
+export interface OrdenacoesEMandatos {
+  ordenacoes: { id: string; tipo: OficialResumo['tipo']; data: string | null; situacao_documental: 'PENDENTE' | 'EXTERNO_CONFERIDO' | null }[]
+  mandatos: (PeriodosOficial['mandatos'][number] & { tipo: OficialResumo['tipo'] })[]
+}
 export type OperacaoHistorica = 'HISTORICO_MEMBRESIA_CONSULTAR' | 'HISTORICO_MEMBRESIA_RETIFICAR'
   | 'HISTORICO_OFICIAIS_CONSULTAR' | 'HISTORICO_OFICIAIS_REGISTRAR' | 'REVISOES_ELEITORAIS_DECIDIR'
 export interface AcessoSensivel {
@@ -43,6 +47,8 @@ export interface InclusaoOficialRegistrada { id: string; justificativa: string; 
 export interface RevisaoEleitoral { id: string; operacao: string; hash_previa: string; autoridade: string; evidencia: string; justificativa: string; criado_em: string; aplicado_em: string | null; criado_por: { nome_usuario: string }; itens: { id: string; conferencia_id: string | null; mandato_id: string | null; revisado_em: string | null; autoridade_revisao: string | null; evidencia_revisao: string | null; conclusao_revisao: string | null; permite_reutilizacao: boolean | null; revisado_por: { nome_usuario: string } | null }[] }
 export type MandatoVigente = Pick<PeriodosOficial['mandatos'][number], 'id' | 'data_posse' | 'termino_previsto' | 'termino_efetivo'> & { oficial: { tipo: OficialResumo['tipo']; pessoa: { nome_completo: string } } }
 export const oficiaisApi = {
+  ordenacoesEMandatos: (pessoaId: string) =>
+    apiClient.get<OrdenacoesEMandatos>(`oficiais/pessoas/${encodeURIComponent(pessoaId)}/ordenacoes-mandatos`),
   vigentes: (data: string) => apiClient.get<MandatoVigente[]>(`oficiais/mandatos-vigentes?data=${encodeURIComponent(data)}`),
   concluirRevisaoEleitoral: (id: string, dados: unknown) => apiClient.post<unknown>(`oficiais/revisoes-eleitorais/${encodeURIComponent(id)}/concluir`, dados),
   revisoesEleitorais: (pessoaId: string) => apiClient.get<RevisaoEleitoral[]>(`oficiais/pessoas/${encodeURIComponent(pessoaId)}/revisoes-eleitorais`),

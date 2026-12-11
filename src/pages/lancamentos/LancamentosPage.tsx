@@ -73,14 +73,18 @@ export function LancamentosPage({ somenteTransferencias = false }: { somenteTran
   const [deleteTarget, setDeleteTarget] = useState<Lancamento | null>(null)
   const [comprovante, setComprovante] = useState<ComprovanteLancamento | null>(null)
   const [urlAnterior, setUrlAnterior] = useState<string | null>(null)
-  const [filters, setFilters] = useState<LancamentosFilters>({ page: 1, tipo: somenteTransferencias ? tipoInicial : undefined })
+  const [filters, setFilters] = useState<LancamentosFilters>({ tipo: somenteTransferencias ? tipoInicial : undefined })
+  const [page, setPage] = useState(1)
+  const [pageSize, setPageSize] = useState(10)
   const { canCreate, canEdit, canDelete } = usePermissions("lancamentos")
   const queryClient = useQueryClient()
 
   const periodoInvalido = !!filters.de && !!filters.ate && filters.de > filters.ate
-  const { data: response, isLoading, isError } = useQuery({
-    queryKey: ["lancamentos", filters],
-    queryFn: () => lancamentosApi.list(filters),
+  const { data: response, isLoading, isError, isPlaceholderData } = useQuery({
+    queryKey: ["lancamentos", filters, page, pageSize],
+    queryFn: () => lancamentosApi.list({ ...filters, page, per_page: pageSize }),
+    placeholderData: (anterior, consulta) =>
+      consulta?.queryKey[1] === filters && anterior?.data.length ? anterior : undefined,
     enabled: !periodoInvalido,
   })
 
@@ -186,6 +190,10 @@ export function LancamentosPage({ somenteTransferencias = false }: { somenteTran
 
   const lancamentos = response?.data ?? []
   const meta = response?.meta
+  if (meta && !isPlaceholderData && page > Math.max(1, meta.total_pages)) {
+    setPage(Math.max(1, meta.total_pages))
+  }
+
   function nomeCategoria(item: Lancamento) {
     if (item.tipo_transacao === TipoTransacao.RECEITA)
       return opcoes.data?.categorias_receita.find(c => c.id === item.receitas?.cat_receita_id)?.nome
@@ -198,6 +206,7 @@ export function LancamentosPage({ somenteTransferencias = false }: { somenteTran
       key: "data_transacao",
       header: "Data",
       sortable: true,
+      className: "whitespace-nowrap",
       render: (item) => <span className="text-sm">{formatarDataCivil(item.data_transacao)}</span>,
     },
     {
@@ -213,6 +222,7 @@ export function LancamentosPage({ somenteTransferencias = false }: { somenteTran
       key: "valor",
       header: "Valor",
       sortable: true,
+      className: "sm:whitespace-nowrap",
       render: (item) => (
         <span className={`font-mono font-medium ${APARENCIA[item.tipo_transacao].cor}`}>
           {Number(item.valor).toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}
@@ -222,6 +232,7 @@ export function LancamentosPage({ somenteTransferencias = false }: { somenteTran
     {
       key: "conta",
       header: somenteTransferencias ? "Origem → destino" : "Conta",
+      className: "sm:min-w-40",
       render: (item) => <span>{item.contas?.descricao ?? "—"}{item.conta_destino ? ` → ${item.conta_destino.descricao}` : ""}</span>,
     },
     {
@@ -268,34 +279,30 @@ export function LancamentosPage({ somenteTransferencias = false }: { somenteTran
       </CabecalhoArea>
 
       <FiltrosLancamentos filtros={filters} opcoes={opcoes.data} erroOpcoes={opcoes.isError} periodoInvalido={periodoInvalido}
-        somenteTransferencias={somenteTransferencias} alterar={setFilters} />
+        somenteTransferencias={somenteTransferencias} alterar={(novosFiltros) => {
+          setFilters(novosFiltros)
+          setPage(1)
+        }} />
 
       {periodoInvalido ? null : isLoading ? (
         <div className="py-16 text-center text-muted-foreground">Carregando...</div>
       ) : isError ? (
         <p role="alert" className="py-8 text-center text-destructive">Não foi possível consultar os lançamentos.</p>
-      ) : !lancamentos.length ? (
+      ) : !meta || !lancamentos.length ? (
         <EmptyState icon={ICONES[area]} title={somenteTransferencias ? "Nenhuma transferência" : "Nenhum lançamento"}
           description={somenteTransferencias ? "Movimentações entre as contas selecionadas aparecem aqui." : "Nenhum lançamento encontrado"} />
       ) : (
-        <>
-          <DataTable data={lancamentos}
-            columns={somenteTransferencias ? columns.filter(({ key }) => key !== "tipo_transacao" && key !== "pessoa") : columns}
-            keyExtractor={(item) => item.id} actions={actions} pageResetKey={JSON.stringify(filters)} />
-          {meta && meta.total_pages > 1 && (
-            <div className="flex items-center justify-center gap-2 pt-4">
-              <Button variant="outline" size="sm" disabled={meta.page <= 1} onClick={() => setFilters((f) => ({ ...f, page: meta.page - 1 }))}>
-                Anterior
-              </Button>
-              <span className="text-sm text-muted-foreground">
-                Página {meta.page} de {meta.total_pages}
-              </span>
-              <Button variant="outline" size="sm" disabled={meta.page >= meta.total_pages} onClick={() => setFilters((f) => ({ ...f, page: meta.page + 1 }))}>
-                Próxima
-              </Button>
-            </div>
-          )}
-        </>
+        <DataTable data={lancamentos} registrosNoCelular
+          columns={somenteTransferencias ? columns.filter(({ key }) => key !== "tipo_transacao" && key !== "pessoa") : columns}
+          keyExtractor={(item) => item.id} actions={actions}
+          serverPagination={{
+            meta,
+            pending: isPlaceholderData,
+            onChange: (novaPagina, novoTamanho) => {
+              setPage(novaPagina)
+              setPageSize(novoTamanho)
+            },
+          }} />
       )}
 
       <DetalhesLancamento item={visualizando} categoria={visualizando ? nomeCategoria(visualizando) : undefined} fechar={() => setVisualizando(null)} />

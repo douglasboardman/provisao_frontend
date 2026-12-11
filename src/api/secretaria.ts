@@ -235,7 +235,7 @@ type IndicadorAtuacao = keyof typeof rotulosAtuacao
 export type ItemAtuacao = Record<IndicadorAtuacao, boolean> & {
   documento_id: string; contexto_id: string; versao_id: string; versao: number; versao_atual: boolean
   estado: DocumentoResumo['estado']; contexto: string; numero: string; data: string; assunto: string
-  resolucao_id: string | null; ordem: number | null; resultado: ResultadoResolucao | null
+  arrolado?: boolean; papeis_arrolado?: string[] | null; resolucao_id: string | null; ordem: number | null; resultado: ResultadoResolucao | null
   eficaz: boolean | null; proponentes: string | null; dissidentes: string | null
 }
 export interface RelatorioAtuacao {
@@ -355,7 +355,7 @@ export const secretariaApi = {
       `${base}/consultas/deliberacoes?${new URLSearchParams({ ...filtros, pagina: String(pagina), pagina_textos: String(paginaTextos) })}`),
   pessoasDeliberacoes: (contexto: string, busca: { q: string } | { id: string }) =>
     apiClient.get<PessoaDeliberacao[]>(`${base}/consultas/deliberacoes/pessoas?${new URLSearchParams({ contexto, ...busca })}`),
-  atuacao: (filtros: FiltrosAtuacao, pagina: number) => {
+  atuacao: (filtros: FiltrosAtuacao & { arrolamento?: 'incluir'; versao?: 'atual' }, pagina: number) => {
     const params = new URLSearchParams({ ...filtros, pagina: String(pagina) })
     return apiClient.get<RelatorioAtuacao>(`${base}/atuacao?${params}`)
   },

@@ -13,6 +13,7 @@ import {
 import { DataTable, type Column } from "../../components/shared/DataTable"
 import { EmptyState } from "../../components/shared/EmptyState"
 import { ErrorState } from "../../components/shared/ErrorState"
+import { HistoricoMembresiaDialog } from "../../components/shared/HistoricoMembresiaDialog"
 import { Sexo, MembresiaRol } from "../../types/enums"
 import { MOTIVACAO_LABELS } from "../../lib/membresia-labels"
 import { useEnumRelations } from "../../hooks/use-enum-relations"
@@ -51,8 +52,9 @@ const ROL_BADGE_COLORS: Record<CategoriaRol, string> = {
   [NAO_ARROLADO]: "bg-muted text-muted-foreground border-border",
 }
 
+const colunaNome: Column<MemberView> = { key: "nome", header: "Nome", sortable: true }
+
 const colunasCadastro: Column<MemberView>[] = [
-  { key: "nome", header: "Nome", sortable: true },
   { key: "idade", header: "Idade", sortable: true },
   { key: "ultimaMovimentacaoLabel", header: "Mod. admissão/demissão" },
 ]
@@ -63,6 +65,7 @@ const colunaTempo: Column<MemberView> = {
 }
 
 const colunasListagem: Column<MemberView>[] = [
+  colunaNome,
   ...colunasCadastro,
   {
     key: "rol", header: "Rol",
@@ -72,10 +75,19 @@ const colunasListagem: Column<MemberView>[] = [
       </Badge>
     ),
   },
-  colunaTempo,
+  {
+    ...colunaTempo,
+    className: "whitespace-nowrap",
+    render: ({ tempoRolMeses, tempoRolFormatted }) => tempoRolMeses === null ? "—" : (
+      <span className="relative text-muted-foreground tabular-nums" title={tempoRolFormatted}>
+        <span aria-hidden="true">{Math.floor(tempoRolMeses / 12)}a/{tempoRolMeses % 12}m</span>
+        <span className="sr-only">{tempoRolFormatted}</span>
+      </span>
+    ),
+  },
 ]
 
-const colunasCategoria = [...colunasCadastro, colunaTempo]
+const colunasCategoria = [colunaNome, ...colunasCadastro, colunaTempo]
 
 export function RolMembrosPage() {
   const dados = useDadosRol()
@@ -89,6 +101,7 @@ export function RolMembrosPage() {
 export function ListagemRol({ dados }: { dados: ReturnType<typeof useDadosRol> }) {
   const { pessoas, members, pendencias, isLoading, errorPessoas, errPessoas, refetchPessoas, errorEventos, errEventos, refetchEventos } = dados
   const [filters, setFilters] = useState<Filters>(initialFilters)
+  const [pessoaHistorico, setPessoaHistorico] = useState<string | null>(null)
   const { getFilter } = useEnumRelations("membresia")
 
   const admMotivacoes = useMemo(() => {
@@ -122,6 +135,20 @@ export function ListagemRol({ dados }: { dados: ReturnType<typeof useDadosRol> }
   function updateRole(key: string, checked: boolean) {
     setFilters((f) => ({ ...f, roles: { ...f.roles, [key]: checked } }))
   }
+
+  const acoes = (m: MemberView) => (
+    <>
+      <Button asChild variant="ghost" size="icon" className="size-8 shrink-0">
+        <Link to={`/pessoas/${m.id}`} aria-label={`Ver ficha de ${m.nome}`} title="Ver ficha">
+          <ICONES.visualizar aria-hidden="true" />
+        </Link>
+      </Button>
+      <Button type="button" variant="ghost" size="icon" className="size-8 shrink-0"
+        onClick={() => setPessoaHistorico(m.id)} aria-label={`Ver histórico de membresia de ${m.nome}`} title="Histórico de membresia">
+        <ICONES.historico aria-hidden="true" />
+      </Button>
+    </>
+  )
 
   return (
     <div className="space-y-4">
@@ -252,13 +279,14 @@ export function ListagemRol({ dados }: { dados: ReturnType<typeof useDadosRol> }
               )}
             </aside>
             <div className="min-w-0">
-              {filtered.length ? <DataTable data={filtered} columns={colunasListagem} keyExtractor={m => m.id}
+              {filtered.length ? <DataTable data={filtered} columns={colunasListagem} actions={acoes} keyExtractor={m => m.id}
                 pageResetKey={JSON.stringify(filters)} /> :
                 <EmptyState icon={ICONES.rolMembros} title="Nenhuma pessoa encontrada" description="Altere a busca ou os filtros." />}
             </div>
           </div>
         </>
       )}
+      {pessoaHistorico && <HistoricoMembresiaDialog pessoaId={pessoaHistorico} open onClose={() => setPessoaHistorico(null)} />}
     </div>
   )
 }

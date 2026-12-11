@@ -17,6 +17,7 @@ import { DashboardPage } from "./pages/dashboard/DashboardPage"
 import { useAuthStore } from "./stores/auth"
 import { Perfil } from "./types/enums"
 import { ContasPage } from "./pages/contas/ContasPage"
+import { FichaPessoaPage } from "./pages/pessoas/FichaPessoaPage"
 import { LancamentosPage } from "./pages/lancamentos/LancamentosPage"
 import { TipoReceitaPage } from "./pages/tipo-receita/TipoReceitaPage"
 import { TipoDespesaPage } from "./pages/tipo-despesa/TipoDespesaPage"
@@ -115,6 +116,7 @@ function App() {
           <Route path="acervo/deliberacoes" element={<ConsultaDeliberacoesRoute />} />
           <Route path="acervo" element={<SecretariaRoute />} />
           <Route path="acervo/:contextoId/documentos/:documentoId" element={<SecretariaRoute />} />
+          <Route path="pessoas/:pessoaId" element={<AcessoModulo modulo="pessoas" habilitado><FichaPessoaPage /></AcessoModulo>} />
           <Route path="pessoas" element={<AreaPessoas />} />
           <Route path="grupos-familiares" element={<Navigate to="/pessoas?aba=grupos-familiares" replace />} />
           <Route path="rol-membros/:rol?" element={<AreaMembresia />} />

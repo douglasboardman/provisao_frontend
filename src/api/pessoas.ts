@@ -1,7 +1,16 @@
 import { apiClient } from "./client"
 import type { Pessoa } from "../types/models"
 
+export type FichaPessoa = Omit<Pessoa, 'grupos_familiares' | 'tratamentos' | 'conjuge'> & {
+  grupos_familiares: { nome_familia: string; pessoas: Pick<Pessoa, 'id' | 'nome_completo'>[] } | null
+  tratamentos: { descricao: string } | null
+  profissao: { nome: string } | null
+  conjuge: string | null
+}
+
 export const pessoasApi = {
+  ficha: (id: string) => apiClient.get<FichaPessoa>(`pessoas/${encodeURIComponent(id)}/ficha`),
+
   list: () =>
     apiClient.get<Pessoa[]>("pessoas"),
 
