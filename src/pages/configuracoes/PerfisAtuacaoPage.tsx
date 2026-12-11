@@ -119,7 +119,7 @@ function DetalhePerfil({ perfil, administrar }: { perfil: PerfilAtuacao; adminis
         {erro && <p className="text-sm text-destructive" role="alert">{mensagem(erro, 'Não foi possível registrar a concessão.')}</p>}
         {q.data.contas.length ? <form className="space-y-4" onSubmit={e => {
           e.preventDefault()
-          if (previa && previa.itens.some(a => !a.sobreposta) && !pendente) conceder.mutate(previa.previa)
+          if (previa && !pendente) conceder.mutate(previa.previa)
         }}>
           <div className="flex flex-wrap items-end gap-3">
             <label className="block min-w-0 flex-1 basis-64 space-y-1 text-sm font-medium">
@@ -149,8 +149,10 @@ function DetalhePerfil({ perfil, administrar }: { perfil: PerfilAtuacao; adminis
                 <Badge variant={a.sobreposta ? 'outline' : 'success'}>{a.sobreposta ? 'Há atribuição no período' : 'A conceder'}</Badge>
               </li>)}
             </ul>
-            {previa.itens.some(a => !a.sobreposta) &&
-              <Button disabled={pendente}>{conceder.isPending ? 'Atribuindo…' : 'Confirmar concessão'}</Button>}
+            {previa.itens.every(a => a.sobreposta) && <p className="text-sm text-muted-foreground">
+              A conta já tem atribuições para todos os serviços no período. A confirmação vincula o perfil e preserva essas atribuições.
+            </p>}
+            <Button disabled={pendente}>{conceder.isPending ? 'Atribuindo…' : 'Confirmar concessão'}</Button>
           </div>}
         </form> : <p className="text-sm text-muted-foreground">Nenhuma conta de atuação atende aos requisitos deste perfil.</p>}
       </section>

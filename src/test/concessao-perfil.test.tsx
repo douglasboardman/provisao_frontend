@@ -6,7 +6,7 @@ import { PerfisAtuacaoPage } from '../pages/configuracoes/PerfisAtuacaoPage'
 
 afterEach(() => { cleanup(); vi.restoreAllMocks() })
 
-it('confirma e revoga um perfil de acesso sem solicitar fundamento', async () => {
+it.each([false, true])('confirma e revoga um perfil de acesso com sobreposição total %s', async sobreposta => {
   const acao = { acao: 'PESSOAS_CONSULTAR', rotulo: 'Consultar pessoas' }
   vi.spyOn(autorizacaoApi, 'perfisAtuacao').mockResolvedValue({
     pode_criar: false, modelos: [{ id: 'perfil', dashboard: 'padrao', nome: 'Presidente da Igreja', requisito: 'Vínculo pastoral em exercício', acoes: [acao] }],
@@ -19,9 +19,9 @@ it('confirma e revoga um perfil de acesso sem solicitar fundamento', async () =>
     }],
   })
   const previa = vi.spyOn(autorizacaoApi, 'previaConcessaoPerfil').mockResolvedValue({
-    previa: 'previa', fim: null, itens: [{ ...acao, sobreposta: false }],
+    previa: 'previa', fim: null, itens: [{ ...acao, sobreposta }],
   })
-  const conceder = vi.spyOn(autorizacaoApi, 'concederPerfil').mockResolvedValue({ id: 'nova-concessao', atribuidas: 1 })
+  const conceder = vi.spyOn(autorizacaoApi, 'concederPerfil').mockResolvedValue({ id: 'nova-concessao', atribuidas: sobreposta ? 0 : 1 })
   const revogar = vi.spyOn(autorizacaoApi, 'revogarPerfil').mockResolvedValue({})
   render(<QueryClientProvider client={new QueryClient()}><PerfisAtuacaoPage /></QueryClientProvider>)
 
@@ -30,6 +30,7 @@ it('confirma e revoga um perfil de acesso sem solicitar fundamento', async () =>
   const confirmar = await screen.findByRole('button', { name: 'Confirmar concessão' }) as HTMLButtonElement
   expect(previa).toHaveBeenCalledWith('perfil', 'nova')
   expect(screen.queryByLabelText('Fundamento da concessão')).toBeNull()
+  if (sobreposta) expect(screen.getByText(/vincula o perfil e preserva essas atribuições/)).toBeTruthy()
   expect(confirmar.disabled).toBe(false)
   fireEvent.click(confirmar)
   await screen.findByText('Perfil atribuído.')
