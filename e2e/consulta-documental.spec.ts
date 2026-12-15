@@ -87,7 +87,8 @@ test('confere o PDF pelo teclado, revê a aprovação em conflito e abre a via a
 
   arquivada = true
   await page.reload()
-  await expect(page.getByText(/10\/01\/2026.*22:30.*America\/Sao_Paulo/)).toBeVisible()
+  // A ficha exibe a hora civil preservada em São Paulo, mesmo no navegador em Tóquio.
+  await expect(page.getByRole('definition').filter({ hasText: /^10\/01\/2026, 22:30$/ })).toBeVisible()
   const assinaturas = page.getByRole('region', { name: 'Assinaturas e expedição' })
   const tramitacao = page.getByRole('region', { name: 'Tramitação da versão salva' })
   await expect(assinaturas).toBeVisible()

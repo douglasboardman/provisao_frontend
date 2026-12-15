@@ -11,8 +11,16 @@ export interface DadosLeitura {
   campos: Record<string, string>
   numeroVisivel?: number | null
 }
+type Assinante = { pessoa_id: string; id?: string }
+
+export function signatariosParaLeitura(arrolados: (Pick<Arrolado, 'assina'> & Assinante)[], ordem?: string[]): Assinante[] {
+  if (!ordem) return arrolados.filter(p => p.assina).sort((a, b) => a.pessoa_id.localeCompare(b.pessoa_id))
+  const porPessoa = new Map(arrolados.map(p => [p.pessoa_id, p]))
+  return ordem.map(pessoa_id => porPessoa.get(pessoa_id) ?? { pessoa_id })
+}
+
 export function dadosLeitura(
-  arrolados: (Pick<Arrolado, 'assina' | 'pessoa_id'> & { id?: string })[],
+  signatarios: Assinante[],
   resolucoes: ResolucaoInput[],
   nome: (id: string) => string,
   cargos: (id: string) => string[],
@@ -30,16 +38,13 @@ export function dadosLeitura(
       })
       .sort((a, b) => a.localeCompare(b, 'pt-BR'))
   return {
-    signatarios: arrolados
-      .filter((p) => p.assina)
-      .sort((a, b) => a.pessoa_id.localeCompare(b.pessoa_id))
-      .map((p) => {
-        const titulos = cargos(p.pessoa_id)
-        return {
-          nome: [nome(p.pessoa_id), titulos.join(', ')].filter(Boolean).join(' — '),
-          carimbo: p.id ? carimbos?.get(p.id) : undefined,
-        }
-      }),
+    signatarios: signatarios.map((p) => {
+      const titulos = cargos(p.pessoa_id)
+      return {
+        nome: [nome(p.pessoa_id), titulos.join(', ')].filter(Boolean).join(' — '),
+        carimbo: p.id ? carimbos?.get(p.id) : undefined,
+      }
+    }),
     resolucoes: [...resolucoes]
       .sort((a, b) => a.ordem - b.ordem)
       .map((r) => ({

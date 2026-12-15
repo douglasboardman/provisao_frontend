@@ -46,6 +46,7 @@ export interface OpcoesDestinatarios {
   orgaos: { id: string; nome: string }[]
 }
 export interface PreviaFontes {
+  ordem_signatarios?: string[]
   pauta_resolucoes?: { campo_id: string; itens: { id: string; ordem: number; descricao: string }[] } | null
   alteracoes_listas?: Record<string, { incluidos: string[]; alterados: string[]; removidos_selecionados: string[] }>
   descritores: DescritoresCampos
@@ -273,6 +274,7 @@ export type EdicaoAtaLegada = Pick<AtaLegadaInput, 'numero_original' | 'assunto'
   'reuniao_id' | 'reuniao' | 'teor' | 'arrolados' | 'resolucoes'> & { revisao: number; idempotencia: string; reatribuicao_atos?: ReatribuicaoAtos }
 
 export interface DocumentoVersao extends Omit<VersaoInput, 'resolucoes' | 'modelo_versao_id'> {
+  ordem_signatarios?: string[]
   descritores: DescritoresCampos
   livro?: Pick<LivroResumo, 'perfil'> | null
   resolucoes?: ResolucaoDocumento[]

@@ -6,6 +6,7 @@ import { formatarValor } from '../pages/secretaria/AtualizarFontes'
 import { EntradaCampo } from '../pages/secretaria/ValoresCampos'
 import { novaPagina } from '../api/pagina'
 import EditorSecretariaPage from '../pages/secretaria/editor/EditorSecretariaPage'
+import { dadosLeitura, signatariosParaLeitura } from '../pages/secretaria/editor/dadosLeitura'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
@@ -445,12 +446,13 @@ describe('E04: interface da secretaria', () => {
       versao: expect.objectContaining({ reuniao_id: reuniao.id, modelo_versao_id: edital.versoes[0].id }) }))
   })
   it('reúne as ações e abre a ata no editor com o modelo escolhido e os campos da reunião', async () => {
+    const horarios = { inicio: '2027-01-10T11:05:00.000Z', fim: '2027-01-10T11:25:00.000Z' }
     const reuniao = { id: 'reuniao-ata', contexto_id: 'ctx', data: '2027-01-10', modalidade: 'AGO' as const, revisao: 1, participantes: [],
       dados_das_atas: [
         { documento_id: 'ata-expedida-1', versao: 1, assunto: 'Ata da manhã', campos: [{ id: 'hora', nome: 'Horário informado', valor: '09:30' }] },
         { documento_id: 'ata-expedida-2', versao: 2, assunto: 'Ata da tarde', campos: [{ id: 'hora', nome: 'Horário informado', valor: '19:30' }] },
       ],
-      dados: { data: '2027-01-10', modalidade: 'AGO' as const, situacao: 'AGENDADA' as const, local: 'Salão', restrito: false, inicio: null, fim: null,
+      dados: { data: '2027-01-10', modalidade: 'AGO' as const, situacao: 'ENCERRADA' as const, local: 'Salão', restrito: false, horario_previsto: '11:00', ...horarios,
         pauta: 'Visitas', competencia: '', universo_informado: 0, quorum_minimo: 0, quorum_conferido: false, fundamento_quorum: '', resultado: '', participantes: [] } }
     vi.spyOn(secretariaApi, 'reuniao').mockResolvedValue(reuniao)
     vi.mocked(secretariaApi.reunioes).mockResolvedValue([reuniao])
@@ -487,12 +489,19 @@ describe('E04: interface da secretaria', () => {
     await within(folha).findByText('10/01/2027')
     expect((screen.getByLabelText('Modelo e versão') as HTMLSelectElement).value).toBe(ata.id)
     expect((screen.getByLabelText('Reunião da ata') as HTMLSelectElement).value).toBe(reuniao.id)
+    expect((screen.getByLabelText('Data e hora de início (UTC)') as HTMLInputElement).value).toBe('2027-01-10T11:05')
+    const encerramento = screen.getByLabelText('Data e hora de encerramento (UTC)') as HTMLInputElement
+    expect(encerramento.value).toBe('2027-01-10T11:25')
     expect(secretariaApi.previaPreparacao).toHaveBeenCalledWith(contexto.id, expect.objectContaining({
-      modelo_versao_id: ata.id, reuniao_id: reuniao.id, conteudo: expect.objectContaining({ composicao: pagina }),
+      modelo_versao_id: ata.id, reuniao_id: reuniao.id, conteudo: expect.objectContaining({ composicao: pagina, efetivos: horarios }),
     }), false, 'criar', false)
     expect(criar).not.toHaveBeenCalled()
+    fireEvent.change(encerramento, { target: { value: '2027-01-10T11:30' } })
     fireEvent.click(screen.getByRole('button', { name: 'Salvar minuta da ata' }))
-    await waitFor(() => expect(criar).toHaveBeenCalledWith(expect.objectContaining({ versao: expect.objectContaining({ reuniao_id: reuniao.id, modelo_versao_id: ata.id }) })))
+    await waitFor(() => expect(criar).toHaveBeenCalledWith(expect.objectContaining({ versao: expect.objectContaining({
+      reuniao_id: reuniao.id, modelo_versao_id: ata.id,
+      conteudo: expect.objectContaining({ efetivos: { inicio: horarios.inicio, fim: '2027-01-10T11:30:00.000Z' } }),
+    }) })))
   })
   it('muda de órgão na aba Reuniões e renumera os itens com seus proponentes', async () => {
     const conselho: ContextoSecretaria = { ...contexto, id: 'conselho', nome: 'Conselho', tipo: 'ORGAO', orgao_id: 'orgao', orgao: { tipo: 'CONSELHO', constituicao: 'OFICIAL' } }
@@ -530,6 +539,14 @@ describe('E04: interface da secretaria', () => {
       modelo_reuniao_id:'junta-modelo', formato:'Presencial', carater:'Regular',convocacao:'Primeira',modalidade:'ORDINARIA', situacao: 'AGENDADA', horario_previsto: '19:00', inicio: null, fim: null, itens_pauta: [{ descricao: 'Visitas às famílias', proponente_id: 'p' }],
     }) })))
   })
+  it('usa a ordem da matriz ao ler a ata e vincula os carimbos às pessoas, inclusive com nomes iguais', () => {
+    const pessoas = ['a', 'b', 'c', 'd'].map(id => ({ id: 'arrolado-' + id, pessoa_id: id, assina: id !== 'c' }))
+    const assinantes = signatariosParaLeitura(pessoas, ['d', 'b', 'a'])
+    const carimbos = new Map(pessoas.map(p => [p.id, { data: '2026-01-10', texto: p.pessoa_id }]))
+    const leitura = dadosLeitura(assinantes, [], () => 'Homônimo', () => [], undefined, {}, null, true, carimbos)
+    expect(leitura.signatarios.map(s => s.carimbo?.texto)).toEqual(['d', 'b', 'a'])
+    expect(signatariosParaLeitura(pessoas).map(p => p.pessoa_id)).toEqual(['a', 'b', 'd'])
+  })
   it('permite escolher o redator ao criar a ata, independentemente dos arrolados', async () => {
     vi.mocked(secretariaApi.reunioes).mockResolvedValue([{ id: 'reuniao', contexto_id: 'ctx', revisao: 1, data: '2027-01-10', modalidade: 'AGO',
       dados: { modalidade: 'AGO', data: '2027-01-10', situacao: 'AGENDADA', horario_previsto: '19:30', local: 'Templo', restrito: false,
@@ -550,9 +567,30 @@ describe('E04: interface da secretaria', () => {
     expect((seletor as HTMLInputElement).value).toBe('')
     fireEvent.focus(seletor)
     fireEvent.click(await screen.findByRole('option', { name: 'Pessoa da igreja' }))
+    expect(screen.getByRole('button', { name: 'Incluir redator como signatário obrigatório' })).toBeTruthy()
     fireEvent.click(screen.getByRole('button', {name:'Salvar minuta da ata'}))
     await waitFor(() => expect(criar).toHaveBeenCalledWith(expect.objectContaining({ versao: expect.objectContaining({
-      conteudo: expect.objectContaining({ redator_ata: { pessoa_id: 'p', nome: 'Pessoa da igreja' }, arrolados: [] }) }) })))
+      conteudo: expect.objectContaining({ redator_ata: { pessoa_id: 'p', nome: 'Pessoa da igreja' }, arrolados: [], efetivos: undefined }) }) })))
+  })
+  it('torna obrigatória a assinatura do redator sem duplicá-lo nem perder os papéis já informados', async () => {
+    const d = documento(), v = d.versoes[0]
+    const ata = { ...modelo.versoes[0], tipo: 'ATA' as const, finalidade: 'ATA_REUNIAO' }
+    d.tipo = 'ATA'
+    v.modelo = ata
+    v.conteudo.redator_ata = { pessoa_id: 'p', nome: 'Pessoa da igreja' }
+    const arrolado = { pessoa_id: 'p', papeis: ['SECRETARIO'], cargo_id: null, cargos_ids: [], assina: true,
+      obrigatorio: false, responsavel: true, fundamento: 'Eleição' }
+    v.conteudo.arrolados = [arrolado]
+    vi.mocked(secretariaApi.modelos).mockResolvedValue([{ ...modelo, versoes: [ata] }])
+    vi.mocked(secretariaApi.documento).mockResolvedValue(d)
+    const editar = vi.spyOn(secretariaApi, 'editarDocumento').mockResolvedValue({ id: d.id })
+    montar(Perfil.COMUM, '/acervo/ctx/editor/documentos/doc')
+    fireEvent.click(await screen.findByRole('button', { name: 'Incluir redator como signatário obrigatório' }))
+    expect(screen.queryByText('Incluir redator como signatário obrigatório')).toBeNull()
+    fireEvent.submit(screen.getByRole('button', { name: 'Salvar minuta da ata' }).closest('form')!)
+    await waitFor(() => expect(editar).toHaveBeenCalledWith(d.id, expect.objectContaining({ versao: expect.objectContaining({
+      conteudo: expect.objectContaining({ arrolados: [{ ...arrolado, obrigatorio: true }] }),
+    }) })))
   })
   it('durante a pausa oferece a versão clássica e abre o teor no formulário anterior', async () => {
     const v1 = modelo.versoes[0]
@@ -1224,11 +1262,13 @@ describe('E08: resoluções e atuação', () => {
     d.tipo = 'ATA'
     atual.modelo = ata
     atual.reuniao_id = 'A'
+    atual.conteudo.efetivos = { inicio: '2026-01-10T14:10:00.000Z', fim: '2026-01-10T15:30:00.000Z' }
+    vi.mocked(secretariaApi.contextos).mockResolvedValue([{ ...contexto, fuso_iana: 'America/Sao_Paulo' }])
     vi.mocked(secretariaApi.modelos).mockResolvedValue([{ ...modelo, versoes: [ata] }])
     vi.mocked(secretariaApi.documento).mockResolvedValue(d)
     vi.mocked(secretariaApi.reunioes).mockResolvedValue(['A', 'B'].map(id => ({ id, revisao: 1, data: '2026-01-10',
-      modalidade: 'AGO', participantes: [], dados: { data: '2026-01-10', modalidade: 'AGO', local: id, situacao: 'AGENDADA',
-        restrito: false, inicio: null, fim: null, pauta: '', competencia: '', fundamento_quorum: '', quorum_minimo: 0,
+      modalidade: 'AGO', participantes: [], dados: { data: '2026-01-10', modalidade: 'AGO', local: id, situacao: 'EM_ANDAMENTO',
+        restrito: false, inicio: '2026-01-10T17:05:00.000Z', fim: null, pauta: '', competencia: '', fundamento_quorum: '', quorum_minimo: 0,
         quorum_conferido: false, universo_informado: 0, resultado: '', participantes: [] } })))
     vi.spyOn(secretariaApi, 'pessoasParaCampos').mockResolvedValue([])
     let liberarA!: () => void
@@ -1242,14 +1282,20 @@ describe('E08: resoluções e atuação', () => {
     montar(Perfil.COMUM, '/acervo/ctx/editor/documentos/doc')
     await waitFor(() => expect(secretariaApi.previaFontes).toHaveBeenCalledWith('doc', expect.objectContaining({ reuniao_id: 'A' }), 1, false))
     expect(screen.getByText('Deliberações da reunião')).toBeTruthy()
+    const inicio = screen.getByLabelText(/Data e hora de início/) as HTMLInputElement
+    const fim = screen.getByLabelText(/Data e hora de encerramento/) as HTMLInputElement
+    expect(inicio.value).toBe('2026-01-10T11:10')
+    expect(fim.value).toBe('2026-01-10T12:30')
     fireEvent.change(await screen.findByLabelText('Reunião da ata'), { target: { value: 'B' } })
+    expect(inicio.value).toBe('2026-01-10T14:05')
+    expect(fim.value).toBe('')
     fireEvent.click(await screen.findByRole('button', { name: /Lista geral de comparecentes/ }))
     const grupo = within(await screen.findByRole('dialog', { name: 'Lista geral de comparecentes' }))
     await grupo.findByText('Pessoa B')
     fireEvent.click(grupo.getByRole('button', { name: /Remover/ }))
     liberarA()
     await waitFor(() => expect(secretariaApi.previaFontes).toHaveBeenCalledWith('doc', expect.objectContaining({ reuniao_id: 'B',
-      conteudo: expect.objectContaining({ comparecimento: expect.objectContaining({ listas: { geral: [] } }) }) }), 1, false))
+      conteudo: expect.objectContaining({ efetivos: { inicio: '2026-01-10T17:05:00.000Z' }, comparecimento: expect.objectContaining({ listas: { geral: [] } }) }) }), 1, false))
     expect(grupo.getByText('Nenhum comparecente incluído.')).toBeTruthy()
   })
 

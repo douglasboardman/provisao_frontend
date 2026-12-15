@@ -1,6 +1,6 @@
 import { CabecalhoAta } from './CabecalhoAta'
 import { deliberacoesNaPagina } from './deliberacoes'
-import { dadosLeitura } from './editor/dadosLeitura'
+import { dadosLeitura, signatariosParaLeitura } from './editor/dadosLeitura'
 import { LerResolucoes, prepararResolucoes } from './ResolucoesDocumento'
 import { preencherPagina } from '../../api/pagina'
 import { EditorPagina } from './editor/EditorPagina'
@@ -18,7 +18,7 @@ export function DocumentoLeitura({ documento: d, versaoAberta, referenciaInicial
     const retrato = retratos.get(id)
     return [...new Set([...(retrato?.titulo_institucional ? [retrato.titulo_institucional] : []), ...(retrato?.cargos?.map(c => c.nome) ?? (retrato?.cargo ? [retrato.cargo.nome] : []))])]
   }
-  const leitura = selecionada && dadosLeitura(selecionada.arrolados, prepararResolucoes(selecionada.resolucoes),
+  const leitura = selecionada && dadosLeitura(signatariosParaLeitura(selecionada.arrolados, selecionada.ordem_signatarios), prepararResolucoes(selecionada.resolucoes),
     id => retratos.get(id)?.nome ?? '', cargosDaPessoa, selecionada.modelo?.finalidade, selecionada.conteudo.campos,
     selecionada.fonte_congelada?.registro_livro?.numero_visivel_inicio,
     !selecionada.congelado_em || !!selecionada.fonte_congelada?.resolucoes_somente_deliberado, carimbos)

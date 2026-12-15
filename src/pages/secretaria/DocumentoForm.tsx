@@ -8,7 +8,7 @@ import { ListasComparecentes } from './ListasComparecentes'
 import { ContagemQuorumAta } from './ContagemQuorumAta'
 import { CamposEfetivosAta } from './CamposEfetivosAta'
 import { formatarValor, useFontesDocumento } from './AtualizarFontes'
-import { dadosLeitura } from './editor/dadosLeitura'
+import { dadosLeitura, signatariosParaLeitura } from './editor/dadosLeitura'
 import { alterarResolucoesNaLateral, incluirResolucaoNoTexto, resolucoesAtivas } from './resolucoesNoTexto'
 import { ConferirDataConvocada, DocumentoAnterior, temAjusteDeOrigem, valoresSemOrigem } from './DocumentoAnterior'
 import { distinguirHomonimos, origensDoDocumento, origensDaVersao } from './procedenciaCampos'
@@ -35,6 +35,12 @@ import { Area, Campo, CampoPapeis, Escolha, Check, ErroAoSalvar, Salvar, hoje, u
 import { Compositor, LeituraEstrutura, textoComCampos } from './Compositor'
 import type { NovoTermo } from './LivrosContexto'
 import { EditarResolucoes, prepararResolucoes } from './ResolucoesDocumento'
+
+function horariosEfetivosDaReuniao(reuniao?: ReuniaoSecretaria) {
+  const { inicio, fim } = reuniao?.dados ?? {}
+  if (!inicio && !fim) return undefined
+  return { ...(inicio && { inicio }), ...(fim && { fim }) }
+}
 
 function incluirAnexosDaEstrutura(estrutura: VersaoInput['conteudo']['estrutura'], anexos: VersaoInput['conteudo']['anexos'] = []) {
   for (const bloco of Object.values(estrutura ?? {}).flat()) {
@@ -81,7 +87,8 @@ export function DocumentoForm({ contexto, documento, reuniaoInicial, modeloInici
       reuniao_id: reuniaoInicial?.id ?? null, motivador_id: null,
       assunto: novoTermo?.finalidade === 'TERMO_ABERTURA' ? 'Abertura do livro de atas' : novoTermo ? 'Encerramento do livro de atas' : reuniaoInicial ? 'Ata de ' + nomeModalidade(contexto, reuniaoInicial.modalidade) : '',
       data_documento: reuniaoInicial?.data.slice(0, 10) ?? hoje(),
-      conteudo: { teor: '', campos: {}, arrolados: [], anexos: incluirAnexosDaEstrutura(estrutura), estrutura, composicao },
+      conteudo: { teor: '', campos: {}, arrolados: [], anexos: incluirAnexosDaEstrutura(estrutura), estrutura, composicao,
+        efetivos: horariosEfetivosDaReuniao(reuniaoInicial) },
     }
   })
   const [inicial] = useState(v)
@@ -231,15 +238,23 @@ export function DocumentoForm({ contexto, documento, reuniaoInicial, modeloInici
   if (redator?.nome && !opcoesRedator.some(p => p.id === redator.pessoa_id)) opcoesRedator.push({ id: redator.pessoa_id, nome: redator.nome })
   const sugeridos = atual?.reuniao_id === v.reuniao_id && atual?.modelo_versao_id === v.modelo_versao_id &&
     atual?.data_documento.slice(0,10) === v.data_documento ? documento?.sugestoes_arrolados ?? [] : []
-  function incluirPresentes() {
+  const faltaAssinaturaRedator = redator && !v.conteudo.arrolados.some(p => p.pessoa_id === redator.pessoa_id && p.assina && p.obrigatorio)
+  function incluirSignatarios(incluirPresentes: boolean) {
     const porPessoa = new Map(v.conteudo.arrolados.map(p => [p.pessoa_id, p]))
-    for (const sugestao of sugeridos) {
+    for (const sugestao of incluirPresentes ? sugeridos : []) {
       const atual = porPessoa.get(sugestao.pessoa_id)
       porPessoa.set(sugestao.pessoa_id, atual ? { ...atual,
         papeis: [...new Set([...atual.papeis, ...sugestao.papeis])],
         cargos_ids: [...new Set([...atual.cargos_ids ?? [], ...sugestao.cargos_ids])],
         assina: atual.assina || sugestao.assina, obrigatorio: atual.obrigatorio || sugestao.obrigatorio,
         fundamento: atual.fundamento || sugestao.fundamento } : sugestao)
+    }
+    if (faltaAssinaturaRedator) {
+      const atual = porPessoa.get(redator.pessoa_id)
+      porPessoa.set(redator.pessoa_id, {
+        ...(atual ?? { pessoa_id: redator.pessoa_id, papeis: ['REDATOR'], cargo_id: null, cargos_ids: [], responsavel: false }),
+        assina: true, obrigatorio: true, fundamento: atual?.fundamento || 'Redator da ata.',
+      })
     }
     conteudo('arrolados', [...porPessoa.values()])
   }
@@ -391,7 +406,8 @@ export function DocumentoForm({ contexto, documento, reuniaoInicial, modeloInici
       cargos.find(a=>a.id===c)?.nome ?? gravados.find(a=>a.id===c)?.nome ?? '').filter(Boolean)
     return [...new Set(retrato?.titulo_institucional ? [retrato.titulo_institucional, ...nomes] : nomes)]
   }
-  const folhaPrevia = pagina ? <EditorPagina dadosLeitura={dadosLeitura(v.conteudo.arrolados,resolucoes,nomeArrolado,cargosDaPessoa,termo,camposPrevia)} imagemUrl={imagemUrl} valor={preencherPagina(pagina, camposPrevia, modelo?.configuracao.tipos_campos)} valores={valores} margensConcilio={livroDaPagina?.perfil === 'CONCILIO_IPB_2025'}/> :
+  const signatarios = signatariosParaLeitura(v.conteudo.arrolados, resolvida?.ordem_signatarios ?? (v === inicial ? atual?.ordem_signatarios : undefined))
+  const folhaPrevia = pagina ? <EditorPagina dadosLeitura={dadosLeitura(signatarios,resolucoes,nomeArrolado,cargosDaPessoa,termo,camposPrevia)} imagemUrl={imagemUrl} valor={preencherPagina(pagina, camposPrevia, modelo?.configuracao.tipos_campos)} valores={valores} margensConcilio={livroDaPagina?.perfil === 'CONCILIO_IPB_2025'}/> :
     resolvida?.html ? <iframe sandbox="" title="Prévia do documento" className="min-h-[75vh] w-full bg-white" srcDoc={resolvida.html}/> :
     <article className="doc-sheet">{!modelo ? 'Selecione um modelo para visualizar a página.' : <>{textoComCampos(v.conteudo.teor, camposPrevia, modelo.configuracao.tipos_campos)}{v.conteudo.estrutura && <LeituraEstrutura valor={v.conteudo.estrutura} campos={camposPrevia} tipos={modelo.configuracao.tipos_campos} versaoModelo={modelo.id} documentoId={documento?.id} versao={atual}/>}</>}</article>
   const previa = <>{folhaPrevia}
@@ -435,13 +451,15 @@ export function DocumentoForm({ contexto, documento, reuniaoInicial, modeloInici
         const arquivosAnteriores = Object.values(inicial ?? {}).flat().filter(b => b.tipo === 'IMAGEM').map(b => b.arquivo_id)
         const anexos = atual.conteudo.anexos.filter(a => !substituirModelo || !arquivosAnteriores.includes(a.arquivo_id))
         if (substituirModelo) incluirAnexosDaEstrutura(estrutura, anexos)
+        const efetivos = escolhido?.tipo !== 'ATA' ? undefined
+          : modelo?.tipo === 'ATA' ? atual.conteudo.efetivos : horariosEfetivosDaReuniao(reuniao)
         return {
           ...atual, modelo_versao_id: s,
           livro_id: novoTermo || termo || escolhido?.configuracao.perfil === modelo?.configuracao.perfil ? atual.livro_id : null,
           reuniao_id: escolhido?.tipo === 'ATA' || escolhido?.finalidade === 'CONVOCACAO' || escolhido?.configuracao.vinculo_reuniao && escolhido.configuracao.vinculo_reuniao !== 'NAO_PERMITE' ? atual.reuniao_id : null,
           confirmar_troca_origem: perdeAjuste || trocar || atual.confirmar_troca_origem,
           motivador_id: trocar || escolhido?.configuracao.motivador === 'NAO_PERMITE' ? null : atual.motivador_id,
-          conteudo: { ...atual.conteudo, mesa_ata: undefined, comparecimento: undefined, redator_ata: escolhido?.tipo === 'ATA' ? atual.conteudo.redator_ata : undefined, ...(preparando && { campos: Object.fromEntries(Object.entries(atual.conteudo.campos).filter(([k]) => escolhido?.configuracao.campos_obrigatorios.includes(k) && anterior?.tipos_campos?.[k] === escolhido.configuracao.tipos_campos?.[k])) }), antecedente: undefined, estrutura, anexos, composicao, valores: Object.fromEntries(Object.entries(atual.conteudo.valores ?? {}).filter(([id, v]) => {
+          conteudo: { ...atual.conteudo, efetivos, mesa_ata: undefined, comparecimento: undefined, redator_ata: escolhido?.tipo === 'ATA' ? atual.conteudo.redator_ata : undefined, ...(preparando && { campos: Object.fromEntries(Object.entries(atual.conteudo.campos).filter(([k]) => escolhido?.configuracao.campos_obrigatorios.includes(k) && anterior?.tipos_campos?.[k] === escolhido.configuracao.tipos_campos?.[k])) }), antecedente: undefined, estrutura, anexos, composicao, valores: Object.fromEntries(Object.entries(atual.conteudo.valores ?? {}).filter(([id, v]) => {
             const d = escolhido?.configuracao.definicoes?.[id]
             return d && d.tipo === v.tipo && d.multiplo === v.multiplo && d.origem === 'manual' && v.origem.tipo === 'manual'
           })) },
@@ -469,7 +487,8 @@ export function DocumentoForm({ contexto, documento, reuniaoInicial, modeloInici
           !window.confirm('Trocar a reunião e descartar as seleções e os ajustes vinculados à origem anterior?')) return
       set(s => ({ ...s, reuniao_id: id || null, resolucoes: s.resolucoes?.map(r => ({ ...r, item_pauta_id: null })), ...(modelo?.tipo === 'ATA' && {
         ...(prepararAta && selecionada && { data_documento: selecionada.data.slice(0,10), assunto: 'Ata de ' + nomeModalidade(contexto, selecionada.modalidade) }),
-        motivador_id: null, confirmar_troca_origem: true, conteudo: { ...s.conteudo, efetivos:undefined, mesa_ata: undefined, comparecimento: undefined, antecedente: undefined, valores: valoresSemOrigem(s.conteudo.valores, true) }
+        motivador_id: null, confirmar_troca_origem: true, conteudo: { ...s.conteudo, efetivos: horariosEfetivosDaReuniao(selecionada),
+          mesa_ata: undefined, comparecimento: undefined, antecedente: undefined, valores: valoresSemOrigem(s.conteudo.valores, true) }
       }) }))
     }}>
       <option value="">Selecione a reunião</option>
@@ -502,6 +521,9 @@ export function DocumentoForm({ contexto, documento, reuniaoInicial, modeloInici
       <SeletorPessoa id="seletor-redator-ata" value={redator?.pessoa_id ?? ''} opcoes={opcoesRedator}
         carregando={pessoasRedator.isFetching} required={false} onChange={id => conteudo('redator_ata', id ? { pessoa_id: id, nome: opcoesRedator.find(p => p.id === id)?.nome } : null)} />
       {!redator && eleito && <Button type="button" variant="outline" onClick={() => conteudo('redator_ata', { pessoa_id: eleito.pessoa_id, nome: eleito.retrato.nome })}>Confirmar {eleito.retrato.nome} como redator</Button>}
+      <p className="text-muted-foreground">Para aprovar a ata, o redator deve constar como signatário obrigatório.</p>
+      {faltaAssinaturaRedator && <Button type="button" variant="outline" className="h-auto justify-self-start whitespace-normal"
+        onClick={() => incluirSignatarios(false)}>Incluir redator como signatário obrigatório</Button>}
       {pessoasRedator.isError && <p role="alert">Não foi possível carregar as pessoas da igreja.</p>}</>}
     </div>
   const camposDoPainel = definicoes.flatMap<CampoDoPainel>(([id, campo]) => {
@@ -642,7 +664,7 @@ export function DocumentoForm({ contexto, documento, reuniaoInicial, modeloInici
     /></div>
   const participantesEAtos = !preparando && <div className="space-y-4">
     <fieldset id="arrolados" tabIndex={-1} className="space-y-3"><legend className="font-semibold">Arrolados, responsáveis e signatários</legend><p className="text-sm">Uma pessoa pode exercer vários papéis. Participar não implica assinar.</p>
-      {sugeridos.length > 0 && <Button type="button" variant="outline" onClick={incluirPresentes}>Incluir presentes e signatários da reunião</Button>}
+      {sugeridos.length > 0 && <Button type="button" variant="outline" onClick={() => incluirSignatarios(true)}>Incluir presentes e signatários da reunião</Button>}
       <div className="flex items-end gap-2"><label className="min-w-0 flex-1 text-sm">Adicionar arrolado<SeletorPessoa rotulo="Adicionar arrolado" value={pessoa} onChange={setPessoa} opcoes={pessoas.filter(p => !v.conteudo.arrolados.some(r => r.pessoa_id === p.id)).map(p => ({ id: p.id, nome: p.nome_completo }))} /></label><Button type="button" variant="outline" disabled={!pessoa} onClick={() => { conteudo('arrolados', [...v.conteudo.arrolados, { pessoa_id: pessoa, papeis: ['PARTICIPANTE'], cargo_id: null, cargos_ids: [], assina: false, obrigatorio: false, responsavel: false, fundamento: '' }]); setPessoa('') }}>Arrolar pessoa</Button></div>
       {v.conteudo.arrolados.map((p, i) => {
         const atualizar = (patch: Partial<typeof p>) => conteudo('arrolados', v.conteudo.arrolados.map((x, n) => n === i ? { ...x, ...patch } : x))
@@ -666,6 +688,7 @@ export function DocumentoForm({ contexto, documento, reuniaoInicial, modeloInici
     'encerramento-ata': 'Conferir data e hora de encerramento',
     'data-documento': 'Conferir data do documento',
     arrolados: 'Conferir signatários',
+    'redator-ata': 'Selecionar redator da ata',
   }
   const revisaoDesatualizada = documento && documento.revisao !== revisaoInicial
   const conflito = enviar.error instanceof ApiRequestError && enviar.error.statusCode === 409
