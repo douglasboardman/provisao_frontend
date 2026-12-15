@@ -401,7 +401,7 @@ export function HistoricoMembresiaDialog({
                 {pessoa.cpf && <span>CPF: {formatCpf(pessoa.cpf)}</span>}
                 <span>
                   Nascimento:{" "}
-                  {new Date(pessoa.data_nascimento).toLocaleDateString("pt-BR")}
+                  {formatarDataCivil(pessoa.data_nascimento)}
                 </span>
                 {pessoa.email && <span>Email: {pessoa.email}</span>}
                 {pessoa.telefone_celular && <span>Telefone: {formatTelefone(pessoa.telefone_celular)}</span>}

@@ -62,6 +62,12 @@
   button, [role="button"], a, select, [type="checkbox"], [type="radio"], label[for] {
     cursor: pointer;
   }
+  /* A opção mais longa não deve definir a largura mínima do campo em grids e flex. */
+  select, input[role="combobox"] {
+    @apply min-w-0 max-w-full;
+  }
+  select, input[role="combobox"]:not(:focus) { text-overflow: ellipsis; }
+  [role="option"] { overflow-wrap: anywhere; }
   input:disabled, textarea:disabled, select:disabled {
     @apply bg-muted text-muted-foreground;
   }
@@ -92,7 +98,7 @@
   }
   .workspace [role=alert] { @apply rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-900; }
   .workspace [role=status] { @apply rounded-lg bg-muted p-3 text-sm; }
-  .workspace :is(input,select,textarea) { max-width: 100%; }
+  .workspace :is(input,textarea) { max-width: 100%; }
   .workspace summary { @apply cursor-pointer; }
   .workspace > section { min-width: 0; }
   .doc-sheet { background: white; @apply min-w-0 space-y-4 rounded-sm border px-5 py-7 font-serif text-[1rem] leading-relaxed shadow-sm sm:px-10 sm:py-10; overflow-wrap: anywhere; }

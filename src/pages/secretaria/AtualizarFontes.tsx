@@ -2,12 +2,14 @@ import { useEffect, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { ApiRequestError } from '../../api/client'
 import { secretariaApi, type VersaoInput } from '../../api/secretaria'
-import type { ValorCampo } from '../../api/campos'
+import type { ItemCampo, ValorCampo } from '../../api/campos'
+import { formatarDataCivil } from '../../lib/membresia-temporal'
 
 export const formatarValor = (campo?: ValorCampo) => {
-  const valor = campo?.valor
-  if (Array.isArray(valor)) return valor.join(' · ') || 'Em branco'
-  return valor == null ? 'Em branco' : String(valor)
+  if (campo?.valor == null) return 'Em branco'
+  const { tipo, valor } = campo
+  const exibir = (item: ItemCampo) => tipo === 'data' && typeof item === 'string' ? formatarDataCivil(item) : String(item)
+  return Array.isArray(valor) ? valor.map(exibir).join(' · ') || 'Em branco' : exibir(valor)
 }
 
 export function useFontesDocumento(versao: VersaoInput, contexto: string, identidade: string | undefined,

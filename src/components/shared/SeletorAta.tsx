@@ -1,3 +1,4 @@
+import { formatarDataCivil } from '../../lib/membresia-temporal'
 import { Fragment, useId, useRef, useState } from 'react'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { Check, ChevronDown, Files, Search } from 'lucide-react'
@@ -20,7 +21,7 @@ type Props = {
 export const descreverAta = (a: BuscaAtaOpcao) =>
   [
     a.numero_formatado || 'Sem número',
-    a.data.slice(0, 10).split('-').reverse().join('/'),
+    formatarDataCivil(a.data),
     a.reconvocacao ? 'Reconvocação · ' + a.assunto : a.assunto,
     'v' + a.versao,
   ].join(' · ')
@@ -35,7 +36,7 @@ export function SeletorAta(props: Props) {
       <div className="flex min-w-0 flex-wrap gap-2">
         <Input
           id={id}
-          className="min-w-32 flex-1 bg-muted/40"
+          className="min-w-0 flex-[1_1_15rem] bg-muted/40 not-focus:text-ellipsis"
           readOnly
           value={props.valor}
           title={props.valor}
@@ -226,7 +227,7 @@ function Consulta({ chave, buscar, selecionar, documento, contextoInicial }: Pro
                   </td>
                   <td className="p-2">
                     <span className="block text-xs text-muted-foreground sm:hidden">Data</span>
-                    {a.data.slice(0, 10).split('-').reverse().join('/')}
+                    {formatarDataCivil(a.data)}
                   </td>
                   <td className="col-span-2 break-words px-2 sm:py-2">
                     <strong>{a.reconvocacao && 'Reconvocação · '}{a.assunto}</strong>
@@ -268,7 +269,7 @@ function Consulta({ chave, buscar, selecionar, documento, contextoInicial }: Pro
                       >
                         <section>
                           <h3 className="font-semibold">Pauta</h3>
-                          {a.data_reuniao && <p>Data da reunião {a.data_reuniao.split('-').reverse().join('/')}</p>}
+                          {a.data_reuniao && <p>Data da reunião {formatarDataCivil(a.data_reuniao)}</p>}
                           <p>{a.pauta || 'Sem pauta preservada.'}</p>
                         </section>
                         <section>

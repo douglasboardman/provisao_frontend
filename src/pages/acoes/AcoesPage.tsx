@@ -1,7 +1,7 @@
 import { ICONES } from '../../lib/icones'
 import { SeletorPessoa } from '../../components/shared/SeletorPessoa'
 
-import { CabecalhoArea } from "../../components/shared/Workspace"
+import { CabecalhoArea, dataCivil } from "../../components/shared/Workspace"
 import { DadosFinanceiros } from '../secretaria/AutorizacoesFinanceiras'
 import { useState } from "react"
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query"
@@ -132,8 +132,8 @@ export function AcoesPage() {
       header: "Período",
       render: (item) => (
         <span className="text-xs">
-          {new Date(item.data_inicio).toLocaleDateString("pt-BR")}
-          {item.data_fim ? ` — ${new Date(item.data_fim).toLocaleDateString("pt-BR")}` : " — em andamento"}
+          {dataCivil(item.data_inicio)}
+          {item.data_fim ? ` — ${dataCivil(item.data_fim)}` : " — em andamento"}
         </span>
       ),
     },

@@ -111,7 +111,7 @@ export function AtaLegadaForm({ contexto, reunioes, pessoas, pronto, documento, 
       {(reunioes.length > 0 || v.reuniao_id) && <Escolha label="Vincular reunião já cadastrada" required={false} value={v.reuniao_id ?? ''} onChange={s => editar('reuniao_id', s || null)}>
         <option value="">Selecione se a reunião já existe no sistema</option>
         {v.reuniao_id && !reunioes.some(r => r.id === v.reuniao_id) && <option value={v.reuniao_id}>Reunião vinculada</option>}
-        {reunioes.map(r => <option key={r.id} value={r.id}>{r.data.slice(0, 10)} · {nomeModalidade(contexto, r.modalidade)} · {r.dados.local}</option>)}
+        {reunioes.map(r => <option key={r.id} value={r.id}>{formatarDataCivil(r.data)} · {nomeModalidade(contexto, r.modalidade)} · {r.dados.local}</option>)}
       </Escolha>}
       {documento && v.reuniao_id && v.reuniao_id === atual?.reuniao_id && <p className="text-sm text-muted-foreground">As correções destes campos também atualizam a reunião vinculada.</p>}
     </fieldset>

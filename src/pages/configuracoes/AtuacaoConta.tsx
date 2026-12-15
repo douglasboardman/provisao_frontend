@@ -164,7 +164,7 @@ export function HistoricoAcessos({ usuarios }: { usuarios: Usuario[] }) {
   return <section className="surface space-y-3"><h3 className="font-semibold">Histórico de autorização</h3>
     <div className="space-y-2">{q.isPending ? <p role="status">Consultando histórico…</p> : q.isError ? <p role="alert">Histórico indisponível.</p> :
       <>{!q.data.itens.length && <p>Nenhuma decisão registrada.</p>}{q.data.itens.map(e => <article key={e.id} className="rounded border p-2">
-        <p className="font-semibold">{e.dados.acao ?? e.acao} · {new Date(e.instante).toLocaleString()}</p>
+        <p className="font-semibold">{e.dados.acao ?? e.acao} · {new Date(e.instante).toLocaleString('pt-BR')}</p>
         <p>Operador {nomes.get(e.operador_id) ?? e.operador_id}{e.destinatario_id && ' · Conta avaliada ' + (nomes.get(e.destinatario_id) ?? e.destinatario_id)}</p>
         <p>{e.fundamento}</p>{e.recurso_id && <small>Recurso {e.recurso_id}</small>}</article>)}
         {cursor && <Button variant="outline" onClick={() => paginar(undefined)}>Mais recentes</Button>}

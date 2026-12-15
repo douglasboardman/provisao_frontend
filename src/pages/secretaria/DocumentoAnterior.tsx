@@ -46,7 +46,7 @@ export function DocumentoAnterior({ v, modelo, contexto, identidade, documento, 
   const pronto = selecao === 'limpar' || (!!previa.data && !previa.isFetching && !previa.error)
   if (ata && !reuniao) return <p>Selecione a reunião para consultar suas convocações expedidas.</p>
   return <section className="space-y-2">
-    {unica && !v.motivador_id && <Button type="button" variant="outline" onClick={() => escolher(unica)}>Usar convocação sugerida · {descreverAta(unica)}</Button>}
+    {unica && !v.motivador_id && <Button type="button" variant="outline" className="h-auto max-w-full whitespace-normal text-left [overflow-wrap:anywhere]" onClick={() => escolher(unica)}>Usar convocação sugerida · {descreverAta(unica)}</Button>}
     {sugestoes.data?.itens.length === 0 && <p>Nenhuma convocação expedida compatível com esta reunião.</p>}
     {sugestoes.isError && <p role="alert">{sugestoes.error.message}</p>}
     <SeletorAta documento label="Documento anterior" contextoInicial={contexto} valor={v.conteudo.antecedente?.identificacao ?? (v.motivador_id ? 'Versão vinculada' : '')}

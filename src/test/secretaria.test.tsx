@@ -2,6 +2,7 @@ vi.mock('../hooks/use-navegacao', () => ({ useNavegacao: () => ({ data: { permis
 import { useState } from 'react'
 import type { ValorCampo } from '../api/campos'
 import { DialogoItensCampo } from '../pages/secretaria/DialogoItensCampo'
+import { formatarValor } from '../pages/secretaria/AtualizarFontes'
 import { EntradaCampo } from '../pages/secretaria/ValoresCampos'
 import { novaPagina } from '../api/pagina'
 import EditorSecretariaPage from '../pages/secretaria/editor/EditorSecretariaPage'
@@ -270,6 +271,12 @@ describe('Edição de ata legada por atuação institucional', () => {
 })
 
 describe('E04: interface da secretaria', () => {
+  it('exibe datas em dd/mm/aaaa na comparação de fontes e preserva campos de texto', () => {
+    const data: ValorCampo = { tipo: 'data', valor: '2026-12-04', multiplo: false, origem: { tipo: 'manual' }, ajustado_manualmente: false }
+    expect(formatarValor(data)).toBe('04/12/2026')
+    expect(formatarValor({ ...data, multiplo: true, valor: ['2026-12-04', '2026-12-05'] })).toBe('04/12/2026 · 05/12/2026')
+    expect(formatarValor({ ...data, tipo: 'texto' })).toBe('2026-12-04')
+  })
   it('confirma a exclusão de uma minuta e permite repetir após outro redator sair', async () => {
     const d = { ...documento(), pode_excluir: true }
     const listar = vi.mocked(secretariaApi.consultarDocumentos).mockResolvedValue({ itens: [d], tem_proxima: false })
@@ -535,7 +542,7 @@ describe('E04: interface da secretaria', () => {
     await selecionarContexto()
     fireEvent.click(screen.getByRole('button', { name: 'Novo documento' }))
     fireEvent.change(await screen.findByLabelText('Modelo e versão'), { target: { value: 'mv' } })
-    await screen.findByRole('option', { name: /2027-01-10/ })
+    await screen.findByRole('option', { name: /^10\/01\/2027 ·/ })
     fireEvent.change(screen.getByLabelText('Reunião da ata'), { target: { value: 'reuniao' } })
     expect((screen.getByLabelText('Data do ato') as HTMLInputElement).value).toBe('2027-01-10')
     fireEvent.click(screen.getByText('Redator da ata (opcional na preparação)'))

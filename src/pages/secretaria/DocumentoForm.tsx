@@ -1,3 +1,4 @@
+import { formatarDataCivil } from '../../lib/membresia-temporal'
 import { Input } from '../../components/ui/input'
 import { preencherDeliberacoes } from './deliberacoes'
 import { useReatribuicaoAtos } from './ReatribuirAtos'
@@ -126,6 +127,7 @@ export function DocumentoForm({ contexto, documento, reuniaoInicial, modeloInici
   }, [destino, origemDoDestino, modelo?.tipo])
   const prepararAta = !documento && !novoTermo && (!!reuniaoInicial || modelo?.tipo === 'ATA')
   const ataNoEditor = prepararAta && !!modeloInicial && !!modelo
+  const telaPrepararAta = !!sessao && prepararAta && !ataNoEditor
   const politicaReuniao = modelo?.tipo === 'ATA' ? 'OBRIGATORIO' : modelo?.configuracao.vinculo_reuniao ?? (modelo?.finalidade === 'CONVOCACAO' ? 'OPCIONAL' : 'NAO_PERMITE')
   const usaReuniao = !!modelo && politicaReuniao !== 'NAO_PERMITE'
   const soMinuta = modelo?.permissoes?.criar === false && modelo.permissoes.preparar
@@ -471,10 +473,10 @@ export function DocumentoForm({ contexto, documento, reuniaoInicial, modeloInici
       }) }))
     }}>
       <option value="">Selecione a reunião</option>
-      {v.reuniao_id && !naPagina && <option value={v.reuniao_id}>{reuniao ? reuniao.data.slice(0, 10) + ' · ' + (reuniao.local_previsto?.nome ?? reuniao.dados.local) : 'Reunião vinculada'}</option>}
-      {reunioes.filter(r => restrito || !r.dados.restrito || r.id === v.reuniao_id).map(r => <option key={r.id} value={r.id}>{r.data.slice(0, 10)} · {nomeModalidade(contexto, r.modalidade)} · {r.local_previsto?.nome ?? r.dados.local}</option>)}</Escolha>
+      {v.reuniao_id && !naPagina && <option value={v.reuniao_id}>{reuniao ? formatarDataCivil(reuniao.data) + ' · ' + (reuniao.local_previsto?.nome ?? reuniao.dados.local) : 'Reunião vinculada'}</option>}
+      {reunioes.filter(r => restrito || !r.dados.restrito || r.id === v.reuniao_id).map(r => <option key={r.id} value={r.id}>{formatarDataCivil(r.data)} · {nomeModalidade(contexto, r.modalidade)} · {r.local_previsto?.nome ?? r.dados.local}</option>)}</Escolha>
       {opcoesReuniao.error && <p role="alert">{opcoesReuniao.error.message}</p>}
-      {(paginaReunioes > 0 || reunioes.length === 30) && <div className="flex gap-2"><Button type="button" variant="outline" disabled={!paginaReunioes} onClick={() => setPaginaReunioes(paginaReunioes-1)}>Reuniões anteriores</Button>
+      {(paginaReunioes > 0 || reunioes.length === 30) && <div className="flex flex-wrap gap-2"><Button type="button" variant="outline" disabled={!paginaReunioes} onClick={() => setPaginaReunioes(paginaReunioes-1)}>Reuniões anteriores</Button>
         <Button type="button" variant="outline" disabled={reunioes.length !== 30} onClick={() => setPaginaReunioes(paginaReunioes+1)}>Mais reuniões</Button></div>}</div>
   const seletorLivro = escolherLivro && <div id="livro" className="space-y-2">
       <Escolha label="Livro de registro" required={politica === 'OBRIGATORIO'} value={v.livro_id ?? ''} onChange={id => {
@@ -489,7 +491,7 @@ export function DocumentoForm({ contexto, documento, reuniaoInicial, modeloInici
       </Escolha>
       {livros.isError && <p role="alert">{livros.error.message}</p>}
       {livros.data?.length === 0 && !v.livro_id && <p>Não há livro aberto compatível neste contexto.</p>}
-      {(paginaLivros > 0 || livros.data?.length === 30) && <div className="flex gap-2">
+      {(paginaLivros > 0 || livros.data?.length === 30) && <div className="flex flex-wrap gap-2">
         <Button type="button" variant="outline" disabled={paginaLivros === 0} onClick={() => setPaginaLivros(paginaLivros - 1)}>Livros anteriores</Button>
         <Button type="button" variant="outline" disabled={livros.data?.length !== 30} onClick={() => setPaginaLivros(paginaLivros + 1)}>Mais livros</Button>
       </div>}
@@ -603,7 +605,7 @@ export function DocumentoForm({ contexto, documento, reuniaoInicial, modeloInici
     {seletorLivro}
     {termo === 'TERMO_ENCERRAMENTO' && <p>Os totais do encerramento vêm do inventário do livro.</p>}
     {!aguardaAnterior && <>
-    <div className="grid gap-4 md:grid-cols-2"><Campo label="Assunto" value={v.assunto} onChange={s => editar('assunto', s)} />{novoTermo?.previa ? <p className="text-sm">Data do termo · {v.data_documento.split('-').reverse().join('/')}</p> : <div id="data-documento"><Campo label={modelo?.tipo === 'ATA' ? 'Data do ato' : 'Data do documento'} type="date" value={v.data_documento} onChange={s => editar('data_documento', s)} /></div>}</div>
+    <div className="grid gap-4 md:grid-cols-2"><Campo label="Assunto" value={v.assunto} onChange={s => editar('assunto', s)} />{novoTermo?.previa ? <p className="text-sm">Data do termo · {formatarDataCivil(v.data_documento)}</p> : <div id="data-documento"><Campo label={modelo?.tipo === 'ATA' ? 'Data do ato' : 'Data do documento'} type="date" value={v.data_documento} onChange={s => editar('data_documento', s)} /></div>}</div>
     {documento?.criado_em && modelo?.tipo === 'ATA' && <p className="text-sm">Minuta preparada em {new Date(documento.criado_em).toLocaleDateString('pt-BR')} · {numeroDocumento(documento)}</p>}
     <PainelCamposDocumento {...painelCampos} grupo={sessao ? 'preenchimento' : undefined}/>
       {catalogoPessoas.isError && <p role="alert">Falha ao carregar as pessoas cadastradas. <button type="button" onClick={() => void catalogoPessoas.refetch()}>Tentar novamente</button></p>}
@@ -666,11 +668,11 @@ export function DocumentoForm({ contexto, documento, reuniaoInicial, modeloInici
     {erroGravacao && <div ref={avisoGravacao} tabIndex={-1}><ErroAoSalvar erro={erroGravacao}/></div>}
     {codigosPendentes.length > 0 && <p>Campos a preencher antes de encaminhar: {codigosPendentes.join(', ')}.</p>}
     {faltasCampos.map(p => <p key={p.campo_id}>{p.mensagem}</p>)}
-    {codigosPainel.filter(c => codigosPendentes.includes(c.codigo)).map(c => <Button key={c.codigo} type="button" variant="outline"
+    {!telaPrepararAta && codigosPainel.filter(c => codigosPendentes.includes(c.codigo)).map(c => <Button key={c.codigo} type="button" variant="outline"
       onClick={() => abrirDestino('campo-' + c.codigo)}>Conferir {c.codigo}</Button>)}
-    {faltasCampos.map(p => <Button key={p.campo_id} type="button" variant="outline" onClick={e => conferirCampo(p.campo_id, e.currentTarget)}>Conferir {modelo?.configuracao.definicoes?.[p.campo_id]?.nome}</Button>)}
+    {!telaPrepararAta && faltasCampos.map(p => <Button key={p.campo_id} type="button" variant="outline" onClick={e => conferirCampo(p.campo_id, e.currentTarget)}>Conferir {modelo?.configuracao.definicoes?.[p.campo_id]?.nome}</Button>)}
     {pendenciaLeitura && <p role="status">{pendenciaLeitura}</p>}
-    {pendenciaLeitura && (comparecimentoAta || destinoPendencia === 'resolucoes') && destinoPendencia && rotulosPendencia[destinoPendencia] &&
+    {!telaPrepararAta && pendenciaLeitura && (comparecimentoAta || destinoPendencia === 'resolucoes') && destinoPendencia && rotulosPendencia[destinoPendencia] &&
       <Button type="button" variant="outline" onClick={() => abrirDestino(destinoPendencia)}>{rotulosPendencia[destinoPendencia]}</Button>}
     {!precisaRevisarLista && !haCamposPendentes && !pendenciaLeitura && !fontes.erro && !fontes.pendente && !revisaoDesatualizada && !conflito && !erroGravacao && !!resolvida && <p>Nenhuma pendência identificada na prévia.</p>}
     {fontes.erro && <p role={erroPreviaRepetido ? 'status' : 'alert'}>{resolvida ? 'Exibindo a última prévia conhecida.' : 'Não foi possível atualizar a prévia.'}
@@ -695,7 +697,7 @@ export function DocumentoForm({ contexto, documento, reuniaoInicial, modeloInici
       <Button type="button" variant="outline" onClick={() => window.location.reload()}>Recarregar documento</Button>}
     {preparando && enviar.error instanceof ApiRequestError && enviar.error.statusCode === 409 && <Button type="button" variant="outline" onClick={atualizarModelos}>Atualizar modelos</Button>}
   </details>
-  const preparacaoAta = prepararAta && !ataNoEditor ? <div className="surface mx-auto my-6 max-w-2xl space-y-4">
+  const preparacaoAta = telaPrepararAta ? <div className="surface mx-auto my-6 max-w-2xl space-y-4">
     {selecionarModelo}
     {modelo && <>{seletorReuniao}
       {contexto.pode_classificar_ata && !reuniaoInicial?.dados.restrito && <Check label="Ata restrita" checked={restrito} onChange={classificarMinuta}/>}

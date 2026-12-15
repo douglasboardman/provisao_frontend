@@ -1,3 +1,4 @@
+import { formatarDataCivil } from '../../lib/membresia-temporal'
 import { ConferirDecisao, useConferenciaDecisao } from './ConferenciaDecisao'
 import { Painel, SecaoPainel } from '../../components/shared/Painel'
 import { useState } from 'react'
@@ -96,7 +97,7 @@ function ConfirmarAcao({ acao, d, identidade, assinaturas, fechar }: {
     {escolherModalidade && <Escolha label="Modalidade de assinatura" value={modalidade} onChange={setModalidade}><option value="">Selecione a modalidade</option><option value="ELETRONICA">Eletrônica por convite individual</option><option value="FISICA">Física com digitalização conferida</option></Escolha>}
     {expedicaoDireta && <p>A convocação será expedida após a coleta das assinaturas obrigatórias.</p>}
     {acao === 'deliberar' && <>
-      <Escolha label="Reunião da deliberação" value={reuniao} onChange={id => { setReuniao(id); setData(reunioes.data?.find(r => r.id === id)?.data.slice(0,10) ?? hoje()) }}><option value="">Selecione a reunião</option>{reunioes.data?.filter(r => d.restrito || !r.dados.restrito).map(r => <option key={r.id} value={r.id}>{r.data.slice(0,10)} · {rotulosModalidadeReuniao[r.modalidade]} · {r.dados.local}</option>)}</Escolha>
+      <Escolha label="Reunião da deliberação" value={reuniao} onChange={id => { setReuniao(id); setData(reunioes.data?.find(r => r.id === id)?.data.slice(0,10) ?? hoje()) }}><option value="">Selecione a reunião</option>{reunioes.data?.filter(r => d.restrito || !r.dados.restrito).map(r => <option key={r.id} value={r.id}>{formatarDataCivil(r.data)} · {rotulosModalidadeReuniao[r.modalidade]} · {r.dados.local}</option>)}</Escolha>
       {reunioes.isError && <p role="alert">{reunioes.error.message}</p>}
       {(pagina > 0 || reunioes.data?.length === 30) && <div><Button type="button" disabled={!pagina} onClick={() => { setPagina(pagina-1); setReuniao('') }}>Reuniões anteriores</Button><Button type="button" disabled={reunioes.data?.length !== 30} onClick={() => { setPagina(pagina+1); setReuniao('') }}>Mais reuniões</Button></div>}
       <Campo label="Data da deliberação" type="date" value={data} onChange={setData} />

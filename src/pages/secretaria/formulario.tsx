@@ -1,4 +1,4 @@
-import { useRef, useState, type ReactNode } from 'react'
+import { useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Input } from '../../components/ui/input'
 import { Textarea } from '../../components/ui/textarea'
@@ -11,8 +11,55 @@ export function Campo({ label, value, onChange, type = 'text', required = true }
 }
 export function Area({ label, value, onChange, required = true }: { label: string; value: string; onChange: (v: string) => void; required?: boolean }) { return <label className="grid gap-1 text-sm">{label}<Textarea rows={4} required={required} value={value} onChange={e => onChange(e.target.value)} /></label> }
 export function Escolha({ label, value, onChange, children, required = true, disabled }: { label: string; value: string; onChange: (v: string) => void; children: ReactNode; required?: boolean; disabled?: boolean }) {
-  return <label className="grid gap-1 text-sm">{label}<select disabled={disabled} className="h-10 rounded border bg-background px-2" value={value} onChange={e => onChange(e.target.value)} required={required}>{children}</select></label>
+  const id = useId()
+  const campo = useRef<HTMLSelectElement>(null)
+  const [texto, setTexto] = useState('')
+  const [cortado, setCortado] = useState(false)
+
+  useLayoutEffect(() => {
+    setTexto(value ? campo.current?.selectedOptions[0]?.label ?? '' : '')
+  }, [value, children])
+
+  useLayoutEffect(() => {
+    const seletor = campo.current
+    if (!seletor || !texto) return
+    let largura = 0
+    const conferir = () => {
+      const disponivel = seletor.offsetWidth
+      if (!disponivel) return
+      largura ||= larguraDaOpcao(seletor, texto)
+      setCortado(largura > disponivel)
+    }
+    const atualizarFonte = () => { largura = 0; conferir() }
+    conferir()
+    const observador = typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(conferir)
+    observador?.observe(seletor)
+    document.fonts?.addEventListener('loadingdone', atualizarFonte)
+    return () => {
+      observador?.disconnect()
+      document.fonts?.removeEventListener('loadingdone', atualizarFonte)
+    }
+  }, [texto])
+
+  return <div className="grid min-w-0 grid-cols-1 gap-1 text-sm">
+    <label htmlFor={id}>{label}</label>
+    <select ref={campo} id={id} disabled={disabled} className="h-10 w-full rounded border bg-background px-2" value={value} onChange={e => onChange(e.target.value)} required={required}>{children}</select>
+    {texto && cortado && <p aria-hidden="true" className="text-muted-foreground [overflow-wrap:anywhere]">{texto}</p>}
+  </div>
 }
+
+// O scrollWidth do select não revela o corte. Meça só a opção atual, incluindo a seta nativa.
+function larguraDaOpcao(seletor: HTMLSelectElement, texto: string) {
+  const amostra = document.createElement('select')
+  amostra.className = seletor.className
+  amostra.style.cssText = 'position:fixed;visibility:hidden;width:max-content;max-width:none'
+  amostra.append(new Option(texto))
+  seletor.after(amostra)
+  const largura = amostra.offsetWidth
+  amostra.remove()
+  return largura
+}
+
 export function Check({ label, checked, onChange, disabled }: { label: string; checked: boolean; onChange: (v: boolean) => void; disabled?: boolean }) { return <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={checked} disabled={disabled} onChange={e => onChange(e.target.checked)} />{label}</label> }
 export function useComando<T extends object>(enviar: (v: T & { idempotencia: string }) => Promise<ResultadoSecretaria>, concluido?: (r: ResultadoSecretaria) => void, escopo = '') {
   const client = useQueryClient()

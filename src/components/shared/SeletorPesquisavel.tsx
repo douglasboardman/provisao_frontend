@@ -125,7 +125,7 @@ export function SeletorPesquisavel({
                 aria-selected={o.id === selecionado}
                 key={o.id}
                 id={`${lista}-${i}`}
-                className={`cursor-pointer break-words px-3 py-2 text-sm hover:bg-accent ${i === ativo ? 'bg-accent' : ''}`}
+                className={`cursor-pointer px-3 py-2 text-sm hover:bg-accent ${i === ativo ? 'bg-accent' : ''}`}
                 onMouseDown={(e) => e.preventDefault()}
                 onClick={(e) => {
                   e.preventDefault()
