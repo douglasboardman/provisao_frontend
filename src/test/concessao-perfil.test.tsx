@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
-import { autorizacaoApi } from '../api/autorizacao'
+import { autorizacaoApi, type PerfilAtuacao } from '../api/autorizacao'
 import { PerfisAtuacaoPage } from '../pages/configuracoes/PerfisAtuacaoPage'
 
 afterEach(() => { cleanup(); vi.restoreAllMocks() })
@@ -26,6 +26,7 @@ it.each([false, true])('confirma e revoga um perfil de acesso com sobreposição
   render(<QueryClientProvider client={new QueryClient()}><PerfisAtuacaoPage /></QueryClientProvider>)
 
   fireEvent.change(await screen.findByLabelText('Conta de atuação elegível'), { target: { value: 'nova' } })
+  expect(screen.queryByRole('button', { name: 'Editar perfil' })).toBeNull()
   fireEvent.click(screen.getByRole('button', { name: 'Gerar prévia' }))
   const confirmar = await screen.findByRole('button', { name: 'Confirmar concessão' }) as HTMLButtonElement
   expect(previa).toHaveBeenCalledWith('perfil', 'nova')
@@ -63,4 +64,53 @@ it('salva o dashboard no perfil selecionado e carrega a configuração do próxi
   expect(salvar).toHaveBeenCalledWith('s', 'institucional')
   fireEvent.change(screen.getByRole('combobox', { name: 'Perfil' }), { target: { value: 'p' } })
   expect((screen.getByLabelText('Modelo de dashboard') as HTMLSelectElement).value).toBe('pastoral')
+})
+
+it('preenche a edição do perfil selecionado e retorna ao mesmo perfil ao salvar', async () => {
+  const consultar = { acao: 'PESSOAS_CONSULTAR', rotulo: 'Consultar pessoas', area: 'pessoas-membresia' } as const
+  const cadastrar = { acao: 'PESSOAS_CADASTRAR', rotulo: 'Cadastrar pessoas', area: 'pessoas-membresia' } as const
+  const primeiro = { tipo: 'cargo', id: 'primeiro-secretario' } as const
+  const segundo = { tipo: 'cargo', id: 'segundo-secretario' } as const
+  let secretario: PerfilAtuacao = {
+    id: 's', nome: 'Secretário', requisito: 'Primeiro secretário', acoes: [consultar],
+    dashboard: 'institucional', edicao: { revisao: 'revisao', requisitos: [
+      { nome: 'Primeiro secretário', requisito: primeiro },
+      { nome: 'Segundo secretário', requisito: segundo },
+    ] },
+  }
+  vi.spyOn(autorizacaoApi, 'perfisAtuacao').mockImplementation(async () => ({ pode_criar: true, modelos: [
+    { id: 'p', nome: 'Presidente', requisito: 'Presidência', acoes: [], dashboard: 'pastoral' }, secretario,
+  ] }))
+  vi.spyOn(autorizacaoApi, 'opcoesPerfisAtuacao').mockResolvedValue({ cargos: [], oficios: [], catalogo: [consultar, cadastrar] })
+  vi.spyOn(autorizacaoApi, 'concessoesPerfil').mockResolvedValue({ contas: [], concessoes: [] })
+  const salvar = vi.spyOn(autorizacaoApi, 'editarPerfilAtuacao').mockImplementation(async (id, dados) => {
+    secretario = { ...secretario, nome: dados.nome, acoes: [cadastrar] }
+    return { id, nome: dados.nome }
+  })
+  render(<QueryClientProvider client={new QueryClient()}><PerfisAtuacaoPage /></QueryClientProvider>)
+
+  fireEvent.change(await screen.findByRole('combobox', { name: 'Perfil' }), { target: { value: 's' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Editar perfil' }))
+  expect((await screen.findByLabelText('Nome do perfil') as HTMLInputElement).value).toBe('Secretário')
+  expect((screen.getByLabelText('Modelo de dashboard') as HTMLSelectElement).value).toBe('institucional')
+  expect((screen.getByRole('checkbox', { name: consultar.rotulo }) as HTMLInputElement).checked).toBe(true)
+  expect(screen.getByRole('button', { name: 'Remover Primeiro secretário' })).toBeTruthy()
+  expect(screen.getByRole('button', { name: 'Remover Segundo secretário' })).toBeTruthy()
+  fireEvent.change(screen.getByLabelText('Nome do perfil'), { target: { value: 'Descartar' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }))
+  expect(salvar).not.toHaveBeenCalled()
+
+  fireEvent.click(screen.getByRole('button', { name: 'Editar perfil' }))
+  const nome = await screen.findByLabelText('Nome do perfil') as HTMLInputElement
+  expect(nome.value).toBe('Secretário')
+  fireEvent.change(nome, { target: { value: 'Secretário do Conselho' } })
+  fireEvent.click(screen.getByRole('checkbox', { name: consultar.rotulo }))
+  fireEvent.click(screen.getByRole('checkbox', { name: cadastrar.rotulo }))
+  fireEvent.click(screen.getByRole('button', { name: 'Salvar perfil' }))
+
+  await screen.findByText('Perfil atualizado.')
+  expect(salvar).toHaveBeenCalledWith('s', { nome: 'Secretário do Conselho', dashboard: 'institucional',
+    requisitos: [primeiro, segundo], acoes: [cadastrar.acao], revisao: 'revisao' })
+  expect((screen.getByRole('combobox', { name: 'Perfil' }) as HTMLSelectElement).value).toBe('s')
+  expect(screen.getByRole('heading', { name: 'Secretário do Conselho' })).toBeTruthy()
 })

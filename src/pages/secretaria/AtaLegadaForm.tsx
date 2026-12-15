@@ -1,3 +1,4 @@
+import { CabecalhoAta } from './CabecalhoAta'
 import { useReatribuicaoAtos } from './ReatribuirAtos'
 import { SeletorPessoa } from '../../components/shared/SeletorPessoa'
 import { horarioHistorico } from './horarioHistorico'
@@ -5,7 +6,7 @@ import { TeorDocumento } from './FichaDocumento'
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Button } from '../../components/ui/button'
-import { modalidadesParaContexto, nomeLivro, numeroDocumento, nomeModalidade, rotulosModalidadeReuniao, secretariaApi, type AtaLegadaInput, type ContextoSecretaria, type DocumentoDetalhe, type ReuniaoLegada, type ReuniaoSecretaria } from '../../api/secretaria'
+import { modalidadesParaContexto, nomeLivro, nomeModalidade, rotulosModalidadeReuniao, secretariaApi, type AtaLegadaInput, type ContextoSecretaria, type DocumentoDetalhe, type ReuniaoLegada, type ReuniaoSecretaria } from '../../api/secretaria'
 import { formatarDataCivil } from '../../lib/membresia-temporal'
 import { Area, Campo, CampoPapeis, Check, Escolha, Salvar, useComando } from './formulario'
 import { EditarResolucoes, LerResolucoes, prepararResolucoes } from './ResolucoesDocumento'
@@ -162,24 +163,25 @@ export function AtaLegadaForm({ contexto, reunioes, pessoas, pronto, documento, 
   </form>
 }
 
-export function AtaLegadaLeitura({ documento, versaoId, linha }: { linha?: number; documento: DocumentoDetalhe; versaoId?: string }) {
+export function AtaLegadaLeitura({ documento, versaoId, linha, contexto }: { contexto: ContextoSecretaria; linha?: number; documento: DocumentoDetalhe; versaoId?: string }) {
   const versao = documento.versoes.find(v => v.id === versaoId) ?? documento.versoes.find(v => v.numero === documento.versao_atual)
   const legado = versao?.fonte_congelada?.legado
   if (!versao || !legado) return <p role="alert">Evidência histórica indisponível.</p>
   const { reuniao } = legado
+  const fuso = versao.fonte_congelada?.fuso_iana ?? versao.evidencias?.fuso_iana
   const revisao = versao.fonte_congelada?.revisao_transcricao
   const anterior = documento.versoes.find(v => v.id === versao.retifica_versao_id)
   return <div className="space-y-4">
     <div>
-      <h3 className="text-lg font-semibold">{versao.assunto}</h3>
-      <p className="text-sm">{numeroDocumento({ ...documento, versao_atual: versao.numero })} · {formatarDataCivil(versao.data_documento)} · Ata legada conferida</p>
+      <CabecalhoAta documento={documento} versao={versao} contexto={contexto} />
+      <p className="text-sm">Ata legada conferida</p>
     </div>
     {(reuniao.data || reuniao.local || reuniao.modalidade || reuniao.inicio || reuniao.fim || reuniao.pauta) && <div className="space-y-1">
       <h4 className="font-semibold">Reunião registrada no original</h4>
       <p>{[reuniao.data && formatarDataCivil(reuniao.data), reuniao.local,
         reuniao.modalidade && rotulosModalidadeReuniao[reuniao.modalidade]].filter(Boolean).join(' · ')}</p>
-      {reuniao.inicio && <p>Início {horarioHistorico(reuniao.inicio, versao.fonte_congelada?.fuso_iana)}</p>}
-      {reuniao.fim && <p>Fim {horarioHistorico(reuniao.fim, versao.fonte_congelada?.fuso_iana)}</p>}
+      {reuniao.inicio && <p>Início {horarioHistorico(reuniao.inicio, fuso)}</p>}
+      {reuniao.fim && <p>Fim {horarioHistorico(reuniao.fim, fuso)}</p>}
       {reuniao.pauta && <p className="whitespace-pre-wrap">{reuniao.pauta}</p>}
     </div>}
     {versao.folhas_legadas && <p>Folhas no livro histórico · {versao.folhas_legadas}</p>}

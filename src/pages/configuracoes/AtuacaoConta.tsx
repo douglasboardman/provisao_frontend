@@ -11,7 +11,7 @@ import { Input } from '../../components/ui/input'
 import { useAuthStore } from '../../stores/auth'
 import type { Usuario } from '../../types/models'
 import { Perfil } from '../../types/enums'
-import { CriarPerfilAtuacao } from './CriarPerfilAtuacao'
+import { FormularioPerfilAtuacao } from './FormularioPerfilAtuacao'
 
 function Cargos({ dados }: { dados: AtuacaoConta }) {
   return <div className="space-y-2"><h3 className="font-semibold">Acessos por cargo</h3>
@@ -129,7 +129,7 @@ export function AcessosDaConta({ usuario }: { usuario: Usuario }) {
         <h3 className="font-semibold">Criar perfil com as permissões desta conta</h3>
         <Link className="text-sm font-medium text-purple hover:underline" to="/perfis-atuacao">Gerenciar perfis</Link>
       </div>
-      <CriarPerfilAtuacao iniciais={dados.servicos_propostos.filter(s => s.permite &&
+      <FormularioPerfilAtuacao iniciais={dados.servicos_propostos.filter(s => s.permite &&
         dados.atribuicoes.some(r => r.acao === s.acao && !r.concessao_modelo_id)).map(s => s.acao)}/>
     </div> })
   const ativa = abas.some(a => a.id === aba) ? aba : 'atuacao'

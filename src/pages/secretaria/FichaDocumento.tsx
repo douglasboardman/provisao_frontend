@@ -1,3 +1,4 @@
+import { CabecalhoAta } from './CabecalhoAta'
 import { useEffect, useRef } from 'react'
 import { ComparecimentoRegistrado } from './ContagemQuorumAta'
 import { ArtefatosDocumento } from './ArtefatosDocumento'
@@ -60,7 +61,7 @@ export function FichaDocumento({
           <p role="alert">Não foi possível abrir a ficha.</p>
         ) : (
           <>{versao?.congelado_em && <ArtefatosDocumento documento={q.data} contexto={contexto} identidade={identidade} versaoId={versao.id} />}
-          <Metadados documento={q.data} identidade={identidade} contexto={contexto} />
+          <Metadados cabecalhoAta documento={q.data} identidade={identidade} contexto={contexto} />
           {versao && abrirPrevia && <Button variant="outline" onClick={() => abrirPrevia(versao.id)}>{versao.congelado_em ? 'Consultar versão' : 'Abrir prévia'}</Button>}</>
         )}
       </DialogContent>
@@ -72,12 +73,14 @@ export function Metadados({
   documento,
   identidade,
   versaoId,
+  cabecalhoAta = false,
   contexto,
 }: {
   documento: DocumentoDetalhe
   identidade: string
   contexto: ContextoSecretaria
   versaoId?: string
+  cabecalhoAta?: boolean
 }) {
   const v =
     documento.versoes.find((i) => i.id === versaoId) ??
@@ -107,9 +110,10 @@ export function Metadados({
   const fim = efetivos?.fim ?? encontro?.fim
   return (
     <div className="space-y-4 text-sm">
+      {cabecalhoAta && documento.tipo === 'ATA' && <CabecalhoAta documento={documento} versao={v} contexto={contexto} />}
       <div>
         <span className="pill">{estadosDocumento[documento.estado]}</span>
-        <h3 className="mt-2 text-lg font-semibold">{v.assunto}</h3>
+        {(!cabecalhoAta || documento.tipo !== 'ATA') && <h3 className="mt-2 text-lg font-semibold">{v.assunto}</h3>}
         <p>
           {numeroDaVersao(documento, v)} · v{v.numero}
         </p>

@@ -2,16 +2,20 @@ import { SeletorDashboard } from './ModeloDashboard'
 import type { ModeloDashboard } from '../../api/dashboard'
 import { useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { X } from 'lucide-react'
-import { autorizacaoApi, type AreaPermissaoPerfil, type RequisitoPerfil, type Servico } from '../../api/autorizacao'
+import { autorizacaoApi, type AreaPermissaoPerfil, type PerfilAtuacaoEditavel, type RequisitoPerfil, type Servico } from '../../api/autorizacao'
 import { ApiRequestError } from '../../api/client'
 import { Abas } from '../../components/ui/abas'
 import { Badge } from '../../components/ui/badge'
 import { Button } from '../../components/ui/button'
 import { Input } from '../../components/ui/input'
+import { ICONES } from '../../lib/icones'
 import { useAuthStore } from '../../stores/auth'
 
 type OpcaoRequisito = { chave: string; nome: string; requisito: RequisitoPerfil }
+
+function chaveRequisito(requisito: RequisitoPerfil) {
+  return requisito.tipo === 'cargo' ? `cargo:${requisito.id}` : `oficio:${requisito.oficio}`
+}
 
 const areas: { id: AreaPermissaoPerfil; nome: string }[] = [
   { id: 'pessoas-membresia', nome: 'Pessoas e membresia' },
@@ -20,37 +24,54 @@ const areas: { id: AreaPermissaoPerfil; nome: string }[] = [
   { id: 'administracao', nome: 'Administração' },
 ]
 
-export function CriarPerfilAtuacao({ iniciais = [], criado }: {
-  iniciais?: Servico[]; criado?: (id: string) => void
+export function FormularioPerfilAtuacao({ iniciais = [], perfil, salvo, cancelar }: {
+  iniciais?: Servico[]; perfil?: PerfilAtuacaoEditavel; salvo?: (id: string) => void; cancelar?: () => void
 }) {
-  const [dashboard, definirDashboard] = useState<ModeloDashboard>('padrao')
-  const [nome, nomear] = useState('')
+  const [dashboard, definirDashboard] = useState<ModeloDashboard>(perfil?.dashboard ?? 'padrao')
+  const [nome, nomear] = useState(perfil?.nome ?? '')
   const [escolha, escolher] = useState('')
-  const [atribuicoes, definirAtribuicoes] = useState<OpcaoRequisito[]>([])
+  const [atribuicoes, definirAtribuicoes] = useState<OpcaoRequisito[]>(() => perfil?.edicao.requisitos.map(r => ({
+    ...r, chave: chaveRequisito(r.requisito),
+  })) ?? [])
   const seletor = useRef<HTMLSelectElement>(null)
   const [busca, buscar] = useState('')
-  const [acoes, selecionar] = useState(iniciais)
+  const [acoes, selecionar] = useState(() => perfil?.acoes.map(a => a.acao) ?? iniciais)
   const [area, selecionarArea] = useState<string>(areas[0].id)
   const ator = useAuthStore(s => s.user)
   const cache = useQueryClient()
   const opcoes = useQuery({ queryKey: ['autorizacao', ator?.igreja_id, ator?.sub, 'opcoes-perfis'], queryFn: autorizacaoApi.opcoesPerfisAtuacao })
   const salvar = useMutation({
-    mutationFn: (selecionadas: Servico[]) =>
-      autorizacaoApi.salvarPerfilAtuacao(nome, atribuicoes.map(a => a.requisito), selecionadas, dashboard),
+    mutationFn: (selecionadas: Servico[]) => {
+      const requisitos = atribuicoes.map(a => a.requisito)
+      return perfil ? autorizacaoApi.editarPerfilAtuacao(perfil.id, {
+        nome, requisitos, acoes: selecionadas, dashboard, revisao: perfil.edicao.revisao,
+      }) : autorizacaoApi.salvarPerfilAtuacao(nome, requisitos, selecionadas, dashboard)
+    },
+    onError: async erro => {
+      if (perfil && erro instanceof ApiRequestError && erro.statusCode === 409) {
+        await cache.invalidateQueries({ queryKey: ['autorizacao', ator?.igreja_id, ator?.sub, 'perfis-atuacao'] })
+      }
+    },
     onSuccess: async modelo => {
-      definirDashboard('padrao')
-      nomear('')
-      escolher('')
-      definirAtribuicoes([])
-      buscar('')
-      selecionar([])
-      selecionarArea(areas[0].id)
-      await cache.invalidateQueries({ queryKey: ['autorizacao'] })
-      criado?.(modelo.id)
+      if (!salvo) {
+        definirDashboard('padrao')
+        nomear('')
+        escolher('')
+        definirAtribuicoes([])
+        buscar('')
+        selecionar([])
+        selecionarArea(areas[0].id)
+      }
+      const chaves = perfil ? ['autorizacao', 'dashboard', 'navegacao'] : ['autorizacao']
+      await Promise.all(chaves.map(chave => cache.invalidateQueries({ queryKey: [chave] })))
+      salvo?.(modelo.id)
     },
   })
-  if (opcoes.isPending) return <p role="status">Carregando cargos e permissões…</p>
-  if (opcoes.isError) return <p role="alert">Não foi possível carregar cargos e permissões.</p>
+  if (opcoes.isPending || opcoes.isError) return <div className="space-y-4">
+    {opcoes.isPending ? <p role="status">Carregando cargos e permissões…</p> :
+      <p role="alert">Não foi possível carregar cargos e permissões.</p>}
+    {cancelar && <Button type="button" variant="outline" onClick={cancelar}>Cancelar</Button>}
+  </div>
   const { cargos, oficios, catalogo } = opcoes.data
   const opcoesCargos: OpcaoRequisito[] = cargos.map(({ id, nome }) => ({ chave: 'cargo:' + id, nome, requisito: { tipo: 'cargo', id } }))
   const opcoesOficios: OpcaoRequisito[] = oficios.map(({ oficio, nome }) => ({ chave: 'oficio:' + oficio, nome, requisito: { tipo: 'oficio', oficio } }))
@@ -88,14 +109,18 @@ export function CriarPerfilAtuacao({ iniciais = [], criado }: {
       </div>,
     }
   })
-  const pronto = nome.trim() && atribuicoes.length > 0 && selecionadas.length > 0 && !salvar.isPending
+  const mudou = !perfil || nome !== perfil.nome || dashboard !== perfil.dashboard ||
+    selecionadas.length !== perfil.acoes.length || perfil.acoes.some(a => !marcadas.has(a.acao)) ||
+    atribuicoes.length !== perfil.edicao.requisitos.length ||
+    perfil.edicao.requisitos.some((r, indice) => chaveRequisito(r.requisito) !== atribuicoes[indice]?.chave)
+  const pronto = mudou && nome.trim() && atribuicoes.length > 0 && selecionadas.length > 0 && !salvar.isPending
 
   return <form onSubmit={e => {
     e.preventDefault()
     if (!pronto) return
     salvar.mutate(selecionadas)
   }}>
-    <fieldset disabled={salvar.isPending} className="space-y-4">
+    <fieldset disabled={salvar.isPending} className="min-w-0 space-y-4">
       <div className="grid gap-3 sm:grid-cols-2">
         <label className="block min-w-0 space-y-1 text-sm font-medium">
           <span>Nome do perfil</span>
@@ -134,7 +159,7 @@ export function CriarPerfilAtuacao({ iniciais = [], criado }: {
                   aria-label={'Remover ' + a.nome} onClick={() => {
                     definirAtribuicoes(atribuicoes.filter(r => r.chave !== a.chave))
                     seletor.current?.focus()
-                  }}><X size={14} aria-hidden="true"/></button>
+                  }}><ICONES.fechar size={14} aria-hidden="true"/></button>
               </Badge>
             </li>)}
           </ul> : <span className="text-muted-foreground">Nenhuma atribuição adicionada.</span>}
@@ -145,11 +170,18 @@ export function CriarPerfilAtuacao({ iniciais = [], criado }: {
       </label>
       <p className="text-sm text-muted-foreground" role="status">{selecionadas.length} {selecionadas.length === 1 ? 'permissão selecionada' : 'permissões selecionadas'}</p>
       <Abas variante="dados" titulo="Permissões do perfil" abas={abas} ativa={area} selecionar={selecionarArea}/>
-      {salvar.data && <p className="text-sm" role="status">Perfil “{salvar.data.nome}” salvo.</p>}
+      {perfil && <p className="text-sm text-muted-foreground">
+        Remover uma permissão retira o acesso concedido por este perfil. Remover um requisito revoga as concessões baseadas nele.
+        Para aplicar permissões adicionadas a uma conta com concessão vigente, revogue a concessão e atribua o perfil novamente.
+      </p>}
+      {salvar.data && !salvo && <p className="text-sm" role="status">Perfil “{salvar.data.nome}” salvo.</p>}
       {salvar.isError && <p role="alert" className="text-sm text-destructive">
         {salvar.error instanceof ApiRequestError ? salvar.error.messages.join(' ') : 'Não foi possível salvar o perfil.'}
       </p>}
-      <Button disabled={!pronto}>{salvar.isPending ? 'Salvando…' : 'Salvar perfil'}</Button>
+      <div className="flex flex-wrap gap-2">
+        <Button disabled={!pronto}>{salvar.isPending ? 'Salvando…' : 'Salvar perfil'}</Button>
+        {cancelar && <Button type="button" variant="outline" onClick={cancelar}>Cancelar</Button>}
+      </div>
     </fieldset>
   </form>
 }

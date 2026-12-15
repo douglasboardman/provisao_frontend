@@ -234,6 +234,26 @@ describe('Edição de ata legada por atuação institucional', () => {
     d.versoes[0].modelo_versao_id = null
     return d
   }
+  it.each(['/acervo/ctx/documentos/doc', '/acervo/ctx/editor/documentos/doc?versao=v1'])(
+    'identifica a ata do Conselho e exibe os horários do original em %s', async entrada => {
+      const d = legada()
+      const v = d.versoes[0]
+      v.numero_original = '161'
+      v.congelado_em = '2026-11-14'
+      v.data_documento = '2026-11-13'
+      v.fonte_congelada = { numero: null, contexto: { nome: 'Conselho IPU' }, legado: {
+        reuniao: { data: '2026-11-13', local: null, modalidade: null, pauta: null, inicio: '2026-11-13T19:15:00-03:00', fim: '2026-11-13T20:50:00-03:00' },
+        autoridade: 'Conselho', evidencia: 'Original', conferido_em: v.congelado_em, operador: 'Secretário', arquivo_id: 'a', sha256: 'a'.repeat(64),
+      } }
+      vi.mocked(secretariaApi.contextos).mockResolvedValue([{ ...contexto, tipo: 'ORGAO', orgao: { tipo: 'CONSELHO', constituicao: 'OFICIAL' } }])
+      vi.mocked(secretariaApi.documento).mockResolvedValue(d)
+      montar(Perfil.ADMINISTRADOR, entrada)
+      expect(await screen.findByRole('heading', { name: 'Ata nº 161 - 13/11/2026 - Conselho IPU' })).toBeDefined()
+      expect(screen.getByText('Início 13/11/2026 19:15:00')).toBeDefined()
+      expect(screen.getByText('Fim 13/11/2026 20:50:00')).toBeDefined()
+      expect(document.body.textContent).not.toContain('-03:00')
+    },
+  )
   it('exibe a edição para a conta comum habilitada no contexto', async () => {
     vi.mocked(secretariaApi.contextos).mockResolvedValue([{ ...contexto, pode_editar_ata_legada: true }])
     vi.mocked(secretariaApi.documento).mockResolvedValue(legada())
@@ -607,7 +627,8 @@ describe('E04: interface da secretaria', () => {
     fireEvent.click(within(menu).getByRole('menuitemradio', { name: 'Baixar manifesto de expedição' }))
     expect((await within(acoes).findByRole('link', { name: 'Baixar manifesto de expedição' })).getAttribute('href'))
       .toMatch(/\/assinaturas\/v1\/arquivos\/manifesto$/)
-    expect(screen.getByText(/10\/01\/2026.*22:30.*America\/Sao_Paulo/)).toBeDefined()
+    expect(screen.getByText('10/01/2026, 22:30')).toBeDefined()
+    expect(screen.getByRole('heading', { name: 'Ata nº 004/2026 - 10/01/2026 - Órgão na data do ato' })).toBeDefined()
     expect(screen.getByText('Templo antigo')).toBeDefined()
     expect(screen.getByText('004/2026/ANT · v1')).toBeDefined()
     expect(screen.getByText('Pauta histórica indisponível.')).toBeDefined()
@@ -1390,6 +1411,7 @@ it.each([
 ] as const)('exibe cabeçalho compacto e mantém a troca de versão para %s em %s', async (tipo, rota) => {
   const d = documento()
   d.tipo = tipo
+  vi.mocked(secretariaApi.contextos).mockResolvedValue([{ ...contexto, tipo: 'ORGAO', orgao: { tipo: 'CONSELHO', constituicao: 'OFICIAL' } }])
   d.estado = 'APROVADO'
   d.versao_atual = 2
   d.versoes[0].congelado_em = '2026-01-10'
@@ -1406,7 +1428,9 @@ it.each([
   const cabecalho = original.closest('.doc-sheet')!.querySelector('header')!
   expect(within(cabecalho).getByText('Igreja Presbiteriana de Uruguaiana')).toBeTruthy()
   expect(within(cabecalho).queryByText('Leitura do conteúdo preservado')).toBeNull()
-  expect(within(cabecalho).getByText('10/01/2026').parentElement?.textContent).toBe('001/2026/CIPU - 10/01/2026')
+  expect(within(cabecalho).getByText('10/01/2026').parentElement?.textContent).toBe(
+    tipo === 'ATA' ? 'Ata nº 001 - 10/01/2026 - Conselho IPU' : '001/2026/CIPU - 10/01/2026',
+  )
   fireEvent.change(screen.getByLabelText('Versão do documento'), { target: { value: 'v2' } })
   expect(await screen.findByText('Conteúdo da versão atual')).toBeTruthy()
 })

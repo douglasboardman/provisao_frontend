@@ -36,13 +36,14 @@ export function PaineisFinanceiros({ dados }: { dados: Dashboard }) {
     key="evolucao-financeira" historico={evolucao_financeira} periodo={periodo} selecionarPeriodo={selecionarPeriodo}/>
   const atual = dados.mes_corrente
   const painelRecentes = recentes && (recentes.length > 0 || dados.modelo === 'financeiro') && <PainelDashboard key="recentes" icone={ICONES.lancamentos} titulo="Últimos lançamentos">
-    {recentes.length ? <ul className="divide-y">{recentes.map(l => {
+    {recentes.length ? <ul className="grid grid-cols-[minmax(0,1fr)_max-content] gap-x-3 divide-y">{recentes.map(l => {
       const receita = l.tipo_transacao === 'RECEITA'
       const transferencia = l.tipo_transacao === 'TRANSFERENCIA'
-      return <li key={l.id} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 py-3 text-sm">
-        <div className="min-w-0"><p className="break-words font-medium">{l.observacao || (transferencia ? 'Transferência' : receita ? 'Receita' : 'Despesa')}</p>
+      const descricao = l.observacao || (transferencia ? 'Transferência' : receita ? 'Receita' : 'Despesa')
+      return <li key={l.id} className="col-span-full grid grid-cols-subgrid items-center py-3 text-sm">
+        <div className="min-w-0"><p className="truncate font-medium" title={descricao}>{descricao}</p>
           <p className="text-xs text-muted-foreground">{formatarDataCivil(l.data_transacao)}</p></div>
-        <strong className={'tabular-nums ' + (transferencia ? 'text-foreground' : receita ? 'text-receita' : 'text-despesa')}>{transferencia ? '' : receita ? '+' : '−'}{moeda.format(l.valor)}</strong>
+        <strong className={'text-right whitespace-nowrap tabular-nums ' + (transferencia ? 'text-foreground' : receita ? 'text-receita' : 'text-despesa')}>{transferencia ? '' : receita ? '+' : '−'}{moeda.format(l.valor)}</strong>
       </li>
     })}</ul> : <p className="text-sm text-muted-foreground">Nenhum lançamento registrado.</p>}
   </PainelDashboard>

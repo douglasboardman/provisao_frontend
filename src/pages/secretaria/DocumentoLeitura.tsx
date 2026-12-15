@@ -1,3 +1,4 @@
+import { CabecalhoAta } from './CabecalhoAta'
 import { deliberacoesNaPagina } from './deliberacoes'
 import { dadosLeitura } from './editor/dadosLeitura'
 import { LerResolucoes, prepararResolucoes } from './ResolucoesDocumento'
@@ -5,11 +6,11 @@ import { preencherPagina } from '../../api/pagina'
 import { EditorPagina } from './editor/EditorPagina'
 import { dataCivil } from '../../components/shared/Workspace'
 import { TeorDocumento } from './FichaDocumento'
-import { secretariaApi, numeroDaVersao, type DocumentoDetalhe } from '../../api/secretaria'
+import { secretariaApi, numeroDaVersao, type ContextoSecretaria, type DocumentoDetalhe } from '../../api/secretaria'
 import { carimbosDasAssinaturas } from '../../api/assinaturas'
 import { AssinaturasClassicas, LeituraEstrutura } from './Compositor'
 
-export function DocumentoLeitura({ documento: d, versaoAberta, referenciaInicial, linha }: { linha?: number; referenciaInicial?: string; documento: DocumentoDetalhe; versaoAberta?: string }) {
+export function DocumentoLeitura({ documento: d, versaoAberta, referenciaInicial, linha, contexto }: { contexto: ContextoSecretaria; linha?: number; referenciaInicial?: string; documento: DocumentoDetalhe; versaoAberta?: string }) {
   const selecionada = d.versoes.find(v => v.id === versaoAberta) ?? d.versoes.find(v => v.numero === d.versao_atual)
   const carimbos = carimbosDasAssinaturas(selecionada?.evidencias)
   const retratos = new Map(selecionada?.arrolados.map(p => [p.pessoa_id, p.retrato]))
@@ -27,13 +28,15 @@ export function DocumentoLeitura({ documento: d, versaoAberta, referenciaInicial
   const temBlocoDeAssinaturas = estrutura && [...estrutura.cabecalho, ...estrutura.corpo, ...estrutura.rodape].some(b => b.tipo === 'ASSINATURAS')
   const v = selecionada
   return v && <article className="doc-sheet pt-2 sm:pt-2">
-      <header className="text-center text-base leading-tight">
+      {d.tipo === 'ATA' ?
+        <CabecalhoAta documento={d} versao={v} contexto={contexto} />
+      : <header className="text-center text-base leading-tight">
         {v.fonte_congelada?.igreja?.nome && <p className="font-semibold">{v.fonte_congelada.igreja.nome}</p>}
         {v.fonte_congelada?.contexto?.nome && <p>{v.fonte_congelada.contexto.nome}</p>}
         <div aria-hidden="true" className="mx-auto my-2 h-1 w-10 bg-purple" />
         <h3 className="font-semibold">{v.assunto}</h3>
         <p>{numeroDaVersao(d, v)}{' - '}<time dateTime={v.data_documento.slice(0, 10)}>{dataCivil(v.data_documento)}</time></p>
-      </header>
+      </header>}
       {v.conteudo.estrutura && <LeituraEstrutura documentoId={d.id} versao={v} secaoUnica="cabecalho" valor={v.conteudo.estrutura} campos={v.conteudo.campos} tipos={v.modelo?.configuracao.tipos_campos} signatarios={signatarios} />}
       {v.conteudo.antecedente && <p>Documento anterior · {v.conteudo.antecedente.identificacao}</p>}
       {v.conteudo.composicao ? <EditorPagina referenciaInicial={referenciaInicial} dadosLeitura={leitura} imagemUrl={id => secretariaApi.anexoUrl(d.id, v.id, id) + '?visualizacao=imagem'} margensConcilio={v.livro?.perfil === 'CONCILIO_IPB_2025'} valor={preencherPagina(v.conteudo.composicao, v.conteudo.campos, v.modelo?.configuracao.tipos_campos)} valores={v.conteudo.valores ?? {}} /> : <TeorDocumento linha={linha} texto={v.conteudo.teor} />}

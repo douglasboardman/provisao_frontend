@@ -59,18 +59,19 @@ function ExpedicaoVersao({ e, d, numero, competente, matrizPronta }: { e: Expedi
     return assinaturasApi.comando(d.id, acao, { ...base, idempotencia })
   }, undefined, `${e.versao_id}:${d.revisao}`)
   const atual = numero === d.versao_atual
+  const sufixoFuso = d.tipo === 'ATA' ? '' : ' (' + e.fuso_iana + ')'
   const podeColetar = competente && atual && d.estado === 'APROVADO' && e.estado === 'AGUARDANDO'
   const derivacao = e.modalidade === 'ELETRONICA' && e.estado === 'CONCLUIDA'
   return <details className="space-y-3 rounded border p-3" open={atual}>
     <summary className="cursor-pointer font-medium">Versão {numero} · {modalidadeLabel[e.modalidade]}</summary>
-    <p role="status">{estados[e.estado]}{e.expedido_em && ` em ${dataAssinatura(e.expedido_em, e.fuso_iana)} (${e.fuso_iana})`}</p>
+    <p role="status">{estados[e.estado]}{e.expedido_em && ` em ${dataAssinatura(e.expedido_em, e.fuso_iana)}${sufixoFuso}`}</p>
     {podeColetar && !matrizPronta && <p>A coleta poderá começar quando a matriz aprovada estiver disponível.</p>}
     <ul className="space-y-2">
       {e.signatarios.map(a => <li key={a.id} className="border-b pb-2">
         <p>{a.nome} · {a.obrigatorio ? 'Obrigatório' : 'Opcional'}</p>
         {a.assinatura && <p className="text-sm">
           {a.assinatura.metodo === 'ELETRONICA'
-            ? `Assinou em ${dataAssinatura(a.assinatura.data, e.fuso_iana)} (${e.fuso_iana})`
+            ? `Assinou em ${dataAssinatura(a.assinatura.data, e.fuso_iana)}${sufixoFuso}`
             : `Assinatura física de ${a.assinatura.evidencias.data_fisica?.split('-').reverse().join('/')}`}
         </p>}
         {a.convite && <p className="text-sm">

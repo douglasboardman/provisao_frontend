@@ -3,15 +3,14 @@ import { modelosDashboard } from '../../api/dashboard'
 import { ICONES } from '../../lib/icones'
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Plus } from 'lucide-react'
-import { autorizacaoApi, type ConcessaoPerfil, type PerfilAtuacao } from '../../api/autorizacao'
+import { autorizacaoApi, type ConcessaoPerfil, type PerfilAtuacao, type PerfilAtuacaoEditavel } from '../../api/autorizacao'
 import { ApiRequestError } from '../../api/client'
 import { CabecalhoPainel, ModificadorContexto } from '../../components/shared/Workspace'
 import { Badge } from '../../components/ui/badge'
 import { Button } from '../../components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../../components/ui/dialog'
 import { useAuthStore } from '../../stores/auth'
-import { CriarPerfilAtuacao } from './CriarPerfilAtuacao'
+import { FormularioPerfilAtuacao } from './FormularioPerfilAtuacao'
 
 function mensagem(erro: unknown, padrao: string) {
   return erro instanceof ApiRequestError ? erro.messages.join(' ') : padrao
@@ -24,6 +23,8 @@ function dataHora(data: string) {
 export function PerfisAtuacaoPage() {
   const [id, selecionar] = useState('')
   const [criando, criar] = useState(false)
+  const [edicao, editar] = useState<PerfilAtuacaoEditavel | null>(null)
+  const [atualizado, definirAtualizado] = useState('')
   const ator = useAuthStore(s => s.user)
   const q = useQuery({ queryKey: ['autorizacao', ator?.igreja_id, ator?.sub, 'perfis-atuacao'], queryFn: autorizacaoApi.perfisAtuacao, retry: false })
   if (q.isPending) return <p role="status">Consultando perfis…</p>
@@ -33,20 +34,38 @@ export function PerfisAtuacaoPage() {
   return <div className="space-y-5">
     <header className="flex flex-wrap items-center justify-between gap-3">
       <h1 className="flex items-center gap-2 text-xl font-heading font-bold"><ICONES.perfisAcesso aria-hidden="true" className="size-6 shrink-0 text-purple" />Perfis de acesso</h1>
-      {q.data.pode_criar && <Button variant={criando ? 'outline' : 'default'} aria-expanded={criando} onClick={() => criar(!criando)}>
-        {!criando && <Plus aria-hidden="true"/>}{criando ? 'Fechar formulário' : 'Novo perfil'}
+      {q.data.pode_criar && !edicao && <Button variant={criando ? 'outline' : 'default'} aria-expanded={criando} onClick={() => {
+        definirAtualizado('')
+        criar(!criando)
+      }}>
+        {!criando && <ICONES.criar aria-hidden="true"/>}{criando ? 'Fechar formulário' : 'Novo perfil'}
       </Button>}
     </header>
     {criando ? <section className="surface">
-      <CriarPerfilAtuacao criado={novo => { selecionar(novo); criar(false) }}/>
+      <FormularioPerfilAtuacao salvo={novo => { selecionar(novo); criar(false) }}/>
+    </section> : edicao ? <section className="surface space-y-4">
+      <CabecalhoPainel icone={ICONES.editar} titulo={`Editar perfil ${edicao.nome}`} />
+      <FormularioPerfilAtuacao perfil={edicao} cancelar={() => editar(null)} salvo={salvo => {
+        selecionar(salvo)
+        definirAtualizado(salvo)
+        editar(null)
+      }}/>
     </section> : perfil ? <>
       <ModificadorContexto icone={ICONES.perfisAcesso}><label className="block max-w-md space-y-1 text-sm font-medium">
         <span>Perfil</span>
-        <select aria-label="Perfil" className="h-10 w-full rounded-md border border-input bg-card px-3" value={perfil.id} onChange={e => selecionar(e.target.value)}>
+        <select aria-label="Perfil" className="h-10 w-full rounded-md border border-input bg-card px-3" value={perfil.id} onChange={e => {
+          definirAtualizado('')
+          selecionar(e.target.value)
+        }}>
           {q.data.modelos.map(m => <option key={m.id} value={m.id}>{m.nome}</option>)}
         </select>
       </label></ModificadorContexto>
-      <DetalhePerfil key={perfil.id} perfil={perfil} administrar={q.data.pode_criar}/>
+      {atualizado === perfil.id && <p role="status" className="text-sm">Perfil atualizado.</p>}
+      <DetalhePerfil key={perfil.id} perfil={perfil} administrar={q.data.pode_criar} editar={() => {
+        if (!perfil.edicao) return
+        definirAtualizado('')
+        editar({ ...perfil, edicao: perfil.edicao })
+      }}/>
     </> : <p className="text-muted-foreground">Nenhum perfil de acesso cadastrado.</p>}
   </div>
 }
@@ -73,7 +92,7 @@ function PaginaInicialPerfil({ perfil, administrar }: { perfil: PerfilAtuacao; a
   </section>
 }
 
-function DetalhePerfil({ perfil, administrar }: { perfil: PerfilAtuacao; administrar: boolean }) {
+function DetalhePerfil({ perfil, administrar, editar }: { perfil: PerfilAtuacao; administrar: boolean; editar: () => void }) {
   const [usuario, selecionar] = useState('')
   const [revogar, definirRevogacao] = useState<ConcessaoPerfil | null>(null)
   const ator = useAuthStore(s => s.user)
@@ -96,7 +115,11 @@ function DetalhePerfil({ perfil, administrar }: { perfil: PerfilAtuacao; adminis
   const requisitos = perfil.requisitos ?? [perfil.requisito]
 
   return <section className="surface space-y-4">
-    <CabecalhoPainel icone={ICONES.perfisAcesso} titulo={perfil.nome} />
+    <CabecalhoPainel icone={ICONES.perfisAcesso} titulo={perfil.nome}>
+      {administrar && perfil.edicao && <Button type="button" variant="outline" onClick={editar}>
+        <ICONES.editar aria-hidden="true"/>Editar perfil
+      </Button>}
+    </CabecalhoPainel>
     <div className="space-y-3">
       <div className="space-y-2">
         <p className="text-sm text-muted-foreground">{requisitos.length > 1 ? 'Basta exercer um dos cargos ou mandatos abaixo.' : 'Cargo ou mandato exigido'}</p>

@@ -23,7 +23,9 @@ export type PreviaLiberacao = { acao: Servico; revisao: number; previa: string; 
   diferencas: { usuario_id: string; nome: string; perfil: string; rota: string; escopo?: string; antes: boolean; depois: boolean }[] }
 type AcaoPerfil = { acao: Servico; rotulo: string }
 export type AreaPermissaoPerfil = 'pessoas-membresia' | 'financeiro' | 'institucional' | 'administracao'
-export type PerfilAtuacao = { id: string; nome: string; requisito: string; requisitos?: string[]; dashboard: ModeloDashboard; acoes: AcaoPerfil[] }
+export type PerfilAtuacao = { id: string; nome: string; requisito: string; requisitos?: string[]; dashboard: ModeloDashboard; acoes: AcaoPerfil[];
+  edicao?: { revisao: string; requisitos: { nome: string; requisito: RequisitoPerfil }[] } }
+export type PerfilAtuacaoEditavel = PerfilAtuacao & Required<Pick<PerfilAtuacao, 'edicao'>>
 type ContaElegivel = { id: string; nome_usuario: string; email_login: string }
 export type ConcessaoPerfil = {
   id: string; usuario_id: string; nome_usuario: string; email_login: string; inicio: string; fim: string | null; vigente: boolean
@@ -64,6 +66,8 @@ export const autorizacaoApi = {
     catalogo: (AcaoPerfil & { area: AreaPermissaoPerfil })[] }>('autorizacao/modelos-atuacao/opcoes'),
   salvarPerfilAtuacao: (nome: string, requisitos: RequisitoPerfil[], acoes: Servico[], dashboard: ModeloDashboard = 'padrao') =>
     apiClient.post<{ id: string; nome: string }>('autorizacao/modelos-atuacao', { nome, requisitos, acoes, dashboard }),
+  editarPerfilAtuacao: (id: string, dados: { nome: string; requisitos: RequisitoPerfil[]; acoes: Servico[]; dashboard: ModeloDashboard; revisao: string }) =>
+    apiClient.patch<{ id: string; nome: string }>(`autorizacao/modelos-atuacao/${id}`, dados),
   alterarDashboard: (id: string, dashboard: ModeloDashboard) =>
     apiClient.patch<{ dashboard: ModeloDashboard }>(`autorizacao/modelos-atuacao/${id}/dashboard`, { dashboard }),
   concessoesPerfil: (id: string) => apiClient.get<{ contas: ContaElegivel[]; concessoes: ConcessaoPerfil[] }>(

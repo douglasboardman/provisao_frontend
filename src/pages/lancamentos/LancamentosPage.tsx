@@ -245,9 +245,9 @@ export function LancamentosPage({ somenteTransferencias = false }: { somenteTran
       header: "Obs.",
       render: (item) => <span className="text-xs text-muted-foreground truncate max-w-[150px] block">{item.observacao ?? "—"}</span>,
     } : {
-      key: "categoria",
-      header: "Categoria",
-      render: (item) => nomeCategoria(item) ?? "—",
+      key: "subcategoria",
+      header: "Subcategoria",
+      render: (item) => item.receitas?.nome ?? item.despesas?.nome ?? "—",
     },
   ]
 
