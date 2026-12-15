@@ -1,6 +1,8 @@
 import { useState, type FormEvent } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { Pencil, Plus, Trash2 } from "lucide-react"
+import { ICONES } from "../../lib/icones"
+import { CabecalhoArea } from "../../components/shared/Workspace"
+import { usePermissions } from "../../hooks/use-permissions"
 import { ApiRequestError } from "../../api/client"
 import { profissoesApi } from "../../api/profissoes"
 import { DataTable, type Column } from "../../components/shared/DataTable"
@@ -18,6 +20,7 @@ const colunas: Column<Profissao>[] = [{ key: "nome", header: "Profissão", sorta
 
 export function ProfissoesPage() {
   const igrejaId = useAuthStore(s => s.user?.igreja_id)
+  const { canCreate, canEdit, canDelete } = usePermissions("profissoes")
   const client = useQueryClient()
   const chave = ["profissoes", igrejaId]
   const lista = useQuery({ queryKey: chave, queryFn: profissoesApi.list })
@@ -51,27 +54,28 @@ export function ProfissoesPage() {
     setEditando(profissao)
   }
 
+  const podeSalvar = editando ? canEdit : canCreate
+
   function enviar(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
-    if (nome.trim()) salvar.mutate({ id: editando?.id, nome: nome.trim() })
+    if (podeSalvar && nome.trim()) salvar.mutate({ id: editando?.id, nome: nome.trim() })
   }
 
-  return <section className="space-y-4">
-    <div className="flex items-center justify-between gap-4">
-      <h2 className="text-lg font-semibold">Profissões</h2>
-      <Button onClick={() => abrir(null)}><Plus size={16} className="mr-2" />Nova profissão</Button>
-    </div>
-    {lista.isPending ? <p>Carregando profissões...</p> : lista.isError ? (
+  return <div className="workspace">
+    <CabecalhoArea area="profissoes" description="Profissões disponíveis nas fichas de pessoas.">
+      {canCreate && <Button onClick={() => abrir(null)}><ICONES.criar aria-hidden="true" />Nova profissão</Button>}
+    </CabecalhoArea>
+    {lista.isPending ? <p role="status">Carregando profissões...</p> : lista.isError ? (
       <ErrorState error={lista.error} onRetry={() => void lista.refetch()} />
     ) : lista.data.length === 0 ? (
-      <p className="text-sm text-muted-foreground">Nenhuma profissão cadastrada.</p>
+      <p className="surface text-sm text-muted-foreground">Nenhuma profissão cadastrada.</p>
     ) : (
-      <DataTable data={lista.data} columns={colunas} keyExtractor={p => p.id} actions={p => <>
-        <Button variant="ghost" size="icon" aria-label={`Editar ${p.nome}`} onClick={() => abrir(p)}><Pencil size={16} /></Button>
-        <Button variant="ghost" size="icon" aria-label={`Excluir ${p.nome}`} onClick={() => setExcluindo(p)}><Trash2 size={16} className="text-destructive" /></Button>
-      </>} />
+      <DataTable data={lista.data} columns={colunas} keyExtractor={p => p.id} registrosNoCelular actions={canEdit || canDelete ? p => <>
+        {canEdit && <Button variant="ghost" size="icon" aria-label={`Editar ${p.nome}`} onClick={() => abrir(p)}><ICONES.editar aria-hidden="true" /></Button>}
+        {canDelete && <Button variant="ghost" size="icon" aria-label={`Excluir ${p.nome}`} onClick={() => setExcluindo(p)}><ICONES.excluir aria-hidden="true" className="text-destructive" /></Button>}
+      </> : undefined} />
     )}
-    <Dialog open={editando !== undefined} onOpenChange={aberto => { if (!aberto && !salvar.isPending) setEditando(undefined) }}>
+    <Dialog open={editando !== undefined && podeSalvar} onOpenChange={aberto => { if (!aberto && !salvar.isPending) setEditando(undefined) }}>
       <DialogContent aria-describedby={undefined}>
         <DialogHeader><DialogTitle>{editando ? "Editar profissão" : "Nova profissão"}</DialogTitle></DialogHeader>
         <form className="space-y-4" onSubmit={enviar}>
@@ -80,7 +84,7 @@ export function ProfissoesPage() {
             <Input id="nome-profissao" value={nome} onChange={e => setNome(e.target.value)} disabled={salvar.isPending} required maxLength={120} />
           </div>
           {salvar.isError && <p role="alert" className="text-sm text-destructive">{salvar.error instanceof ApiRequestError ? salvar.error.messages[0] : "Não foi possível salvar a profissão."}</p>}
-          <DialogFooter>
+          <DialogFooter className="gap-2 sm:space-x-0">
             <Button type="button" variant="outline" onClick={() => setEditando(undefined)} disabled={salvar.isPending}>Cancelar</Button>
             <Button type="submit" disabled={!nome.trim() || salvar.isPending}>Salvar profissão</Button>
           </DialogFooter>
@@ -88,9 +92,9 @@ export function ProfissoesPage() {
       </DialogContent>
     </Dialog>
     <DeleteDialog
-      open={!!excluindo} onOpenChange={aberto => { if (!aberto && !excluir.isPending) setExcluindo(null) }}
+      open={!!excluindo && canDelete} onOpenChange={aberto => { if (!aberto && !excluir.isPending) setExcluindo(null) }}
       title="Excluir profissão" description={`Excluir "${excluindo?.nome}" da lista de profissões?`}
       loading={excluir.isPending} onConfirm={() => excluindo && excluir.mutate(excluindo.id)}
     />
-  </section>
+  </div>
 }

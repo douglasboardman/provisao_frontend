@@ -14,7 +14,10 @@ import { toast } from "../../components/ui/use-toast"
 import { igrejaApi } from "../../api/igreja"
 import { ApiRequestError } from "../../api/client"
 import { EstadoBrasil } from "../../types/enums"
-import { useRef, useState } from "react"
+import { useEffect, useRef, useState } from "react"
+import { Image as ImageIcon, ImageOff, MapPin, Upload } from "lucide-react"
+import { CabecalhoPainel } from "../../components/shared/Workspace"
+import { ICONES } from "../../lib/icones"
 import { useAuthStore } from "../../stores/auth"
 
 const schema = z.object({
@@ -68,80 +71,80 @@ export function IgrejaPage() {
     onError: (e) => toast({ title: "Erro", description: e instanceof ApiRequestError ? e.messages[0] : "Erro ao atualizar", variant: "destructive" }),
   })
 
-  if (isLoading) return <div className="py-16 text-center text-muted-foreground">Carregando...</div>
+  if (isLoading) return <p role="status">Carregando dados da igreja…</p>
   if (!igreja) return <p role="alert">Não foi possível carregar o cadastro da igreja.</p>
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h2 className="text-xl font-heading font-bold">Dados da Igreja</h2>
-        <p className="text-sm text-muted-foreground">Informações cadastrais da igreja</p>
+    <div className="@container">
+      <div className="grid gap-4 @min-[56rem]:grid-cols-[minmax(0,2fr)_minmax(21rem,1fr)]">
+        <form onSubmit={form.handleSubmit((d) => updateMut.mutate(d))} className="surface flex flex-col gap-5">
+          <CabecalhoPainel icone={ICONES.igreja} titulo="Dados da igreja" />
+          <div className="grid gap-4 sm:grid-cols-[minmax(0,2fr)_minmax(13rem,1fr)]">
+            <div className="grid gap-2">
+              <Label htmlFor="nome">Nome *</Label>
+              <Input id="nome" {...form.register("nome")} disabled={!canEdit} aria-required="true" />
+              {form.formState.errors.nome && <p role="alert">{form.formState.errors.nome.message}</p>}
+            </div>
+            <div className="grid content-start gap-2">
+              <Label htmlFor="cnpj">CNPJ</Label>
+              <MaskedInput id="cnpj" mask="cnpj" value={form.watch("cnpj") ?? ""} onValueChange={(raw) => form.setValue("cnpj", raw)} disabled={!canEdit} />
+            </div>
+          </div>
+
+          <section className="space-y-4 border-t pt-5">
+            <CabecalhoPainel icone={MapPin} titulo="Endereço" />
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-4">
+              <div className="grid gap-2 sm:col-span-3">
+                <Label htmlFor="logradouro">Logradouro</Label>
+                <Input id="logradouro" {...form.register("logradouro")} disabled={!canEdit} />
+              </div>
+              <div className="grid gap-2">
+                <Label htmlFor="numero">Número</Label>
+                <Input id="numero" {...form.register("numero")} disabled={!canEdit} />
+              </div>
+              <div className="grid gap-2 sm:col-span-2">
+                <Label htmlFor="complemento">Complemento</Label>
+                <Input id="complemento" {...form.register("complemento")} disabled={!canEdit} />
+              </div>
+              <div className="grid gap-2 sm:col-span-2">
+                <Label htmlFor="bairro">Bairro</Label>
+                <Input id="bairro" {...form.register("bairro")} disabled={!canEdit} />
+              </div>
+              <div className="grid gap-2 sm:col-span-3">
+                <Label htmlFor="cidade">Cidade</Label>
+                <Input id="cidade" {...form.register("cidade")} disabled={!canEdit} />
+              </div>
+              <div className="grid gap-2">
+                <Label htmlFor="estado">Estado</Label>
+                <Select value={form.watch("estado") ?? ""} onValueChange={v => {
+                  // O select nativo do Radix pode emitir um valor vazio ao carregar o cadastro.
+                  if (v) form.setValue("estado", v as EstadoBrasil)
+                }} disabled={!canEdit}>
+                  <SelectTrigger id="estado"><SelectValue placeholder="UF" /></SelectTrigger>
+                  <SelectContent>
+                    {Object.values(EstadoBrasil).map((uf) => <SelectItem key={uf} value={uf}>{uf}</SelectItem>)}
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+          </section>
+
+          {canEdit && <div className="mt-auto flex justify-end border-t pt-4">
+            <Button type="submit" className="w-full sm:w-auto" disabled={updateMut.isPending}>
+              <ICONES.salvar aria-hidden="true" />
+              {updateMut.isPending ? "Salvando…" : "Salvar alterações"}
+            </Button>
+          </div>}
+        </form>
+
+        <CampoLogo key={igreja.id} nome={igreja.nome} url={igreja.url_logo} podeEditar={canEdit}
+          aoSalvar={url_logo => queryClient.setQueryData<typeof igreja>(queryKey, anterior => anterior && { ...anterior, url_logo })} />
       </div>
-
-      <CampoLogo key={igreja.id} nome={igreja.nome} url={igreja.url_logo} podeEditar={canEdit}
-        aoSalvar={url_logo => queryClient.setQueryData<typeof igreja>(queryKey, anterior => anterior && { ...anterior, url_logo })} />
-
-      <form onSubmit={form.handleSubmit((d) => updateMut.mutate(d))} className="space-y-6 max-w-2xl">
-        <div className="grid grid-cols-2 gap-4">
-          <div className="space-y-2">
-            <Label htmlFor="nome">Nome *</Label>
-            <Input id="nome" {...form.register("nome")} disabled={!canEdit} />
-            {form.formState.errors.nome && <p className="text-xs text-destructive">{form.formState.errors.nome.message}</p>}
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="cnpj">CNPJ</Label>
-            <MaskedInput id="cnpj" mask="cnpj" value={form.watch("cnpj") ?? ""} onValueChange={(raw) => form.setValue("cnpj", raw)} disabled={!canEdit} />
-          </div>
-        </div>
-
-        <div className="space-y-4">
-          <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider">Endereço</h3>
-          <div className="grid grid-cols-3 gap-4">
-            <div className="space-y-2 col-span-2">
-              <Label htmlFor="logradouro">Logradouro</Label>
-              <Input id="logradouro" {...form.register("logradouro")} disabled={!canEdit} />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="numero">Número</Label>
-              <Input id="numero" {...form.register("numero")} disabled={!canEdit} />
-            </div>
-          </div>
-          <div className="grid grid-cols-2 gap-4">
-            <div className="space-y-2">
-              <Label htmlFor="complemento">Complemento</Label>
-              <Input id="complemento" {...form.register("complemento")} disabled={!canEdit} />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="bairro">Bairro</Label>
-              <Input id="bairro" {...form.register("bairro")} disabled={!canEdit} />
-            </div>
-          </div>
-          <div className="grid grid-cols-2 gap-4">
-            <div className="space-y-2">
-              <Label htmlFor="cidade">Cidade</Label>
-              <Input id="cidade" {...form.register("cidade")} disabled={!canEdit} />
-            </div>
-            <div className="space-y-2">
-              <Label>Estado</Label>
-              <Select value={form.watch("estado") ?? ""} onValueChange={(v) => form.setValue("estado", v as EstadoBrasil)} disabled={!canEdit}>
-                <SelectTrigger><SelectValue placeholder="UF" /></SelectTrigger>
-                <SelectContent>
-                  {Object.values(EstadoBrasil).map((uf) => <SelectItem key={uf} value={uf}>{uf}</SelectItem>)}
-                </SelectContent>
-              </Select>
-            </div>
-          </div>
-        </div>
-
-        {canEdit && (
-          <Button type="submit" disabled={updateMut.isPending}>
-            {updateMut.isPending ? "Salvando..." : "Salvar Alterações"}
-          </Button>
-        )}
-      </form>
     </div>
   )
 }
+
+const limiteLogo = 2 * 1024 * 1024
 
 function CampoLogo({ nome, url, podeEditar, aoSalvar }: {
   nome: string
@@ -149,42 +152,80 @@ function CampoLogo({ nome, url, podeEditar, aoSalvar }: {
   podeEditar: boolean
   aoSalvar: (url: string | null) => void
 }) {
-  const [arquivo, selecionar] = useState<File | null>(null)
+  const [selecao, selecionar] = useState<{ arquivo: File; previa?: string } | null>(null)
+  const arquivo = selecao?.arquivo
+  const previa = selecao?.previa
+  const excedeLimite = !!arquivo && arquivo.size > limiteLogo
+  const [falha, setFalha] = useState<string>()
   const entrada = useRef<HTMLInputElement>(null)
   const envio = useMutation({
     mutationFn: igrejaApi.uploadLogo,
     onSuccess: igreja => {
       aoSalvar(igreja.url_logo)
+      setFalha(undefined)
       selecionar(null)
       if (entrada.current) entrada.current.value = ""
       toast({ title: "Logo da igreja atualizado" })
     },
   })
-  const excedeLimite = !!arquivo && arquivo.size > 2 * 1024 * 1024
-  const src = url?.startsWith('/uploads/') ? (import.meta.env.VITE_API_URL || 'http://localhost:3000') + url : url
-  return <section className="max-w-2xl space-y-3" aria-labelledby="titulo-logo">
-    <h3 id="titulo-logo" className="font-semibold">Logo da igreja</h3>
-    {src ? <img src={src} alt={`Logo da ${nome}`} className="h-24 max-w-full object-contain object-left" />
-      : <p className="text-sm text-muted-foreground">Nenhum logo cadastrado.</p>}
-    {podeEditar && <form className="space-y-2" onSubmit={e => {
+  useEffect(() => () => {
+    if (previa) URL.revokeObjectURL(previa)
+  }, [previa])
+
+  const cadastrado = url?.startsWith('/uploads/') ? (import.meta.env.VITE_API_URL || 'http://localhost:3000') + url : url
+  const src = previa ?? cadastrado
+  const indisponivel = !!src && falha === src
+  const Icone = indisponivel ? ImageOff : ImageIcon
+  return <section className="surface flex flex-col gap-5" aria-label="Logo da igreja">
+    <CabecalhoPainel icone={ImageIcon} titulo="Logo da igreja" />
+    <div className="relative flex min-h-48 flex-1 items-center justify-center rounded-xl border border-dashed border-purple-muted bg-background p-4">
+      {src && !indisponivel
+        ? <img key={src} src={src} alt={previa ? "Prévia do novo logo" : `Logo da ${nome}`}
+            onError={() => setFalha(src)} className="absolute inset-0 size-full object-contain p-4" />
+        : <div className="flex flex-col items-center gap-3 text-center text-sm text-muted-foreground">
+            <span className="rounded-xl bg-purple-muted/55 p-3 text-purple"><Icone aria-hidden="true" className="size-6" /></span>
+            <p>{indisponivel ? "Não foi possível carregar a imagem." : "Nenhum logo cadastrado."}</p>
+          </div>}
+    </div>
+    {podeEditar && <form className="space-y-4" onSubmit={e => {
       e.preventDefault()
       if (arquivo && !excedeLimite && !envio.isPending) envio.mutate(arquivo)
     }}>
-      <Label htmlFor="arquivo-logo">Selecionar imagem</Label>
-      <div className="flex flex-col gap-2 sm:flex-row">
-        <Input ref={entrada} type="file" id="arquivo-logo" accept="image/png,image/jpeg,image/webp"
-          disabled={envio.isPending} aria-describedby="formatos-logo" onChange={e => {
-            selecionar(e.currentTarget.files?.[0] ?? null)
+      <div className="space-y-2">
+        <input ref={entrada} type="file" className="hidden" aria-label="Selecionar imagem" accept="image/png,image/jpeg,image/webp"
+          disabled={envio.isPending} onChange={e => {
+            const arquivo = e.currentTarget.files?.[0]
+            selecionar(arquivo ? {
+              arquivo,
+              previa: arquivo.size <= limiteLogo ? URL.createObjectURL?.(arquivo) : undefined,
+            } : null)
             if (envio.isError) envio.reset()
           }} />
-        <Button type="submit" variant="outline" disabled={!arquivo || excedeLimite || envio.isPending}>
-          {envio.isPending ? "Enviando…" : "Salvar logo"}
+        <Button type="button" variant="outline" className="w-full" disabled={envio.isPending}
+          aria-describedby="formatos-logo" onClick={() => entrada.current?.click()}>
+          <Upload aria-hidden="true" />Selecionar imagem
+        </Button>
+        {arquivo && <div className="flex items-center justify-between gap-2 rounded-lg bg-muted/50 px-3 py-1 text-sm">
+          <span className="min-w-0 wrap-anywhere">{arquivo.name}</span>
+          <Button type="button" variant="ghost" size="icon" className="size-8 shrink-0" aria-label="Cancelar seleção"
+            disabled={envio.isPending} onClick={() => {
+              selecionar(null)
+              if (entrada.current) entrada.current.value = ""
+              envio.reset()
+            }}>
+            <ICONES.fechar aria-hidden="true" />
+          </Button>
+        </div>}
+        <p id="formatos-logo" className="text-xs leading-relaxed text-muted-foreground">PNG, JPEG ou WebP de até 2 MB e 16 megapixels.</p>
+        {excedeLimite && <p role="alert">Selecione uma imagem de até 2 MB.</p>}
+        {envio.isError && <p role="alert">{envio.error instanceof ApiRequestError
+          ? envio.error.messages[0] : "Não foi possível salvar o logo. Tente novamente."}</p>}
+      </div>
+      <div className="flex justify-end border-t pt-4">
+        <Button type="submit" className="w-full sm:w-auto" disabled={!arquivo || excedeLimite || envio.isPending}>
+          <ICONES.salvar aria-hidden="true" />{envio.isPending ? "Enviando…" : "Salvar logo"}
         </Button>
       </div>
-      <p id="formatos-logo" className="text-xs text-muted-foreground">PNG, JPEG ou WebP de até 2 MB e 16 megapixels.</p>
-      {excedeLimite && <p role="alert" className="text-sm text-destructive">Selecione uma imagem de até 2 MB.</p>}
-      {envio.isError && <p role="alert" className="text-sm text-destructive">{envio.error instanceof ApiRequestError
-        ? envio.error.messages[0] : "Não foi possível salvar o logo. Tente novamente."}</p>}
     </form>}
   </section>
 }

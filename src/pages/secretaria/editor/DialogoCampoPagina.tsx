@@ -145,8 +145,8 @@ export function DialogoCampoPagina({ atual, filtroInicial = 'todos', camposModel
         {camposModelo && <Button type="button" variant="outline" onClick={() => editarExclusivo('novo')}>Criar campo exclusivo</Button>}
         {camposModelo && campo?.manual_do_modelo && !campo.multiplo && !listas.has(selecionada.id) &&
           <Button type="button" variant="outline" onClick={() => editarExclusivo('editar')}>Editar campo exclusivo</Button>}
-        {biblioteca.gerencia && <Button type="button" variant="outline" onClick={() => cadastrar('novo')}>Criar na biblioteca</Button>}
-        {biblioteca.gerencia && selecionada?.registro && <Button type="button" variant="outline" onClick={() => cadastrar(selecionada.registro!)}>Editar na biblioteca</Button>}
+        {biblioteca.podeCriar && <Button type="button" variant="outline" onClick={() => cadastrar('novo')}>Criar na biblioteca</Button>}
+        {biblioteca.podeEditar && selecionada?.registro && <Button type="button" variant="outline" onClick={() => cadastrar(selecionada.registro!)}>Editar na biblioteca</Button>}
       </div>
       {campo && <><ApresentacaoCampo formato={apresentacao} alterar={formatar} multiplo={campo.multiplo} grupoObrigatorio={grupoObrigatorio}/>
         {campo.origem === 'data_reuniao_por_extenso' && <p>Usa a data efetiva de início. Até a abertura, usa a data prevista.</p>}

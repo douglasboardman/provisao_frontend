@@ -2,6 +2,8 @@ import { useNavegacao } from '../../hooks/use-navegacao'
 import { useEffect } from 'react'
 import { Navigate, Outlet, useLocation } from 'react-router'
 import { useAuthStore } from '../../stores/auth'
+import { CADASTROS, areasCadastro, abasAnteriores } from '../../lib/cadastros'
+import { AREAS_INTERFACE } from '../../lib/icones'
 
 const rotas: Record<string, string[]> = {
   '/orgaos': ['orgaos'], '/oficiais': ['oficiais'], '/acervo': ['secretaria'],
@@ -13,10 +15,11 @@ const rotas: Record<string, string[]> = {
   '/cat-receita': ['cat-receita'], '/cat-despesa': ['cat-despesa'], '/balanco-mensal': ['balanco-mensal'],
   '/relatorios-financeiros': ['balanco-mensal'],
   '/acoes': ['acoes'],
+  '/cadastros': areasCadastro.flatMap(area => CADASTROS[area].modulos),
   '/usuarios': ['usuarios', 'solicitacoes-acesso'], '/solicitacoes-acesso': ['solicitacoes-acesso'],
   '/autorizacoes-financeiras': ['autorizacoes-financeiras'],
   '/perfis-atuacao': ['perfis-atuacao'],
-  '/configuracoes': ['igreja', 'regras-relacao-enum', 'profissoes', 'logs', 'autorizacoes-financeiras', 'campos-secretaria'],
+  '/configuracoes': ['igreja', 'logs', 'autorizacoes-financeiras'],
 }
 
 function RotaDaContaComum({ pathname }: { pathname: string }) {
@@ -38,6 +41,10 @@ export function ProtectedRoute() {
   if (status !== 'ready') return <p>Verificando sessão...</p>
   if (!user) return <Navigate to="/login" replace />
   if (user.mfa_enrollment_required && location.pathname !== '/mfa-obrigatorio') return <Navigate to="/mfa-obrigatorio" replace />
+  if (location.pathname.replace(/\/$/, '') === AREAS_INTERFACE.configuracoes.caminho) {
+    const cadastro = abasAnteriores.get(new URLSearchParams(location.search).get('aba') ?? '')
+    if (cadastro) return <Navigate to={AREAS_INTERFACE[cadastro].caminho} replace />
+  }
   if (user.perfil === 'COMUM' && !['/', '/dashboard', '/minha-atuacao', '/perfil', '/mfa-obrigatorio'].includes(location.pathname))
     return <RotaDaContaComum pathname={location.pathname} />
   return <Outlet />

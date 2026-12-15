@@ -3,6 +3,10 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { autorizacaoApi, type Liberacao } from '../../api/autorizacao'
 import { ApiRequestError } from '../../api/client'
 import { Button } from '../../components/ui/button'
+import { Badge } from '../../components/ui/badge'
+import { Textarea } from '../../components/ui/textarea'
+import { CabecalhoPainel } from '../../components/shared/Workspace'
+import { ICONES } from '../../lib/icones'
 import { useAuthStore } from '../../stores/auth'
 
 const estados = { ATRIBUICAO: 'Por atribuição', PAUSADO: 'Suspensa' }
@@ -34,12 +38,16 @@ function Operacao({ liberacao }: { liberacao: Liberacao }) {
   const comparacao = previa.data?.revisao === liberacao.revisao ? previa.data : undefined
   const pronto = !!fundamento.trim() && !alterar.isPending && !previa.isPending
 
-  return <section className="space-y-3" aria-label={liberacao.rotulo}>
-    <p>Situação atual · <strong>{estados[liberacao.estado]}</strong></p>
-    <Button type="button" variant="outline" disabled={previa.isPending || alterar.isPending} onClick={() => {
-      alterar.reset()
-      previa.mutate()
-    }}>Conferir acessos</Button>
+  return <section className="space-y-4 border-t pt-4 text-sm" aria-label={liberacao.rotulo}>
+    <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center gap-2 font-medium">Situação atual
+        <Badge variant={liberacao.estado === 'PAUSADO' ? 'warning' : 'success'}>{estados[liberacao.estado]}</Badge>
+      </div>
+      <Button type="button" variant="outline" disabled={previa.isPending || alterar.isPending} onClick={() => {
+        alterar.reset()
+        previa.mutate()
+      }}><ICONES.visualizar aria-hidden="true" />Conferir acessos</Button>
+    </div>
     {previa.isError && <p role="alert">{mensagem(previa.error)}</p>}
     {comparacao && <div className="space-y-2">
       <p role="status">{comparacao.contas_ativas} contas ativas avaliadas. {comparacao.diferencas.length} diferenças por rota.</p>
@@ -60,10 +68,10 @@ function Operacao({ liberacao }: { liberacao: Liberacao }) {
         </table>
       </div>}
     </div>}
-    {(liberacao.estado !== 'ATRIBUICAO' || liberacao.permite_pausar) && <label className="block space-y-1">
+    {(liberacao.estado !== 'ATRIBUICAO' || liberacao.permite_pausar) && <label className="grid gap-2 font-medium">
       <span>Fundamento da alteração</span>
-      <textarea value={fundamento} maxLength={1000} rows={2} onChange={e => setFundamento(e.target.value)}
-        className="block w-full rounded border bg-background p-2" />
+      <Textarea value={fundamento} maxLength={1000} rows={2} onChange={e => setFundamento(e.target.value)}
+        className="bg-card font-normal" />
     </label>}
     {liberacao.permite_pausar &&
       <p className="text-sm text-muted-foreground">Após a suspensão, a retomada exige uma nova prévia e atribuições vigentes.</p>}
@@ -88,17 +96,17 @@ export function LiberacaoAcessos() {
   })
   const selecionada = consulta.data?.find(r => r.acao === acao)
 
-  return <div className="space-y-4 rounded border p-4">
-    <h2 className="text-lg font-semibold">Liberação de acessos</h2>
-    {consulta.isPending && <p>Consultando operações…</p>}
+  return <section className="surface space-y-4">
+    <CabecalhoPainel icone={ICONES.perfisAcesso} titulo="Liberação de acessos" />
+    {consulta.isPending && <p role="status">Consultando operações…</p>}
     {consulta.isError && <p role="alert">{mensagem(consulta.error)}</p>}
-    {consulta.isSuccess && <label className="block space-y-1">
+    {consulta.isSuccess && <label className="grid max-w-xl gap-2 text-sm font-medium">
       <span>Operação nesta igreja</span>
-      <select value={acao} onChange={e => setAcao(e.target.value)} className="block w-full rounded border bg-background p-2 sm:max-w-md">
+      <select value={acao} onChange={e => setAcao(e.target.value)} className="h-10 min-w-0 w-full rounded-xl border bg-card px-3 font-normal">
         <option value="">Selecione a operação</option>
         {consulta.data.map(r => <option key={r.acao} value={r.acao}>{r.rotulo}</option>)}
       </select>
     </label>}
     {selecionada && <Operacao key={selecionada.acao} liberacao={selecionada} />}
-  </div>
+  </section>
 }

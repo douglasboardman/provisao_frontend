@@ -21,8 +21,10 @@ import { FichaPessoaPage } from "./pages/pessoas/FichaPessoaPage"
 import { LancamentosPage } from "./pages/lancamentos/LancamentosPage"
 import { TipoReceitaPage } from "./pages/tipo-receita/TipoReceitaPage"
 import { TipoDespesaPage } from "./pages/tipo-despesa/TipoDespesaPage"
-import { CatReceitaPage } from "./pages/cat-receita/CatReceitaPage"
-import { CatDespesaPage } from "./pages/cat-despesa/CatDespesaPage"
+import { AREAS_INTERFACE } from './lib/icones'
+import { areasCadastro } from './lib/cadastros'
+import { HubCadastros } from './pages/cadastros/HubCadastros'
+import { PaginaCadastro } from './pages/cadastros/PaginaCadastro'
 import { BalancoMensalPage } from "./pages/balanco-mensal/BalancoMensalPage"
 import { AcoesPage } from "./pages/acoes/AcoesPage"
 import { UsuariosPage } from "./pages/configuracoes/UsuariosPage"
@@ -132,8 +134,11 @@ function App() {
           <Route path="balanco-mensal" element={<BalancoMensalPage />} />
 
           {/* Cadastros */}
-          <Route path="cat-receita" element={<CatReceitaPage />} />
-          <Route path="cat-despesa" element={<CatDespesaPage />} />
+          <Route path={AREAS_INTERFACE.cadastrosFinanceiro.caminho} element={<HubCadastros hub="cadastrosFinanceiro" />} />
+          <Route path={AREAS_INTERFACE.cadastrosSecretaria.caminho} element={<HubCadastros hub="cadastrosSecretaria" />} />
+          {areasCadastro.map(area => <Route key={area} path={AREAS_INTERFACE[area].caminho} element={<PaginaCadastro area={area} />} />)}
+          <Route path="cat-receita" element={<Navigate to={AREAS_INTERFACE.receitas.caminho} replace />} />
+          <Route path="cat-despesa" element={<Navigate to={AREAS_INTERFACE.despesas.caminho} replace />} />
           <Route path="tipo-receita" element={<TipoReceitaPage />} />
           <Route path="tipo-despesa" element={<TipoDespesaPage />} />
 

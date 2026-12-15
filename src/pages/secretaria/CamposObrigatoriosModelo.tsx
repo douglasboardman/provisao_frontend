@@ -42,7 +42,7 @@ export function CamposObrigatoriosModelo({ definirRedacao, usados, noTexto, defi
     <div className="flex flex-wrap items-start gap-2">
       <SeletorPorNome rotulo="Pesquisar campo da biblioteca" placeholder="Pesquisar campo da biblioteca" opcoes={opcoes.map(c => ({ id: c.id, nome: rotulo(c.id) || c.nome }))} value={escolha} onChange={escolher} carregando={biblioteca.isLoading} disabled={cheio}/>
       <Button type="button" variant="outline" disabled={cheio || !opcoes.some(c => c.id === escolha)} onClick={() => { incluir(escolha); escolher('') }}>Incluir</Button>
-      {biblioteca.gerencia && <Button type="button" variant="outline" disabled={cheio} onClick={() => abrirNovo(true)}>Novo</Button>}
+      {biblioteca.podeCriar && <Button type="button" variant="outline" disabled={cheio} onClick={() => abrirNovo(true)}>Novo</Button>}
     </div>
     {biblioteca.error && <p role="alert">{biblioteca.error.message}</p>}
     <TabelaSecretaria nome="Metadados obrigatórios fora do texto e campos por código" colunas={['Campo', 'Tipo', 'Ação']}>

@@ -1,13 +1,14 @@
 import { CabecalhosRodapes } from './CabecalhosRodapes'
 import { nomeFinalidade } from './catalogoModelos'
-import { useLocation, useSearchParams } from 'react-router'
+import { Link, Navigate, useLocation, useSearchParams } from 'react-router'
 import { useAbrirEditor } from './editor/navegacao'
 import { finalidadeTermo, politicaLivro, secretariaApi, type ContextoSecretaria, type ModeloDocumento } from '../../api/secretaria'
 import { colunaDetalhe, TabelaSecretaria } from './TabelaSecretaria'
 import { Eye, Pencil, Plus } from 'lucide-react'
 import { Button } from '../../components/ui/button'
 import { useComando } from './formulario'
-import { BibliotecaCampos } from './BibliotecaCampos'
+import { useCanAccessModule } from '../../hooks/use-permissions'
+import { AREAS_INTERFACE, ICONES } from '../../lib/icones'
 import { PaineisSecretaria, type AbaSecretaria } from './PaineisSecretaria'
 
 function registroModelo(v: Pick<ModeloDocumento['versoes'][number], 'finalidade' | 'configuracao'>) {
@@ -30,13 +31,19 @@ export function ModelosContexto({ contexto, contextos = [contexto], gerencia, mo
     if (m.estado === 'EM_EDICAO') abrir('modelos', m.id)
     else iniciar.mutate({ id: m.id, revisao: m.revisao })
   }
-  const contextual = contexto.registro_livro === false
+  const podeAbrirCampos = useCanAccessModule('campos-secretaria') && contexto.registro_livro !== false && !contexto.somente_consulta_documental
+  if (aba === 'campos' && podeAbrirCampos) return <Navigate to={AREAS_INTERFACE.campos.caminho} replace />
   const abas: AbaSecretaria[] = [
     { id: 'lista', nome: 'Modelos cadastrados', conteudo: <section className="space-y-4" aria-label="Biblioteca de modelos de documentos">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div><h2 className="text-lg font-semibold">Modelos cadastrados</h2>
           <p className="text-sm text-muted-foreground">Organize os modelos de documentos, suas finalidades e versões publicadas neste contexto.</p></div>
-        {gerencia && <Button onClick={() => abrir('modelos')}><Plus aria-hidden="true"/>Novo modelo</Button>}
+        <div className="flex flex-wrap gap-2">
+          {podeAbrirCampos && <Button asChild variant="outline"><Link to={AREAS_INTERFACE.campos.caminho}>
+            <ICONES.campos aria-hidden="true" />Biblioteca de Campos
+          </Link></Button>}
+          {gerencia && <Button onClick={() => abrir('modelos')}><Plus aria-hidden="true"/>Novo modelo</Button>}
+        </div>
       </div>
       {iniciar.error && <p role="alert">{iniciar.error.message}</p>}
       {!erro && carregando && <p role="status">Carregando modelos…</p>}
@@ -68,7 +75,6 @@ export function ModelosContexto({ contexto, contextos = [contexto], gerencia, mo
       </TabelaSecretaria>}
     </section> },
     ...(gerencia || contexto.somente_consulta_documental ? [{ id: 'cabecalhos-rodapes', nome: 'Cabeçalhos e rodapés', conteudo: <CabecalhosRodapes key={contexto.id} contexto={contexto} contextos={contextos}/> }] : []),
-    ...(!contextual && !contexto.somente_consulta_documental ? [{ id: 'campos', nome: 'Campos da igreja', conteudo: <BibliotecaCampos/> }] : []),
   ]
   return <PaineisSecretaria titulo="Modelos do contexto" abas={abas} ativa={abas.some(a => a.id === aba) ? aba : 'lista'} selecionar={selecionar}/>
 }

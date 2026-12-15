@@ -1,6 +1,9 @@
 import { useState, useMemo, useEffect } from "react"
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query"
-import { Plus, Trash2, Save, RotateCcw } from "lucide-react"
+import { RotateCcw } from "lucide-react"
+import { CabecalhoArea } from "../../components/shared/Workspace"
+import { ICONES } from "../../lib/icones"
+import { MOTIVACAO_LABELS, ROL_LABELS, TIPO_LABELS } from "../../lib/membresia-labels"
 import { Button } from "../../components/ui/button"
 import { Badge } from "../../components/ui/badge"
 import {
@@ -14,8 +17,15 @@ import { ApiRequestError } from "../../api/client"
 import type { RegraRelacaoEnum } from "../../types/models"
 import { TipoRegra } from "../../types/enums"
 
+const rotulos: Record<string, string> = { ...TIPO_LABELS, ...MOTIVACAO_LABELS, ...ROL_LABELS }
+const colunas: Record<string, string> = {
+  membresia_tipo_evento: "Tipo de evento",
+  membresia_motivacao_evento: "Motivação",
+  membresia_rol: "Rol de membros",
+}
+
 function formatEnumValue(value: string): string {
-  return value
+  return rotulos[value] ?? value
     .replace(/_/g, " ")
     .split(" ")
     .map((w) => w.charAt(0) + w.slice(1).toLowerCase())
@@ -63,6 +73,8 @@ function RuleCard({
     }),
   })
 
+  const classificador = colunas[regra.enum_classificador] ?? "Classificador"
+  const classificado = colunas[regra.enum_classificado] ?? "Classificado"
   const classificadorOptions = enumValues[regra.enum_classificador] ?? []
   const classificadoOptions = enumValues[regra.enum_classificado] ?? []
 
@@ -90,43 +102,38 @@ function RuleCard({
   }
 
   return (
-    <div className="border border-border rounded-panel">
+    <div className="surface overflow-hidden p-0 sm:p-0">
       <div className="p-4 border-b border-border bg-muted/30">
-        <div className="flex items-center justify-between gap-4">
-          <div className="min-w-0">
-            <h3 className="font-semibold">{regra.nome}</h3>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="min-w-0 flex-1 basis-64">
+            <h3 className="text-lg font-semibold">{regra.nome}</h3>
             {regra.descricao && <p className="text-sm text-muted-foreground mt-0.5">{regra.descricao}</p>}
           </div>
           <Badge variant={regra.tipo_regra === TipoRegra.FILTRO ? "secondary" : "outline"}>
-            {regra.tipo_regra}
+            {regra.tipo_regra === TipoRegra.FILTRO ? "Filtro" : "Mapeamento"}
           </Badge>
-        </div>
-        <div className="flex items-center gap-2 mt-2 text-xs text-muted-foreground">
-          <span className="font-mono bg-muted px-1.5 py-0.5 rounded">{regra.enum_classificador}</span>
-          <span>→</span>
-          <span className="font-mono bg-muted px-1.5 py-0.5 rounded">{regra.enum_classificado}</span>
         </div>
       </div>
 
       <div className="p-4">
         <div className="overflow-x-auto">
-          <table className="w-full text-sm">
+          <table className="w-full table-fixed text-sm wrap-anywhere">
             <thead>
               <tr className="border-b border-border">
-                <th className="text-left py-2 font-medium text-muted-foreground">Classificador</th>
-                <th className="text-left py-2 font-medium text-muted-foreground">Classificado</th>
+                <th className="text-left py-2 pr-3 font-medium text-muted-foreground">{classificador}</th>
+                <th className="text-left py-2 font-medium text-muted-foreground">{classificado}</th>
                 {canEdit && <th className="w-10" />}
               </tr>
             </thead>
             <tbody>
               {localValores.map((v, i) => (
                 <tr key={`${v.valor_classificador}-${v.valor_classificado}`} className="border-b border-border/50">
-                  <td className="py-2">{formatEnumValue(v.valor_classificador)}</td>
+                  <td className="py-2 pr-3">{formatEnumValue(v.valor_classificador)}</td>
                   <td className="py-2">{formatEnumValue(v.valor_classificado)}</td>
                   {canEdit && (
                     <td className="py-2">
                       <Button variant="ghost" size="sm" aria-label={`Remover ${formatEnumValue(v.valor_classificado)}`} className="h-7 w-7 p-0 text-destructive hover:text-destructive" onClick={() => handleRemove(i)}>
-                        <Trash2 size={14} />
+                        <ICONES.excluir size={14} />
                       </Button>
                     </td>
                   )}
@@ -145,23 +152,23 @@ function RuleCard({
 
         {canEdit && (
           <div className="mt-4 space-y-3">
-            <div className="flex gap-2 items-end">
-              <div className="flex-1 space-y-1">
-                <label className="text-xs font-medium text-muted-foreground">Classificador</label>
+            <div className="grid items-end gap-3 sm:grid-cols-[1fr_1fr_auto]">
+              <div className="min-w-0 space-y-1">
+                <label className="text-xs font-medium text-muted-foreground">{classificador}</label>
                 <Select value={newClassificador} onValueChange={setNewClassificador}>
-                  <SelectTrigger aria-label="Classificador" className="h-8 text-sm"><SelectValue placeholder="Selecionar..." /></SelectTrigger>
-                  <SelectContent>
+                  <SelectTrigger aria-label={classificador} className="h-8 text-sm"><SelectValue placeholder="Selecionar..." /></SelectTrigger>
+                  <SelectContent className="max-w-[calc(100vw-2rem)]">
                     {classificadorOptions.map((v) => (
                       <SelectItem key={v} value={v}>{formatEnumValue(v)}</SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
               </div>
-              <div className="flex-1 space-y-1">
-                <label className="text-xs font-medium text-muted-foreground">Classificado</label>
+              <div className="min-w-0 space-y-1">
+                <label className="text-xs font-medium text-muted-foreground">{classificado}</label>
                 <Select value={newClassificado} onValueChange={setNewClassificado}>
-                  <SelectTrigger aria-label="Classificado" className="h-8 text-sm"><SelectValue placeholder="Selecionar..." /></SelectTrigger>
-                  <SelectContent>
+                  <SelectTrigger aria-label={classificado} className="h-8 text-sm"><SelectValue placeholder="Selecionar..." /></SelectTrigger>
+                  <SelectContent className="max-w-[calc(100vw-2rem)]">
                     {classificadoOptions.map((v) => (
                       <SelectItem key={v} value={v}>{formatEnumValue(v)}</SelectItem>
                     ))}
@@ -169,7 +176,7 @@ function RuleCard({
                 </Select>
               </div>
               <Button variant="outline" size="sm" className="h-8" onClick={handleAdd} disabled={!newClassificador || !newClassificado}>
-                <Plus size={14} className="mr-1" /> Adicionar
+                <ICONES.criar size={14} className="mr-1" /> Adicionar
               </Button>
             </div>
 
@@ -179,7 +186,7 @@ function RuleCard({
                   <RotateCcw size={14} className="mr-1" /> Descartar
                 </Button>
                 <Button size="sm" onClick={() => saveMut.mutate()} disabled={saveMut.isPending}>
-                  <Save size={14} className="mr-1" /> {saveMut.isPending ? "Salvando..." : "Salvar"}
+                  <ICONES.salvar size={14} className="mr-1" /> {saveMut.isPending ? "Salvando..." : "Salvar"}
                 </Button>
               </div>
             )}
@@ -198,25 +205,22 @@ export function ParametrosRolMembrosPage() {
   const { data: enumValues } = useQuery({
     queryKey: ["regras-relacao-enum", "enums"],
     queryFn: regrasRelacaoEnumApi.getEnums,
+    enabled: canEdit,
   })
 
   const filtros = useMemo(() => regras?.filter((r) => r.tipo_regra === TipoRegra.FILTRO) ?? [], [regras])
   const mapeamentos = useMemo(() => regras?.filter((r) => r.tipo_regra === TipoRegra.MAPEAMENTO) ?? [], [regras])
 
-  if (isLoading) return <div className="py-16 text-center text-muted-foreground">Carregando...</div>
-
   return (
-    <div className="space-y-8">
-      <div>
-        <h2 className="text-xl font-heading font-bold">Parâmetros do Rol de Membros</h2>
-        <p className="text-sm text-muted-foreground">Configure as relações entre enums do módulo de membresia</p>
-      </div>
+    <div className="workspace">
+      <CabecalhoArea area="parametrosMembresia" description="Regras para os eventos e as movimentações do Rol de Membros." />
+      {isLoading && <p role="status">Carregando regras…</p>}
 
       {filtros.length > 0 && (
         <section className="space-y-4">
           <div>
-            <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider">Regras de Filtro</h3>
-            <p className="text-xs text-muted-foreground mt-1">Definem quais valores de um enum estão disponíveis dado o valor de outro</p>
+            <h2 className="text-xl font-semibold">Regras de filtro</h2>
+            <p className="text-sm text-muted-foreground mt-1">Determinam quais opções ficam disponíveis após cada escolha.</p>
           </div>
           <div className="grid gap-4">
             {filtros.map((r) => (
@@ -229,8 +233,8 @@ export function ParametrosRolMembrosPage() {
       {mapeamentos.length > 0 && (
         <section className="space-y-4">
           <div>
-            <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider">Regras de Mapeamento</h3>
-            <p className="text-xs text-muted-foreground mt-1">Definem uma correspondência 1:1 entre valores de dois enums</p>
+            <h2 className="text-xl font-semibold">Regras de mapeamento</h2>
+            <p className="text-sm text-muted-foreground mt-1">Indicam o valor correspondente a cada opção selecionada.</p>
           </div>
           <div className="grid gap-4">
             {mapeamentos.map((r) => (
@@ -240,7 +244,7 @@ export function ParametrosRolMembrosPage() {
         </section>
       )}
 
-      {(!regras || regras.length === 0) && (
+      {!isLoading && (!regras || regras.length === 0) && (
         <div className="py-16 text-center text-muted-foreground">
           Nenhuma regra configurada para o módulo de membresia
         </div>

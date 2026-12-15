@@ -38,3 +38,18 @@ it('mostra o logo em modo de consulta', async () => {
   expect(screen.queryByLabelText('Selecionar imagem')).toBeNull()
   expect(screen.queryByRole('button', { name: 'Salvar logo' })).toBeNull()
 })
+
+it('exibe um aviso no lugar da imagem indisponível e permite cancelar a seleção sem salvar', async () => {
+  abrir(true, '/uploads/church-logos/indisponivel.png')
+  fireEvent.error(await screen.findByRole('img', { name: 'Logo da Igreja Teste' }))
+  expect(screen.queryByRole('img')).toBeNull()
+  expect(screen.getByText('Não foi possível carregar a imagem.')).toBeTruthy()
+  fireEvent.change(screen.getByLabelText('Selecionar imagem'), {
+    target: { files: [new File(['imagem'], 'nova.png', { type: 'image/png' })] },
+  })
+  expect(screen.getByText('nova.png')).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: 'Cancelar seleção' }))
+  expect(screen.queryByText('nova.png')).toBeNull()
+  expect(screen.getByText('Não foi possível carregar a imagem.')).toBeTruthy()
+  expect(igrejaApi.uploadLogo).not.toHaveBeenCalled()
+})

@@ -1,4 +1,5 @@
 import { AREAS_INTERFACE, type AreaInterface } from '../../lib/icones'
+import { cadastrosVisiveis } from '../../lib/cadastros'
 import { useNavegacao } from '../../hooks/use-navegacao'
 import { LogOut } from "lucide-react"
 import { useQuery } from "@tanstack/react-query"
@@ -43,14 +44,14 @@ const navEntries: NavEntry[] = [
   areaNav('relatoriosFinanceiros', ['balanco-mensal']),
 
   { kind: "group", label: "Cadastros" },
-  areaNav('receitas', ["cat-receita"]),
-  areaNav('despesas', ["cat-despesa"]),
+  areaNav('cadastrosFinanceiro'),
+  areaNav('cadastrosSecretaria'),
   areaNav('acoes', ["acoes"]),
 
   { kind: "group", label: "Administração" },
   areaNav('usuarios', ["usuarios", "solicitacoes-acesso"]),
   areaNav('perfisAcesso', ["perfis-atuacao"]),
-  areaNav('configuracoes', ["igreja", "logs", "profissoes", "regras-relacao-enum", "autorizacoes-financeiras"]),
+  areaNav('configuracoes', ["igreja", "logs", "autorizacoes-financeiras"]),
 ]
 
 function filterNav(entries: NavEntry[], podeVer: (modulo: Module) => boolean): NavEntry[] {
@@ -101,6 +102,8 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
     '/orgaos': governanca && orgaos && podeVer('orgaos'),
     '/acervo/deliberacoes': secretaria && podeVer('consulta-deliberacoes'),
     '/acervo': secretaria && podeVer('secretaria'),
+    [AREAS_INTERFACE.cadastrosFinanceiro.caminho]: cadastrosVisiveis('cadastrosFinanceiro', navegacao.data?.permissoes, secretaria).length > 0,
+    [AREAS_INTERFACE.cadastrosSecretaria.caminho]: cadastrosVisiveis('cadastrosSecretaria', navegacao.data?.permissoes, secretaria).length > 0,
   }
   const visibleEntries = filterNav(navEntries.filter(entry => entry.kind === 'group' || liberados[entry.path] !== false), podeVer)
 

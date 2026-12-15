@@ -132,69 +132,79 @@ function DetalhePerfil({ perfil, administrar, editar }: { perfil: PerfilAtuacao;
         </ul>
       </details>
     </div>
-    <PaginaInicialPerfil perfil={perfil} administrar={administrar}/>
-    {q.isPending && <p role="status">Consultando contas e concessões…</p>}
-    {q.isError && <p role="alert">{mensagem(q.error, 'Não foi possível consultar as concessões.')}</p>}
-    {q.data && <div className="grid gap-4 border-t pt-4 lg:grid-cols-2">
-      <section className="min-w-0 space-y-3">
-        <h3 className="font-semibold">Atribuir perfil</h3>
-        {conceder.isSuccess && <p role="status" className="text-sm">Perfil atribuído.</p>}
-        {erro && <p className="text-sm text-destructive" role="alert">{mensagem(erro, 'Não foi possível registrar a concessão.')}</p>}
-        {q.data.contas.length ? <form className="space-y-4" onSubmit={e => {
-          e.preventDefault()
-          if (previa && !pendente) conceder.mutate(previa.previa)
-        }}>
-          <div className="flex flex-wrap items-end gap-3">
-            <label className="block min-w-0 flex-1 basis-64 space-y-1 text-sm font-medium">
-              <span>Conta de atuação elegível</span>
-              <select className="h-10 w-full rounded-md border border-input bg-card px-3" value={conta ? usuario : ''} disabled={pendente} onChange={e => {
-                selecionar(e.target.value)
-                revisar.reset()
+    <div className="@container space-y-4">
+      <div className="grid gap-4 @min-[46rem]:grid-cols-2">
+        <section className="min-w-0 space-y-3 rounded-xl border p-4">
+          <h3 className="font-semibold">Atribuir perfil</h3>
+          {q.isPending && <p role="status">Consultando contas e concessões…</p>}
+          {q.isError && <p role="alert">{mensagem(q.error, 'Não foi possível consultar as concessões.')}</p>}
+          {conceder.isSuccess && <p role="status" className="text-sm">Perfil atribuído.</p>}
+          {erro && <p className="text-sm text-destructive" role="alert">{mensagem(erro, 'Não foi possível registrar a concessão.')}</p>}
+          {q.data && (q.data.contas.length ? <form className="space-y-4" onSubmit={e => {
+            e.preventDefault()
+            if (previa && !pendente) conceder.mutate(previa.previa)
+          }}>
+            <div className="flex flex-wrap items-end gap-3">
+              <label className="block min-w-0 flex-1 basis-64 space-y-1 text-sm font-medium">
+                <span>Conta de atuação elegível</span>
+                <select className="h-10 w-full rounded-md border border-input bg-card px-3" value={conta ? usuario : ''} disabled={pendente} onChange={e => {
+                  selecionar(e.target.value)
+                  revisar.reset()
+                  conceder.reset()
+                }}>
+                  <option value="">Selecione uma conta</option>
+                  {q.data.contas.map(c => <option key={c.id} value={c.id}>{c.nome_usuario} · {c.email_login}</option>)}
+                </select>
+              </label>
+              <Button type="button" variant="outline" disabled={!conta || pendente} onClick={() => {
                 conceder.reset()
-              }}>
-                <option value="">Selecione uma conta</option>
-                {q.data.contas.map(c => <option key={c.id} value={c.id}>{c.nome_usuario} · {c.email_login}</option>)}
-              </select>
-            </label>
-            <Button type="button" variant="outline" disabled={!conta || pendente} onClick={() => {
-              conceder.reset()
-              revisar.mutate(usuario)
-            }}>{revisar.isPending ? 'Consultando…' : 'Gerar prévia'}</Button>
-          </div>
-          {previa && <div className="space-y-3">
-            {previa.requisito && <p className="text-sm font-medium">{previa.requisito}</p>}
-            <p className="text-sm text-muted-foreground">
-              {previa.fim ? `Em vigor até ${dataHora(previa.fim)}, enquanto houver exercício do mandato ou cargo.` : 'Em vigor enquanto houver exercício do mandato ou cargo.'}
-            </p>
-            <ul className="divide-y rounded-lg border">
-              {previa.itens.map(a => <li key={a.acao} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-sm">
-                <span>{a.rotulo}</span>
-                <Badge variant={a.sobreposta ? 'outline' : 'success'}>{a.sobreposta ? 'Há atribuição no período' : 'A conceder'}</Badge>
-              </li>)}
-            </ul>
-            {previa.itens.every(a => a.sobreposta) && <p className="text-sm text-muted-foreground">
-              A conta já tem atribuições para todos os serviços no período. A confirmação vincula o perfil e preserva essas atribuições.
-            </p>}
-            <Button disabled={pendente}>{conceder.isPending ? 'Atribuindo…' : 'Confirmar concessão'}</Button>
-          </div>}
-        </form> : <p className="text-sm text-muted-foreground">Nenhuma conta de atuação atende aos requisitos deste perfil.</p>}
-      </section>
-      <section className="min-w-0 space-y-3">
+                revisar.mutate(usuario)
+              }}>{revisar.isPending ? 'Consultando…' : 'Gerar prévia'}</Button>
+            </div>
+            {previa && <div className="space-y-3">
+              {previa.requisito && <p className="text-sm font-medium">{previa.requisito}</p>}
+              <p className="text-sm text-muted-foreground">
+                {previa.fim ? `Em vigor até ${dataHora(previa.fim)}, enquanto houver exercício do mandato ou cargo.` : 'Em vigor enquanto houver exercício do mandato ou cargo.'}
+              </p>
+              <ul className="divide-y rounded-lg border">
+                {previa.itens.map(a => <li key={a.acao} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-sm">
+                  <span>{a.rotulo}</span>
+                  <Badge variant={a.sobreposta ? 'outline' : 'success'}>{a.sobreposta ? 'Há atribuição no período' : 'A conceder'}</Badge>
+                </li>)}
+              </ul>
+              {previa.itens.every(a => a.sobreposta) && <p className="text-sm text-muted-foreground">
+                A conta já tem atribuições para todos os serviços no período. A confirmação vincula o perfil e preserva essas atribuições.
+              </p>}
+              <Button disabled={pendente}>{conceder.isPending ? 'Atribuindo…' : 'Confirmar concessão'}</Button>
+            </div>}
+          </form> : <p className="text-sm text-muted-foreground">Nenhuma conta de atuação atende aos requisitos deste perfil.</p>)}
+        </section>
+        <PaginaInicialPerfil perfil={perfil} administrar={administrar}/>
+      </div>
+      {q.data && <section className="min-w-0 space-y-3 border-t pt-4">
         <h3 className="font-semibold">Concessões do perfil</h3>
-        {q.data.concessoes.length ? <ul className="divide-y rounded-lg border">
-          {q.data.concessoes.map(c => <li key={c.id} className="flex flex-wrap items-center justify-between gap-3 p-3 text-sm">
-            <div className="min-w-0 break-words">
-              <p className="font-medium">{c.nome_usuario}</p>
-              <p className="text-muted-foreground">{c.email_login} · desde {dataHora(c.inicio)}</p>
-            </div>
-            <div className="flex flex-wrap items-center gap-2">
-              <Badge variant={c.vigente ? 'success' : 'outline'}>{c.vigente ? 'Vigente' : 'Sem vigência'}</Badge>
-              <Button variant="outline" size="sm" aria-label={'Revogar concessão de ' + c.nome_usuario} onClick={() => definirRevogacao(c)}>Revogar</Button>
-            </div>
-          </li>)}
-        </ul> : <p className="text-sm text-muted-foreground">Nenhuma concessão registrada.</p>}
-      </section>
-    </div>}
+        {q.data.concessoes.length ? <div className="rounded-lg border [--colunas-concessoes:minmax(0,1fr)_minmax(0,1.4fr)_9rem_7rem_5.5rem]">
+          <div aria-hidden="true" className="hidden items-center gap-x-4 rounded-t-lg border-b bg-muted/40 px-4 py-2.5 text-sm font-medium text-muted-foreground @min-[44rem]:grid @min-[44rem]:grid-cols-[var(--colunas-concessoes)]">
+            <span>Conta</span>
+            <span>E-mail</span>
+            <span>Concedida em</span>
+            <span>Situação</span>
+            <span className="text-right">Ação</span>
+          </div>
+          <ul className="divide-y">
+            {q.data.concessoes.map(c => <li key={c.id} className="flex flex-wrap items-center gap-x-4 gap-y-1.5 px-4 py-3 text-sm @min-[44rem]:grid @min-[44rem]:grid-cols-[var(--colunas-concessoes)]">
+              <span className="w-full min-w-0 font-medium [overflow-wrap:anywhere] @min-[44rem]:w-auto">{c.nome_usuario}</span>
+              <span className="w-full min-w-0 text-muted-foreground [overflow-wrap:anywhere] @min-[44rem]:w-auto">{c.email_login}</span>
+              <time className="w-full text-muted-foreground tabular-nums @min-[44rem]:w-auto" dateTime={c.inicio}>
+                <span className="@min-[44rem]:sr-only">Desde </span>{dataHora(c.inicio)}
+              </time>
+              <Badge className="justify-self-start whitespace-nowrap" variant={c.vigente ? 'success' : 'outline'}>{c.vigente ? 'Vigente' : 'Sem vigência'}</Badge>
+              <Button className="ml-auto" variant="outline" size="sm" aria-label={'Revogar concessão de ' + c.nome_usuario} onClick={() => definirRevogacao(c)}>Revogar</Button>
+            </li>)}
+          </ul>
+        </div> : <p className="text-sm text-muted-foreground">Nenhuma concessão registrada.</p>}
+      </section>}
+    </div>
     {revogar && <RevogarPerfil concessao={revogar} fechar={() => definirRevogacao(null)}/>}
   </section>
 }

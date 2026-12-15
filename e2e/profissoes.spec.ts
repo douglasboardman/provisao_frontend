@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 
-test('secretário edita o catálogo em Configurações e seleciona ou remove a profissão de uma pessoa', async ({ page }) => {
+test('secretário edita o catálogo nos cadastros da Secretaria e seleciona ou remove a profissão de uma pessoa', async ({ page }) => {
   const headers = {
     'Access-Control-Allow-Origin': 'http://127.0.0.1:4179',
     'Access-Control-Allow-Credentials': 'true',
@@ -16,9 +16,9 @@ test('secretário edita o catálogo em Configurações e seleciona ou remove a p
     const metodo = route.request().method()
     if (metodo === 'OPTIONS') return route.fulfill({ status: 204, headers })
     const path = new URL(route.request().url()).pathname
-    if (path === '/autorizacao/navegacao') return route.fulfill({ headers, json: { permissoes: {} } })
+    if (path === '/autorizacao/navegacao') return route.fulfill({ headers, json: { permissoes: { profissoes: ['view', 'create', 'edit'], pessoas: ['view', 'create', 'edit'] } } })
     if (path === '/auth/profile') return route.fulfill({
-      headers, json: { sub: 'u', igreja_id: 'i', perfil: 'SECRETARIO', username: 'Pessoa Teste', login: 'teste@example.invalid' },
+      headers, json: { sub: 'u', igreja_id: 'i', perfil: 'COMUM', username: 'Pessoa Teste', login: 'teste@example.invalid' },
     })
     if (path === '/igrejas/me') return route.fulfill({ headers, json: { id: 'i', nome: 'Igreja Teste' } })
     if (path === '/profissoes' && metodo === 'POST') {
@@ -44,8 +44,8 @@ test('secretário edita o catálogo em Configurações e seleciona ou remove a p
     return route.fulfill({ headers, json: [] })
   })
 
-  await page.goto('/configuracoes')
-  await page.getByRole('tab', { name: 'Profissões', exact: true }).click()
+  await page.goto('/cadastros/secretaria')
+  await page.getByRole('link', { name: 'Profissões', exact: true }).click()
   await expect(page.getByRole('cell', { name: 'Do lar', exact: true })).toBeVisible()
   await page.getByRole('button', { name: 'Nova profissão' }).click()
   await page.getByLabel('Nome da profissão').fill('Técnica de som')

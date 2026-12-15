@@ -106,9 +106,11 @@
 .workspace :where(section.rounded.border, form.rounded.border, aside.rounded.border) {
   @apply rounded-panel;
 }
+@layer utilities {
+  .workspace-hero > button { @apply border-transparent bg-lime text-[#28310a] hover:bg-[#d5e563] focus-visible:ring-white; }
+}
 @layer components {
   .workspace :where(section.rounded.border,form.rounded.border,aside.rounded.border) { @apply bg-card; }
-  .workspace-hero > button { @apply border-transparent bg-lime text-[#28310a] hover:bg-[#d5e563]; }
   .workspace > .max-w-xs:has(input[type=date]) { @apply flex max-w-full flex-wrap items-center gap-3 space-y-0 text-sm; }
   .workspace > .max-w-xs input[type=date] { @apply w-auto bg-card; }
   .workspace .flex.gap-2:has(> button) { flex-wrap: wrap; }

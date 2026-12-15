@@ -17,9 +17,9 @@ test('secretário acrescenta e salva um valor nos parâmetros de membresia', asy
     const metodo = route.request().method()
     if (metodo === 'OPTIONS') return route.fulfill({ status: 204, headers })
     const path = new URL(route.request().url()).pathname
-    if (path === '/autorizacao/navegacao') return route.fulfill({ headers, json: { permissoes: {} } })
+    if (path === '/autorizacao/navegacao') return route.fulfill({ headers, json: { permissoes: { 'regras-relacao-enum': ['view', 'edit'] } } })
     if (path === '/auth/profile') return route.fulfill({
-      headers, json: { sub: 'u', igreja_id: 'i', perfil: 'SECRETARIO', username: 'Secretário Teste', login: 'teste@example.invalid' },
+      headers, json: { sub: 'u', igreja_id: 'i', perfil: 'COMUM', username: 'Secretário Teste', login: 'teste@example.invalid' },
     })
     if (path === '/igrejas/me') return route.fulfill({ headers, json: { id: 'i', nome: 'Igreja Teste' } })
     if (path === '/regras-relacao-enum/enums') return route.fulfill({
@@ -34,18 +34,18 @@ test('secretário acrescenta e salva um valor nos parâmetros de membresia', asy
     }
     return route.fulfill({ headers, json: [] })
   })
-  await page.goto('/configuracoes')
-  await page.getByRole('tab', { name: 'Parâmetros Membresia' }).click()
-  await page.getByRole('combobox', { name: 'Classificador', exact: true }).click()
-  await page.getByRole('option', { name: 'Admissao' }).click()
-  await page.getByRole('combobox', { name: 'Classificado', exact: true }).click()
-  await page.getByRole('option', { name: 'Nao Comungantes' }).click()
+  await page.goto('/cadastros/secretaria')
+  await page.getByRole('link', { name: 'Parâmetros Membresia' }).click()
+  await page.getByRole('combobox', { name: 'Tipo de evento', exact: true }).click()
+  await page.getByRole('option', { name: 'Admissão' }).click()
+  await page.getByRole('combobox', { name: 'Rol de membros', exact: true }).click()
+  await page.getByRole('option', { name: 'Não Comungantes' }).click()
   await page.getByRole('button', { name: 'Adicionar' }).click()
   await page.getByRole('button', { name: 'Salvar', exact: true }).click()
   await expect.poll(() => dadosSalvos).toEqual({ valores: [
     { valor_classificador: 'ADMISSAO', valor_classificado: 'COMUNGANTES' },
     { valor_classificador: 'ADMISSAO', valor_classificado: 'NAO_COMUNGANTES' },
   ] })
-  await expect(page.getByRole('cell', { name: 'Nao Comungantes', exact: true })).toBeVisible()
+  await expect(page.getByRole('cell', { name: 'Não Comungantes', exact: true })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Salvar', exact: true })).toHaveCount(0)
 })

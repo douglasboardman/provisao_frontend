@@ -1,3 +1,6 @@
+import { CabecalhoPainel } from '../../components/shared/Workspace'
+import { ErrorState } from '../../components/shared/ErrorState'
+import { useAuthStore } from '../../stores/auth'
 import { ICONES } from '../../lib/icones'
 import { useState } from "react"
 import { useQuery } from "@tanstack/react-query"
@@ -15,7 +18,7 @@ const ACAO_LABELS: Record<LogAcao, string> = {
   [LogAcao.ATUALIZACAO]: "Atualização",
   [LogAcao.EXCLUSAO]: "Exclusão",
   [LogAcao.LOGIN_SUCESSO]: "Login",
-  [LogAcao.LOGIN_FALHA]: "Login Falhou",
+  [LogAcao.LOGIN_FALHA]: "Falha no login",
 }
 
 const ACAO_VARIANTS: Record<LogAcao, "success" | "secondary" | "destructive" | "warning" | "outline"> = {
@@ -30,8 +33,9 @@ const ACAO_VARIANTS: Record<LogAcao, "success" | "secondary" | "destructive" | "
 export function LogsPage() {
   const [page, setPage] = useState(1)
 
-  const { data: response, isLoading } = useQuery({
-    queryKey: ["logs", page],
+  const user = useAuthStore(s => s.user)
+  const { data: response, isLoading, error, refetch } = useQuery({
+    queryKey: ["logs", user?.igreja_id, user?.sub, page],
     queryFn: () => logsApi.list(page),
   })
 
@@ -41,8 +45,8 @@ export function LogsPage() {
   const columns: Column<LogAtividade>[] = [
     {
       key: "created_at",
-      header: "Data/Hora",
-      render: (item) => <span className="text-sm font-mono">{new Date(item.created_at).toLocaleString("pt-BR")}</span>,
+      header: "Data e hora",
+      render: (item) => <span className="tabular-nums">{new Date(item.created_at).toLocaleString("pt-BR")}</span>,
     },
     {
       key: "acao",
@@ -55,19 +59,17 @@ export function LogsPage() {
   ]
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h2 className="text-xl font-heading font-bold">Logs de Atividade</h2>
-        <p className="text-sm text-muted-foreground">Histórico de ações realizadas no sistema</p>
-      </div>
-
+    <section className="surface space-y-4">
+      <CabecalhoPainel icone={ICONES.logs} titulo="Logs de atividade" />
       {isLoading ? (
-        <div className="py-16 text-center text-muted-foreground">Carregando...</div>
+        <p role="status">Carregando atividades…</p>
+      ) : error ? (
+        <ErrorState error={error} onRetry={() => void refetch()} />
       ) : !logs.length ? (
         <EmptyState icon={ICONES.logs} title="Nenhum log" description="Nenhuma atividade registrada" />
       ) : (
         <>
-          <DataTable data={logs} columns={columns} keyExtractor={(item) => item.id} />
+          <DataTable registrosNoCelular data={logs} columns={columns} keyExtractor={(item) => item.id} />
           {meta && meta.total_pages > 1 && (
             <div className="flex items-center justify-center gap-2 pt-4">
               <Button variant="outline" size="sm" disabled={meta.page <= 1} onClick={() => setPage((p) => p - 1)}>
@@ -83,6 +85,6 @@ export function LogsPage() {
           )}
         </>
       )}
-    </div>
+    </section>
   )
 }

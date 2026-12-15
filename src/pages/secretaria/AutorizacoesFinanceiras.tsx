@@ -1,5 +1,7 @@
 import { Painel, SecaoPainel } from '../../components/shared/Painel'
-import { Scale, type LucideIcon } from 'lucide-react'
+import type { LucideIcon } from 'lucide-react'
+import { ICONES } from '../../lib/icones'
+import { Badge } from '../../components/ui/badge'
 import { CabecalhoPainel } from '../../components/shared/Workspace'
 import { useRecurso } from '../../lib/recursos'
 import { useState, useRef, type FormEvent, type ReactNode } from 'react'
@@ -40,7 +42,7 @@ export function DadosFinanceiros({ nome, icone, children, ...dados }: DadosAutor
   if (!secretariaHabilitada || !perfil || !canView) return children
   return <Abas titulo={`Seções de ${nome.toLocaleLowerCase('pt-BR')}`} ativa={aba} selecionar={selecionar} abas={[
     { id: 'cadastros', nome, icone, manter: true, conteudo: children },
-    { id: 'autorizacoes', nome: 'Autorizações documentadas', icone: Scale, conteudo: <AutorizacoesFinanceiras {...dados} /> },
+    { id: 'autorizacoes', nome: 'Autorizações documentadas', icone: ICONES.balancoMensal, conteudo: <AutorizacoesFinanceiras {...dados} /> },
   ]} />
 }
 
@@ -86,46 +88,49 @@ function ListaAutorizacoes({ identidade, projetos, contas, selecao }: {
   return <div className="space-y-4">
     {(projetos.length > 0 || contas.length > 0) && <section aria-label="Filtros de autorizações" className="surface">
       <label className="grid max-w-md gap-1.5 text-sm font-medium">Filtrar por projeto ou conta
-        <select className="h-10 rounded-lg border border-input bg-card px-3" value={filtro} onChange={e => { setFiltro(e.target.value); setPagina(0) }}>
+        <select className="h-10 w-full min-w-0 rounded-xl border border-input bg-card px-3 font-normal" value={filtro} onChange={e => { setFiltro(e.target.value); setPagina(0) }}>
           <option value="">Todas as autorizações</option>{opcoes}
         </select>
       </label>
     </section>}
     <section className="surface"><Painel>
-      <CabecalhoPainel icone={Scale} titulo="Autorizações financeiras documentadas">
-        {consulta.data?.pode_criar && <Button type="button" variant="outline" onClick={() => { setPreparar(true); setNovo(''); setAlvo(filtro); cadastro.reset(); idempotencia.current = null }}>
-          Registrar decisão financeira
+      <CabecalhoPainel icone={ICONES.balancoMensal} titulo="Autorizações financeiras documentadas">
+        {consulta.data?.pode_criar && <Button className="h-auto min-h-10 whitespace-normal" type="button" variant="outline" onClick={() => { setPreparar(true); setNovo(''); setAlvo(filtro); cadastro.reset(); idempotencia.current = null }}>
+          <ICONES.criar aria-hidden="true" />Registrar decisão financeira
         </Button>}
       </CabecalhoPainel>
-      {preparar && consulta.data?.pode_criar && <SecaoPainel titulo="Registrar decisão financeira" voltar={() => setPreparar(false)} ocupado={cadastro.isPending}><form className="space-y-3" onSubmit={registrar}>
-        <label className="block">Tipo de decisão <select className="block rounded border bg-background p-2" value={tipo} onChange={e => { setTipo(e.target.value as keyof typeof tiposFinanceiros); setAlvo('') }}>
+      {preparar && consulta.data?.pode_criar && <SecaoPainel titulo="Registrar decisão financeira" voltar={() => setPreparar(false)} ocupado={cadastro.isPending}><form className="grid gap-4 text-sm font-medium sm:grid-cols-2" onSubmit={registrar}>
+        <label className="grid gap-2">Tipo de decisão <select className="h-10 min-w-0 w-full rounded-xl border border-input bg-card px-3 font-normal" value={tipo} onChange={e => { setTipo(e.target.value as keyof typeof tiposFinanceiros); setAlvo('') }}>
           {Object.entries(tiposFinanceiros).filter(([id]) =>
             (selecao !== 'contas' || !['APROVACAO_PROJETO', 'ENCERRAMENTO_PROJETO'].includes(id)) &&
             (selecao !== 'projetos' || id !== 'CONTA_SIGNATARIOS')).map(([id, nome]) => <option key={id} value={id}>{nome}</option>)}
         </select></label>
-        <label className="block">Projeto ou conta <select className="block rounded border bg-background p-2" value={alvo} onChange={e => setAlvo(e.target.value)} required={exigeProjeto || exigeConta}>
+        <label className="grid gap-2">Projeto ou conta <select className="h-10 min-w-0 w-full rounded-xl border border-input bg-card px-3 font-normal" value={alvo} onChange={e => setAlvo(e.target.value)} required={exigeProjeto || exigeConta}>
           <option value="">{exigeProjeto || exigeConta ? 'Selecione' : 'Sem projeto ou conta'}</option>
           {!exigeConta && selecao !== 'contas' && projetos.map(p => <option key={p.id} value={`p:${p.id}`}>{p.nome}</option>)}
           {!exigeProjeto && selecao !== 'projetos' && contas.map(c => <option key={c.id} value={`c:${c.id}`}>{c.descricao}</option>)}
         </select></label>
-        <label className="block">Assunto<Input name="assunto" maxLength={255} required /></label>
-        <label className="block">Data da decisão<Input name="data_decisao" type="date" required /></label>
-        <label className="block">Autoridade que decidiu<Input name="autoridade" maxLength={255} required /></label>
-        <label className="block">Evidência da decisão<Textarea name="evidencia" maxLength={1000} required /></label>
-        <label className="block"><input name="decisao_ocorreu" type="checkbox" required /> Confirmo que a decisão já ocorreu.</label>
-        <Button type="submit" disabled={cadastro.isPending || ((exigeConta || exigeProjeto) && !alvo)}>Registrar decisão</Button>
+        <label className="grid gap-2">Assunto<Input name="assunto" maxLength={255} required /></label>
+        <label className="grid gap-2">Data da decisão<Input name="data_decisao" type="date" required /></label>
+        <label className="grid gap-2 sm:col-span-2">Autoridade que decidiu<Input name="autoridade" maxLength={255} required /></label>
+        <label className="grid gap-2 sm:col-span-2">Evidência da decisão<Textarea name="evidencia" maxLength={1000} required /></label>
+        <label className="flex items-center gap-2"><input className="size-4 shrink-0 accent-purple" name="decisao_ocorreu" type="checkbox" required /> Confirmo que a decisão já ocorreu.</label>
+        <Button className="sm:justify-self-end" type="submit" disabled={cadastro.isPending || ((exigeConta || exigeProjeto) && !alvo)}>Registrar decisão</Button>
       </form>
       {cadastro.isError && <p role="alert">{cadastro.error instanceof ApiRequestError ? cadastro.error.message : 'Não foi possível registrar a decisão.'}</p>}
       </SecaoPainel>}
       {novo && <div><p role="status">Decisão registrada. Informe a referência quando disponível.</p><ReferenciaAta alvo={{ grupo: 'FINANCEIRO', alvo_id: novo, etapa: 'ATO' }} identidade={identidade} /></div>}
-      {consulta.isPending && <p>Consultando autorizações…</p>}
+      {consulta.isPending && <p role="status">Consultando autorizações…</p>}
       {consulta.isError && <p role="alert">Não foi possível consultar as autorizações.</p>}
-      {consulta.data?.itens.length === 0 && <p>Nenhuma autorização nesta página.</p>}
-      {consulta.data?.itens.filter(r => r.id !== novo).map(r => <article key={r.id} className="space-y-1 rounded border p-3">
-        <p className="font-medium">{r.assunto}</p>
-        <p>{tiposFinanceiros[r.tipo]} · {formatarDataCivil(r.data_decisao)} · {r.autoridade}</p>
+      {consulta.data?.itens.length === 0 && <p className="text-sm text-muted-foreground">Nenhuma autorização nesta página.</p>}
+      {consulta.data?.itens.filter(r => r.id !== novo).map(r => <article key={r.id} className="space-y-2 rounded-xl border bg-background p-4 text-sm wrap-anywhere">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h3 className="text-base font-semibold">{r.assunto}</h3>
+          <Badge variant="secondary">{situacoesAta[r.situacao]}</Badge>
+        </div>
+        <p className="text-muted-foreground">{tiposFinanceiros[r.tipo]} · {formatarDataCivil(r.data_decisao)} · {r.autoridade}</p>
         {(r.projeto || r.conta) && <p>{r.projeto ?? r.conta}</p>}
-        <p>{r.evidencia}</p><p>{situacoesAta[r.situacao]}</p>
+        <p>{r.evidencia}</p>
         <ReferenciaAta alvo={{ grupo: 'FINANCEIRO', alvo_id: r.id, etapa: 'ATO' }} identidade={identidade} />
       </article>)}
       <PaginacaoAta pagina={pagina} mudar={setPagina} proxima={consulta.data?.tem_proxima} />

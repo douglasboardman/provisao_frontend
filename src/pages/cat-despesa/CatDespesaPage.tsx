@@ -5,16 +5,15 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query"
 import { useForm } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { z } from "zod"
-import { Plus, Pencil, Trash2, ChevronRight } from "lucide-react"
+import { PaineisFinanceiros } from "../cadastros/PaineisFinanceiros"
 import { Button } from "../../components/ui/button"
 import { Input } from "../../components/ui/input"
 import { Label } from "../../components/ui/label"
 import { ColorPicker } from "../../components/ui/color-picker"
 import { Checkbox } from "../../components/ui/checkbox"
-import { Badge } from "../../components/ui/badge"
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "../../components/ui/dialog"
 import { DeleteDialog } from "../../components/shared/DeleteDialog"
-import { EmptyState } from "../../components/shared/EmptyState"
+import { useAuthStore } from "../../stores/auth"
 import { usePermissions } from "../../hooks/use-permissions"
 import { toast } from "../../components/ui/use-toast"
 import { catDespesaApi } from "../../api/cat-despesa"
@@ -50,15 +49,17 @@ export function CatDespesaPage() {
 
   const permCat = usePermissions("cat-despesa")
   const permTipo = usePermissions("despesas")
+  const identidade = useAuthStore(s => `${s.user?.igreja_id}:${s.user?.sub}`)
   const queryClient = useQueryClient()
 
   const { data: categorias = [], isLoading: loadingCats } = useQuery({
-    queryKey: ["cat-despesa"],
+    queryKey: ["cat-despesa", identidade],
     queryFn: catDespesaApi.list,
   })
   const { data: allTipos = [], isLoading: loadingTipos } = useQuery({
-    queryKey: ["despesas"],
+    queryKey: ["despesas", identidade],
     queryFn: despesasApi.list,
+    enabled: permTipo.canView,
   })
 
   const tiposDaCategoria = selectedCat ? allTipos.filter((t) => t.cat_despesa_id === selectedCat.id) : []
@@ -129,132 +130,20 @@ export function CatDespesaPage() {
 
   return (
     <div className="workspace">
-      <CabecalhoArea area="despesas" title="Categorias de Despesa" description="Gerencie as categorias e suas despesas" />
-
-      <div className="grid grid-cols-1 lg:grid-cols-[minmax(240px,340px)_minmax(0,1fr)] gap-6" style={{ minHeight: "520px" }}>
-        {/* Painel esquerdo: categorias */}
-        <div className="flex flex-col border border-border rounded-2xl overflow-hidden">
-          <div className="flex items-center justify-between px-4 py-3 border-b border-border bg-muted/30">
-            <span className="text-sm font-semibold text-foreground">Categorias</span>
-            {permCat.canCreate && (
-              <Button size="sm" onClick={openCreateCat}>
-                <Plus size={14} className="mr-1" />Nova Categoria
-              </Button>
-            )}
-          </div>
-
-          {loadingCats ? (
-            <div className="flex-1 flex items-center justify-center text-sm text-muted-foreground">Carregando...</div>
-          ) : !categorias.length ? (
-            <div className="flex-1 flex items-center justify-center p-4">
-              <EmptyState icon={ICONES.categorias} title="Nenhuma categoria" description="Crie a primeira categoria de despesa" />
-            </div>
-          ) : (
-            <ul className="flex-1 overflow-y-auto divide-y divide-border">
-              {categorias.map((cat) => (
-                <li
-                  key={cat.id}
-                  onClick={() => setSelectedCat(cat)}
-                  className={`group flex items-center gap-3 px-4 py-3 cursor-pointer transition-colors hover:bg-muted/40 ${
-                    selectedCat?.id === cat.id ? "bg-purple-light/15 border-l-2 border-purple" : "border-l-2 border-transparent"
-                  }`}
-                >
-                  <div
-                    className="w-3 h-3 rounded-full flex-shrink-0 border border-border"
-                    style={{ backgroundColor: cat.cor_hex ?? "hsl(var(--muted-foreground))" }}
-                  />
-                  <span className="flex-1 text-sm font-medium truncate">{cat.nome}</span>
-                  <Badge variant="secondary" className="text-xs tabular-nums">{cat._count?.despesas ?? 0}</Badge>
-                  {(permCat.canEdit || permCat.canDelete) && (
-                    <div
-                      className="flex gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity"
-                      onClick={(e) => e.stopPropagation()}
-                    >
-                      {permCat.canEdit && (
-                        <button className="p-1 rounded hover:bg-muted" onClick={() => openEditCat(cat)}>
-                          <Pencil size={13} />
-                        </button>
-                      )}
-                      {permCat.canDelete && (
-                        <button className="p-1 rounded hover:bg-muted text-destructive" onClick={() => setDeleteCatTarget(cat)}>
-                          <Trash2 size={13} />
-                        </button>
-                      )}
-                    </div>
-                  )}
-                  <ChevronRight
-                    size={14}
-                    className={`flex-shrink-0 text-muted-foreground transition-opacity ${selectedCat?.id === cat.id ? "opacity-100" : "opacity-20"}`}
-                  />
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
-
-        {/* Painel direito: tipos da categoria selecionada */}
-        <div className="flex flex-col border border-border rounded-2xl overflow-hidden">
-          {!selectedCat ? (
-            <div className="flex-1 flex items-center justify-center text-sm text-muted-foreground">
-              Selecione uma categoria para ver as despesas
-            </div>
-          ) : (
-            <>
-              <div className="flex items-center justify-between px-4 py-3 border-b border-border bg-muted/30">
-                <div className="flex items-center gap-2">
-                  {selectedCat.cor_hex && (
-                    <div className="w-3 h-3 rounded-full flex-shrink-0" style={{ backgroundColor: selectedCat.cor_hex }} />
-                  )}
-                  <span className="text-sm font-semibold text-foreground">{selectedCat.nome}</span>
-                </div>
-                {permTipo.canCreate && (
-                  <Button size="sm" onClick={openCreateTipo}>
-                    <Plus size={14} className="mr-1" />Nova Despesa
-                  </Button>
-                )}
-              </div>
-
-              {loadingTipos ? (
-                <div className="flex-1 flex items-center justify-center text-sm text-muted-foreground">Carregando...</div>
-              ) : !tiposDaCategoria.length ? (
-                <div className="flex-1 flex items-center justify-center p-4">
-                  <EmptyState icon={ICONES.despesas} title="Nenhuma despesa" description={`Nenhuma despesa em "${selectedCat.nome}"`} />
-                </div>
-              ) : (
-                <ul className="flex-1 overflow-y-auto divide-y divide-border">
-                  {tiposDaCategoria.map((tipo) => (
-                    <li key={tipo.id} className="flex items-center gap-3 px-4 py-3 hover:bg-muted/40 transition-colors">
-                      <span className="flex-1 text-sm font-medium">{tipo.nome}</span>
-                      <div className="flex gap-1 flex-wrap">
-                        {tipo.requer_pessoa && <Badge variant="secondary" className="text-xs">Pessoa</Badge>}
-                        {tipo.requer_acao && <Badge variant="secondary" className="text-xs">Ação</Badge>}
-                        {tipo.requer_conta && <Badge variant="secondary" className="text-xs">Conta</Badge>}
-                        {tipo.requer_comprovante && <Badge variant="secondary" className="text-xs">Comprovante</Badge>}
-                      </div>
-                      {(permTipo.canEdit || permTipo.canDelete) && (
-                        <div className="flex gap-1">
-                          {permTipo.canEdit && (
-                            <Button variant="ghost" size="icon" onClick={() => openEditTipo(tipo)}><Pencil size={14} /></Button>
-                          )}
-                          {permTipo.canDelete && (
-                            <Button variant="ghost" size="icon" onClick={() => setDeleteTipoTarget(tipo)}>
-                              <Trash2 size={14} className="text-destructive" />
-                            </Button>
-                          )}
-                        </div>
-                      )}
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </>
-          )}
-        </div>
-      </div>
+      <CabecalhoArea area="despesas" description="Categorias e requisitos para os lançamentos de despesa.">
+        {permCat.canCreate && <Button onClick={openCreateCat}><ICONES.criar aria-hidden="true" />Nova categoria</Button>}
+      </CabecalhoArea>
+      <PaineisFinanceiros area="despesas" selecionada={categorias.find(c => c.id === selectedCat?.id) ?? null}
+        selecionar={setSelectedCat} quantidade={cat => cat._count?.despesas ?? 0}
+        categorias={{ itens: categorias, carregando: loadingCats,
+          editar: permCat.canEdit ? openEditCat : undefined, excluir: permCat.canDelete ? setDeleteCatTarget : undefined }}
+        tipos={permTipo.canView ? { itens: tiposDaCategoria, carregando: loadingTipos,
+          editar: permTipo.canEdit ? openEditTipo : undefined, excluir: permTipo.canDelete ? setDeleteTipoTarget : undefined } : undefined}
+        criarTipo={permTipo.canCreate ? openCreateTipo : undefined} />
 
       {/* Dialog: categoria */}
-      <Dialog open={catDialogOpen} onOpenChange={(o) => !o && closeCatDialog()}>
-        <DialogContent>
+      <Dialog open={catDialogOpen && (editingCat ? permCat.canEdit : permCat.canCreate)} onOpenChange={(o) => !o && closeCatDialog()}>
+        <DialogContent aria-describedby={undefined}>
           <DialogHeader>
             <DialogTitle>{editingCat ? "Editar" : "Nova"} Categoria de Despesa</DialogTitle>
           </DialogHeader>
@@ -268,7 +157,7 @@ export function CatDespesaPage() {
               <Label>Cor</Label>
               <ColorPicker value={catForm.watch("cor_hex")} onChange={(v) => catForm.setValue("cor_hex", v)} />
             </div>
-            <DialogFooter>
+            <DialogFooter className="gap-2 sm:space-x-0">
               <Button type="button" variant="outline" onClick={closeCatDialog}>Cancelar</Button>
               <Button type="submit" disabled={createCatMut.isPending || updateCatMut.isPending}>
                 {createCatMut.isPending || updateCatMut.isPending ? "Salvando..." : "Salvar"}
@@ -279,8 +168,8 @@ export function CatDespesaPage() {
       </Dialog>
 
       {/* Dialog: tipo */}
-      <Dialog open={tipoDialogOpen} onOpenChange={(o) => !o && closeTipoDialog()}>
-        <DialogContent>
+      <Dialog open={tipoDialogOpen && permTipo.canView && (editingTipo ? permTipo.canEdit : permTipo.canCreate)} onOpenChange={(o) => !o && closeTipoDialog()}>
+        <DialogContent aria-describedby={undefined}>
           <DialogHeader>
             <DialogTitle>{editingTipo ? "Editar" : "Nova"} Despesa</DialogTitle>
           </DialogHeader>
@@ -301,7 +190,7 @@ export function CatDespesaPage() {
                 ))}
               </div>
             </div>
-            <DialogFooter>
+            <DialogFooter className="gap-2 sm:space-x-0">
               <Button type="button" variant="outline" onClick={closeTipoDialog}>Cancelar</Button>
               <Button type="submit" disabled={createTipoMut.isPending || updateTipoMut.isPending}>
                 {createTipoMut.isPending || updateTipoMut.isPending ? "Salvando..." : "Salvar"}
@@ -312,7 +201,7 @@ export function CatDespesaPage() {
       </Dialog>
 
       <DeleteDialog
-        open={!!deleteCatTarget}
+        open={!!deleteCatTarget && permCat.canDelete}
         onOpenChange={(o) => !o && setDeleteCatTarget(null)}
         onConfirm={() => deleteCatTarget && deleteCatMut.mutate(deleteCatTarget.id)}
         loading={deleteCatMut.isPending}
@@ -320,7 +209,7 @@ export function CatDespesaPage() {
         description={`Tem certeza que deseja excluir "${deleteCatTarget?.nome}"? Os tipos vinculados ficarão sem categoria.`}
       />
       <DeleteDialog
-        open={!!deleteTipoTarget}
+        open={!!deleteTipoTarget && permTipo.canView && permTipo.canDelete}
         onOpenChange={(o) => !o && setDeleteTipoTarget(null)}
         onConfirm={() => deleteTipoTarget && deleteTipoMut.mutate(deleteTipoTarget.id)}
         loading={deleteTipoMut.isPending}

@@ -16,6 +16,7 @@ import { DataTable, type Column } from "../../components/shared/DataTable"
 import { DeleteDialog } from "../../components/shared/DeleteDialog"
 import { EmptyState } from "../../components/shared/EmptyState"
 import { Badge } from "../../components/ui/badge"
+import { useAuthStore } from "../../stores/auth"
 import { usePermissions } from "../../hooks/use-permissions"
 import { toast } from "../../components/ui/use-toast"
 import { despesasApi } from "../../api/despesas"
@@ -39,10 +40,12 @@ export function TipoDespesaPage() {
   const [editing, setEditing] = useState<Despesa | null>(null)
   const [deleteTarget, setDeleteTarget] = useState<Despesa | null>(null)
   const { canCreate, canEdit, canDelete } = usePermissions("despesas")
+  const podeVerCategorias = usePermissions("cat-despesa").canView
+  const identidade = useAuthStore(s => `${s.user?.igreja_id}:${s.user?.sub}`)
   const queryClient = useQueryClient()
 
-  const { data, isLoading } = useQuery({ queryKey: ["despesas"], queryFn: despesasApi.list })
-  const { data: categorias } = useQuery({ queryKey: ["cat-despesa"], queryFn: catDespesaApi.list })
+  const { data, isLoading } = useQuery({ queryKey: ["despesas", identidade], queryFn: despesasApi.list })
+  const { data: categorias } = useQuery({ queryKey: ["cat-despesa", identidade], queryFn: catDespesaApi.list, enabled: podeVerCategorias })
   const form = useForm<FormData>({ resolver: zodResolver(schema), defaultValues: DEFAULTS })
 
   const createMut = useMutation({
@@ -84,22 +87,22 @@ export function TipoDespesaPage() {
   ]
   const actions = (canEdit || canDelete) ? (item: Despesa) => (
     <div className="flex gap-1">
-      {canEdit && <Button variant="ghost" size="icon" onClick={() => openEdit(item)}><Pencil size={16} /></Button>}
-      {canDelete && <Button variant="ghost" size="icon" onClick={() => setDeleteTarget(item)}><Trash2 size={16} className="text-destructive" /></Button>}
+      {canEdit && <Button variant="ghost" size="icon" aria-label={'Editar ' + item.nome} onClick={() => openEdit(item)}><Pencil size={16} /></Button>}
+      {canDelete && <Button variant="ghost" size="icon" aria-label={'Excluir ' + item.nome} onClick={() => setDeleteTarget(item)}><Trash2 size={16} className="text-destructive" /></Button>}
     </div>
   ) : undefined
 
   return (
     <div className="workspace">
-      <CabecalhoArea area="despesas" title="Tipos de Despesa" description="Gerencie os tipos de despesa">
-        {canCreate && <Button onClick={openCreate}><Plus size={18} className="mr-2" />Novo Tipo</Button>}
+      <CabecalhoArea area="despesas" title="Tipos de Despesa" description="Tipos de despesa e requisitos dos lançamentos.">
+        {canCreate && podeVerCategorias && <Button onClick={openCreate}><Plus size={18} className="mr-2" />Novo Tipo</Button>}
       </CabecalhoArea>
       {isLoading ? <div className="py-16 text-center text-muted-foreground">Carregando...</div>
         : !data?.length ? <EmptyState icon={ICONES.tiposFinanceiros} title="Nenhum tipo" description="Nenhum tipo de despesa cadastrado" />
-        : <DataTable data={data} columns={columns} keyExtractor={(i) => i.id} actions={actions} />}
+        : <DataTable registrosNoCelular data={data} columns={columns} keyExtractor={(i) => i.id} actions={actions} />}
 
       <Dialog open={dialogOpen} onOpenChange={(o) => !o && closeDialog()}>
-        <DialogContent className="max-w-lg">
+        <DialogContent aria-describedby={undefined} className="max-w-lg">
           <DialogHeader><DialogTitle>{editing ? "Editar" : "Novo"} Tipo de Despesa</DialogTitle></DialogHeader>
           <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
             <div className="space-y-2">
@@ -107,14 +110,14 @@ export function TipoDespesaPage() {
               <Input id="nome" {...form.register("nome")} />
               {form.formState.errors.nome && <p className="text-xs text-destructive">{form.formState.errors.nome.message}</p>}
             </div>
-            <div className="space-y-2">
+            {podeVerCategorias && <div className="space-y-2">
               <Label>Categoria *</Label>
               <Select value={String(form.watch("cat_despesa_id") || "")} onValueChange={(v) => form.setValue("cat_despesa_id", Number(v))}>
                 <SelectTrigger><SelectValue placeholder="Selecione" /></SelectTrigger>
                 <SelectContent>{categorias?.map((c) => <SelectItem key={c.id} value={String(c.id)}>{c.nome}</SelectItem>)}</SelectContent>
               </Select>
               {form.formState.errors.cat_despesa_id && <p className="text-xs text-destructive">{form.formState.errors.cat_despesa_id.message}</p>}
-            </div>
+            </div>}
             <div className="space-y-3">
               <Label>Requisitos do lançamento</Label>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -126,7 +129,7 @@ export function TipoDespesaPage() {
                 ))}
               </div>
             </div>
-            <DialogFooter>
+            <DialogFooter className="gap-2 sm:space-x-0">
               <Button type="button" variant="outline" onClick={closeDialog}>Cancelar</Button>
               <Button type="submit" disabled={createMut.isPending || updateMut.isPending}>{(createMut.isPending || updateMut.isPending) ? "Salvando..." : "Salvar"}</Button>
             </DialogFooter>
