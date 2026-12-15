@@ -1,3 +1,6 @@
+import { ICONES } from '../../lib/icones'
+import { ParticipantesReuniao } from './ParticipantesReuniao'
+import { QuorumReuniao, useQuorumReuniao } from './QuorumReuniao'
 import { DataHoraIgreja } from './DataHoraIgreja'
 import { PaineisSecretaria } from './PaineisSecretaria'
 import { LocalDaReuniao } from './LocalDaReuniao'
@@ -7,14 +10,14 @@ import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { Button } from '../../components/ui/button'
 import { modalidadesParaContexto, nomeModalidade, secretariaApi, situacoesReuniao, type ContextoSecretaria, type ReuniaoSecretaria, type DadosReuniao, type ResultadoSecretaria } from '../../api/secretaria'
-import { Area, Campo, Escolha, Check, Salvar, hoje, CampoPapeis, useComando } from './formulario'
+import { Area, Campo, Escolha, Check, Salvar, hoje, useComando } from './formulario'
 type LinhaPauta = { id?: string; chave: string; descricao: string; proponente_id: string | null }
 const linhaPauta = (descricao = '', proponente_id: string | null = null, id?: string): LinhaPauta => ({ id, chave: id ?? crypto.randomUUID(), descricao, proponente_id })
 
 
 type EntradaReuniao = { local_efetivo_id?: string | null; local_id?: string; dados: Omit<DadosReuniao, 'pauta' | 'local' | 'quorum_conferido'> & { local?: string; itens_pauta: { descricao: string; proponente_id: string | null }[] } }
 
-export function ReuniaoForm({ contexto, reuniao, pessoas, pronto, gerarEdital }: { contexto: ContextoSecretaria; reuniao?: ReuniaoSecretaria; pessoas: { id: string; nome_completo: string }[]; pronto: (id: string) => void; gerarEdital?: (v: EntradaReuniao & { idempotencia: string }) => Promise<ResultadoSecretaria> }) {
+export function ReuniaoForm({ contexto, reuniao, pessoas, pronto, gerarEdital, papeisModelo = [], fechar }: { papeisModelo?: string[]; fechar?: () => void; contexto: ContextoSecretaria; reuniao?: ReuniaoSecretaria; pessoas: { id: string; nome_completo: string }[]; pronto: (id: string) => void; gerarEdital?: (v: EntradaReuniao & { idempotencia: string }) => Promise<ResultadoSecretaria> }) {
   const [v, set] = useState<Omit<DadosReuniao, 'pauta'>>(() => {
     if (reuniao) {
       const campos: Omit<DadosReuniao, 'pauta'> & { pauta?: string } = { ...reuniao.dados }
@@ -37,14 +40,25 @@ export function ReuniaoForm({ contexto, reuniao, pessoas, pronto, gerarEdital }:
   function alterarItem(chave: string, patch: Partial<Pick<LinhaPauta, 'descricao' | 'proponente_id'>>) {
     setItens(atuais => atuais.map(i => i.chave === chave ? { ...i, ...patch } : i))
   }
-  const [pessoa, setPessoa] = useState('')
+  const [automatico, definirAutomatico] = useState(() => v.quorum_automatico ??
+    (!v.universo_informado && !v.quorum_minimo &&
+      (!v.total_presentes || v.total_presentes === v.participantes.filter(p => p.presente).length) &&
+      (!reuniao?.instalacao_formal || !!reuniao.mesa_atual_id)))
+  const apuracao = useQuorumReuniao(reuniao, v, automatico)
   const editar = <K extends keyof DadosReuniao>(k: K, valor: DadosReuniao[K]) => set(s => ({ ...s, [k]: valor }))
-  const alterarParticipante = (i: number, patch: Partial<DadosReuniao['participantes'][number]>) =>
-    editar('participantes', v.participantes.map((p, n) => n === i ? { ...p, ...patch } : p))
+  function alterarParticipantes(participantes: DadosReuniao['participantes']) {
+    set(atual => {
+      const anterior = atual.participantes.filter(p => p.presente).length
+      const acompanhar = atual.total_presentes == null || atual.total_presentes === anterior
+      return { ...atual, participantes, total_presentes: acompanhar ? participantes.filter(p => p.presente).length : atual.total_presentes }
+    })
+  }
   const enviar = useComando<EntradaReuniao>(dados => gerarEdital ? gerarEdital(dados) : reuniao
     ? secretariaApi.editarReuniao(reuniao.id, { ...dados, revisao: reuniao.revisao })
     : secretariaApi.criarReuniao({ ...dados, contexto_id: contexto.id }), r => pronto(r.id))
-  const config = (v.modelo_reuniao_id===reuniao?.dados.modelo_reuniao_id ? reuniao?.dados.modelo_reuniao?.configuracao : undefined) ?? modelos.data?.find(m=>m.id===v.modelo_reuniao_id)?.configuracao
+  const modeloAtual = (v.modelo_reuniao_id === reuniao?.dados.modelo_reuniao_id ? reuniao?.dados.modelo_reuniao : undefined)
+    ?? modelos.data?.find(m => m.id === v.modelo_reuniao_id)
+  const config = modeloAtual?.configuracao
   function selecionarModelo(id:string) {
     const modelo=modelos.data?.find(m=>m.id===id)
     const tipo = modelo?.configuracao.tipo
@@ -59,7 +73,7 @@ export function ReuniaoForm({ contexto, reuniao, pessoas, pronto, gerarEdital }:
       formato:s.formato??'Presencial',carater:s.carater??'Regular'}))
   }
   const agendamento = <div className="space-y-4">
-    <div className="grid gap-4 md:grid-cols-2">{modelos.isError && <p role="alert">Falha ao carregar os modelos. <button type="button" onClick={()=>void modelos.refetch()}>Tentar novamente</button></p>}
+    <div className="grid items-start gap-4 md:grid-cols-2">{modelos.isError && <p role="alert">Falha ao carregar os modelos. <button type="button" onClick={()=>void modelos.refetch()}>Tentar novamente</button></p>}
       <Escolha label="Modelo de reunião" value={v.modelo_reuniao_id ?? ''} required={!reuniao || !!reuniao.dados.modelo_reuniao_id} onChange={selecionarModelo}>
         <option value="">{reuniao && !reuniao.dados.modelo_reuniao_id ? nomeModalidade(contexto,reuniao.modalidade)+' (registro anterior)' : 'Selecione o modelo'}</option>
         {reuniao?.dados.modelo_reuniao_id && !modelos.data?.some(m => m.id === reuniao.dados.modelo_reuniao_id) &&
@@ -101,50 +115,69 @@ export function ReuniaoForm({ contexto, reuniao, pessoas, pronto, gerarEdital }:
     </fieldset>
     {contexto.pode_consultar_restritos && <Check label="Reunião restrita" checked={v.restrito} onChange={s => editar('restrito', s)} />}
   </div>
-  const realizacao = <div className="space-y-4">
-    <div className="grid gap-4 md:grid-cols-2">
-      <Escolha label="Situação da reunião" value={v.situacao ?? ''} required={false} onChange={s => editar('situacao', s as DadosReuniao['situacao'])}>
-        {!v.situacao && <option value="">Situação não registrada</option>}
-        {Object.entries(situacoesReuniao).map(([id, nome]) => <option key={id} value={id} disabled={contexto.pode_agendar === false && id !== reuniao?.dados.situacao && ['CANCELADA','ADIADA','AGENDADA'].includes(id)}>{nome}</option>)}
-      </Escolha>
-      <LocalDaReuniao efetivo reuniao={reuniao} valor={localEfetivo} alterar={selecionarEfetivo} />
-      {localEfetivo === 'livre' && <Campo label="Onde a reunião ocorreu" value={v.local_efetivo ?? ''} onChange={s => editar('local_efetivo', s)} />}
-      {(['inicio', 'fim'] as const).map(k => <DataHoraIgreja key={k} label={k === 'inicio' ? 'Abertura efetiva' : 'Encerramento efetivo'} fuso={contexto.fuso_iana} valor={v[k]} alterar={iso => editar(k, iso)} />)}
-    </div>
-    <Area label="Competência para os assuntos da pauta" required={false} value={v.competencia} onChange={s => editar('competencia', s)} />
-    <fieldset className="space-y-3"><legend className="font-semibold">Presença e mesa</legend>
-      <p className="text-sm">Registre quem tinha competência para apresentar propostas conforme as regras da reunião.</p>
-      <div className="flex items-end gap-2"><div className="grid min-w-0 flex-1 gap-1 text-sm"><span>Adicionar participante</span><SeletorPessoa rotulo="Adicionar participante" value={pessoa} onChange={setPessoa} required={false} opcoes={pessoas.filter(p => !v.participantes.some(r => r.pessoa_id === p.id)).map(p => ({ id: p.id, nome: p.nome_completo }))} /></div><Button type="button" variant="outline" disabled={!pessoa} onClick={() => { editar('participantes', [...v.participantes, { pessoa_id: pessoa, presente: true, papeis: ['PARTICIPANTE'], pode_propor: false }]); setPessoa('') }}>Adicionar pessoa</Button></div>
-      {reuniao?.instalacao_formal && <p className="text-sm text-muted-foreground">Defina o presidente e o secretário em Presença e mesa da assembleia.</p>}
-      {v.participantes.map((p, i) => {
-        const titulares: string[] = reuniao?.instalacao_formal ? p.papeis.filter(r => r === 'PRESIDENTE' || r === 'SECRETARIO') : []
-        return <div key={p.pessoa_id} className="grid gap-2 rounded border p-3 md:grid-cols-3">
-          <p>{pessoas.find(x => x.id === p.pessoa_id)?.nome_completo ?? reuniao?.participantes.find(x => x.pessoa_id === p.pessoa_id)?.retrato.nome ?? 'Pessoa'} {titulares.join(', ')}</p>
-          <Check label="Presente" checked={p.presente} disabled={titulares.length > 0} onChange={b => alterarParticipante(i, { presente: b })} />
-          <Check label="Pode apresentar propostas" checked={!!p.pode_propor} onChange={b => alterarParticipante(i, { pode_propor: b })} />
-          <CampoPapeis label={reuniao?.instalacao_formal ? 'Outros papéis na reunião' : 'Papéis na reunião'} value={p.papeis.filter(r => !titulares.includes(r))}
-            onChange={s => alterarParticipante(i, { papeis: reuniao?.instalacao_formal ? [...titulares, ...s.filter(r => r !== 'PRESIDENTE' && r !== 'SECRETARIO')] : s })}/>
-          <Button variant="outline" type="button" disabled={titulares.length > 0} onClick={() => editar('participantes', v.participantes.filter((_, n) => n !== i))}>Remover participante</Button>
+  const realizacao = reuniao && <div className="@container min-w-0 space-y-5">
+    <aside className="flex items-start gap-3 rounded-xl border border-purple/15 bg-purple/5 p-4 text-sm" aria-label="Dados da ata">
+      <ICONES.documento aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-purple"/>
+      <div className="space-y-1">
+        <h4 className="font-semibold">A ata aprovada prevalece</h4>
+        {reuniao.instalacao_formal
+          ? <p>Ao preparar a leitura da ata, a mesa encerra a reunião e atualiza horários, local, contagens e quórum. A assembleia mantém a mesa e as presenças da sessão instalada.</p>
+          : <>
+            <p>Ao seguir para assinaturas, a ata encerra a reunião e atualiza horários, local efetivo, mesa, total de presentes, universo e quórum.</p>
+            <p>A lista completa também atualiza as presenças individuais, respeitando o sigilo da ata. Salvar a minuta mantém estes dados como estão.</p>
+          </>}
+      </div>
+    </aside>
+    <section aria-label="Dados da sessão" className="min-w-0 space-y-3">
+      <h4 className="font-semibold">Dados da sessão</h4>
+      <div className="grid items-start gap-4 @3xl:grid-cols-3">
+        <Escolha label="Situação da reunião" value={v.situacao ?? ''} required={false} onChange={s => editar('situacao', s as DadosReuniao['situacao'])}>
+          {!v.situacao && <option value="">Situação não registrada</option>}
+          {Object.entries(situacoesReuniao).map(([id, nome]) => <option key={id} value={id} disabled={contexto.pode_agendar === false && id !== reuniao.dados.situacao && ['CANCELADA','ADIADA','AGENDADA'].includes(id)}>{nome}</option>)}
+        </Escolha>
+        {(['inicio', 'fim'] as const).map(k => <DataHoraIgreja key={k} label={k === 'inicio' ? 'Abertura efetiva' : 'Encerramento efetivo'} fuso={contexto.fuso_iana} valor={v[k]} alterar={iso => editar(k, iso)} />)}
+      </div>
+      <div className="grid items-start gap-4 @2xl:grid-cols-2">
+        <div className="min-w-0 space-y-3">
+          <LocalDaReuniao efetivo reuniao={reuniao} valor={localEfetivo} alterar={selecionarEfetivo} />
+          {localEfetivo === 'livre' && <Campo label="Onde a reunião ocorreu" value={v.local_efetivo ?? ''} onChange={s => editar('local_efetivo', s)} />}
         </div>
-      })}
-    </fieldset>
-    <Campo label="Total de presentes" type="number" required={false} value={v.total_presentes ?? ''} onChange={s=>editar('total_presentes',s===''?null:Number(s))}/>
-    <div className="grid gap-4 md:grid-cols-2"><Campo label="Universo informado para conferência" type="number" value={v.universo_informado} onChange={s => editar('universo_informado', Number(s))} /><Campo label="Quórum mínimo informado" type="number" value={v.quorum_minimo} onChange={s => editar('quorum_minimo', Number(s))} /></div>
-    <Area required={false} label="Fundamento e conferência do quórum" value={v.fundamento_quorum} onChange={s => editar('fundamento_quorum', s)} />
+        {modeloAtual ? <div><dl className="space-y-3 text-sm">
+          <div><dt className="font-medium">Competência para os assuntos da pauta</dt><dd className="mt-1 break-words">{modeloAtual.finalidade}</dd></div>
+          <div><dt className="font-medium">Fundamento do quórum</dt><dd className="mt-1 break-words">{modeloAtual.configuracao.fundamentacao}</dd></div>
+        </dl><p className="mt-2 text-xs text-muted-foreground">Dados definidos pelo modelo de reunião.</p></div> : <Area label="Competência para os assuntos da pauta" required={false} value={v.competencia} onChange={s => editar('competencia', s)} />}
+      </div>
+    </section>
+    <div className="border-t pt-5">
+      <ParticipantesReuniao reuniao={reuniao} data={v.data} pessoas={pessoas} participantes={v.participantes}
+        alterar={alterarParticipantes} papeisModelo={papeisModelo} agendada={v.situacao === 'AGENDADA'}/>
+    </div>
+    {apuracao.realizada && <div className="space-y-3 border-t pt-5">
+      <QuorumReuniao apuracao={apuracao} dados={v} config={config} editar={editar} definirAutomatico={ativo => {
+        if (!ativo && apuracao.previa) set(atual => ({ ...atual, universo_informado: apuracao.previa!.universo,
+          quorum_minimo: apuracao.minimo, total_presentes: apuracao.total }))
+        definirAutomatico(ativo)
+      }}/>
+      {!modeloAtual && <Area required={false} label="Fundamento e conferência do quórum" value={v.fundamento_quorum} onChange={s => editar('fundamento_quorum', s)} />}
+    </div>}
     <Area label="Resultado da reunião" required={false} value={v.resultado} onChange={s => editar('resultado', s)} />
   </div>
   return <form className="space-y-4 rounded border p-4" inert={enviar.isPending} onSubmit={e => {
     e.preventDefault()
-    if (!localId) return
-    const dados = { ...v, quorum_conferido:undefined, local_efetivo: localEfetivo === 'livre' ? v.local_efetivo?.trim() : undefined, local: localId === 'historico' ? v.local : undefined, itens_pauta: itens.map(({ id, descricao, proponente_id }) => ({ id, descricao, proponente_id })) }
+    if (!localId || apuracao.bloqueado) return
+    const dados = { ...v, ...apuracao.valores, quorum_conferido:undefined, local_efetivo: localEfetivo === 'livre' ? v.local_efetivo?.trim() : undefined, local: localId === 'historico' ? v.local : undefined, itens_pauta: itens.map(({ id, descricao, proponente_id }) => ({ id, descricao, proponente_id })) }
     const localAgendado = localId === 'historico' ? undefined : localId
     enviar.mutate({ dados, local_id: localAgendado, local_efetivo_id: localEfetivo === 'livre' ? null : localEfetivo || null })
   }}>
-    <h3 className="font-semibold">{reuniao ? 'Editar reunião' : 'Agendar reunião'} · {contexto.nome}</h3>
+    {!fechar && <h3 className="font-semibold">{reuniao ? 'Editar reunião' : 'Agendar reunião'} · {contexto.nome}</h3>}
     {reuniao ? <PaineisSecretaria titulo="Etapas da reunião" ativa={aba} selecionar={selecionarAba} abas={[
       { id: 'agendamento', nome: 'Agendamento', conteudo: <fieldset disabled={contexto.pode_agendar === false}>{agendamento}</fieldset> },
       { id: 'realizacao', nome: 'Realização', conteudo: realizacao },
     ]}/> : agendamento}
-    <Salvar pending={enviar.isPending} error={enviar.error} success={enviar.isSuccess} label={gerarEdital ? "Agendar e abrir edital" : "Salvar reunião"} />
+    {apuracao.bloqueado && aba !== 'realizacao' && <button type="button" className="text-sm underline" onClick={() => selecionarAba('realizacao')}>Confira a apuração do quórum em Realização</button>}
+    <div className="flex flex-wrap items-end gap-2 border-t pt-4">
+      <Salvar disabled={apuracao.bloqueado} pending={enviar.isPending} error={enviar.error} success={enviar.isSuccess} label={gerarEdital ? "Agendar e abrir edital" : "Salvar reunião"} />
+      {fechar && <Button variant="outline" type="button" onClick={fechar}>Fechar formulário</Button>}
+    </div>
   </form>
 }

@@ -9,9 +9,10 @@ test('o redator registra a aprovação dos presentes e pode reabrir a minuta ant
     configuracao: { perfil: 'ATA_PADRAO', campos_obrigatorios: [], obrigatorios_biblioteca: [], resolucoes: 'OPCIONAL' } }
   const conteudo = { campos: {}, teor: 'Ata da reunião.', arrolados: [], anexos: [], composicao: novaPagina(),
     comparecimento: { automatico: false, listas: { geral: ['ana', 'paulo'] }, nomes: { ana: 'Ana', paulo: 'Paulo' } },
-    efetivos: { fim: '2099-01-20T21:30:00.000Z' },
+    efetivos: { presentes: 2, fim: '2099-01-20T21:30:00.000Z' },
     mesa_ata: {} as Record<string, string>, numeracao_minuta: { modo: 'SEQUENCIAL', numero: 162 } }
-  const reuniao = { id: 'reuniao', data, modalidade: 'ORDINARIA', revisao: 1, participantes: [], itens_pauta: [],
+  const reuniao = { id: 'reuniao', data, modalidade: 'ORDINARIA', revisao: 1, itens_pauta: [],
+    participantes: [{ pessoa_id: 'beatriz', presente: true, papeis: ['PRESIDENTE'], retrato: { nome: 'Beatriz' } }],
     dados: { data, local: 'Sede', situacao: 'ENCERRADA', participantes: [] } }
   let aprovada = false
   let revisao = 1
@@ -70,6 +71,9 @@ test('o redator registra a aprovação dos presentes e pode reabrir a minuta ant
   await expect(page.getByRole('button', { name: 'Aprovar ata', exact: true })).toBeDisabled()
   await painel.getByRole('button', { name: 'Conferir mesa da reunião' }).click()
   await expect(painel.getByLabel('Presidente efetivo da mesa')).toBeFocused()
+  await expect(painel.locator('p').filter({ hasText: 'Passam a presentes · Ana, Paulo' })).toBeVisible()
+  await expect(painel.locator('p').filter({ hasText: 'Passam a ausentes · Beatriz' })).toBeVisible()
+  await expect(painel.getByLabel('Presidente efetivo da mesa').locator('option[value="beatriz"]')).toHaveCount(0)
   await painel.getByLabel('Presidente efetivo da mesa').selectOption('ana')
   await painel.getByLabel('Secretário efetivo da mesa').selectOption('paulo')
   await expect(painel.getByText('O encerramento informado ainda está no futuro.')).toBeVisible()

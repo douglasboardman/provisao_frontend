@@ -142,6 +142,7 @@ export interface EfetivosAta {
   membros_presentes?: number; pastores_presentes?: number; regentes_presentes?: number; regentes_exercicio?: number
 }
 export interface DadosReuniao {
+  quorum_automatico?: boolean
   modelo_reuniao_id?: string; modelo_reuniao?: Omit<ModeloReuniao,'id'>; primeira_reuniao_id?: string | null
   formato?: 'Presencial' | 'Virtual' | 'Híbrida'; carater?: 'Regular' | 'Urgente'; convocacao?: 'Primeira' | 'Segunda'
   total_presentes?: number | null; local_efetivo?: string
@@ -149,6 +150,14 @@ export interface DadosReuniao {
   situacao?: keyof typeof situacoesReuniao
   restrito: boolean; modalidade: ModalidadeReuniao; data: string; local: string; inicio: string | null; fim: string | null; pauta: string; competencia: string
   universo_informado: number; quorum_minimo: number; quorum_conferido: boolean; fundamento_quorum: string; resultado: string; participantes: Participante[]
+}
+export type ConsultaQuorumReuniao = Pick<DadosReuniao, 'data' | 'modelo_reuniao_id' | 'convocacao' | 'primeira_reuniao_id' |
+  'formato' | 'carater' | 'horario_previsto' | 'situacao' | 'quorum_minimo'> & { revisao: number; presentes: string[] }
+export interface PreviaQuorumReuniao {
+  presentes: number
+  habilitados_presentes: number
+  universo: number
+  quorum: { minimo: number; atingido: boolean } | null
 }
 export interface EnderecoLocal {
   endereco_logradouro: string; endereco_numero: string; endereco_complemento: string; endereco_bairro: string
@@ -350,6 +359,10 @@ export const secretariaApi = {
   criarCampo: (dados: unknown) => apiClient.post<CampoIgreja>(`${base}/campos`, dados),
   editarCampo: (id: string, dados: unknown) => apiClient.patch<CampoIgreja>(`${base}/campos/${id}`, dados),
   reuniao: (id: string) => apiClient.get<ReuniaoSecretaria>(`secretaria/reunioes/${encodeURIComponent(id)}`),
+  integrantesReuniao: (id: string, data: string) =>
+    apiClient.get<string[]>(`${base}/reunioes/${encodeURIComponent(id)}/integrantes?data=${encodeURIComponent(data)}`),
+  previaQuorumReuniao: (id: string, dados: ConsultaQuorumReuniao) =>
+    apiClient.post<PreviaQuorumReuniao>(`${base}/reunioes/${encodeURIComponent(id)}/previa-quorum`, dados),
   consultarDeliberacoes: (filtros: FiltrosDeliberacoes, pagina: number, paginaTextos = 0) =>
     apiClient.get<{ itens: DeliberacaoEncontrada[]; total: number; atas: number; atas_sem_resolucao: number; cobertura: CoberturaDeliberacoes[]; tamanho: number; pagina: number; transcricoes: { total: number; itens: TrechoAta[]; pagina: number } }>(
       `${base}/consultas/deliberacoes?${new URLSearchParams({ ...filtros, pagina: String(pagina), pagina_textos: String(paginaTextos) })}`),

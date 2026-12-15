@@ -534,7 +534,15 @@ export function DocumentoForm({ contexto, documento, reuniaoInicial, modeloInici
     alterar: (id, valor) => conteudo('valores', { ...v.conteudo.valores, [id]: valor }),
   }
   const escolhaNumero = entrada.conteudo.numeracao_minuta
-  const opcoesMesa = new Map(presencasRegistradas.map(p => [p.pessoa_id, p.retrato.nome]))
+  const idsAta = new Set(pessoasPresentes.map(p => p.id))
+  const listaCompleta = reuniao && !reuniao.instalacao_formal &&
+    idsAta.size > 0 && (comparecimento.automatico || idsAta.size === v.conteudo.efetivos?.presentes)
+  const sincronizarLista = listaCompleta && (!restrito || reuniao.dados.restrito)
+  const idsReuniao = new Set(presencasRegistradas.map(p => p.pessoa_id))
+  const inclusoes = sincronizarLista ? pessoasPresentes.filter(p => !idsReuniao.has(p.id)) : []
+  const ausencias = sincronizarLista ? presencasRegistradas.filter(p => !idsAta.has(p.pessoa_id)) : []
+  const opcoesMesa = new Map(presencasRegistradas.filter(p => !listaCompleta || idsAta.has(p.pessoa_id))
+    .map(p => [p.pessoa_id, p.retrato.nome]))
   for (const pessoa of pessoasPresentes) opcoesMesa.set(pessoa.id, pessoa.nome)
   const painelMesa = modelo?.tipo === 'ATA' && v.reuniao_id && <section id="mesa" tabIndex={-1} aria-label="Mesa da reunião" className="space-y-2">
       <h3 className="font-semibold">Mesa da reunião</h3>
@@ -544,7 +552,7 @@ export function DocumentoForm({ contexto, documento, reuniaoInicial, modeloInici
         })}>Abrir mesa da assembleia em nova aba</a>}</p> :
         !opcoesMesa.size && <p>Inclua comparecentes para indicar quem presidiu e quem secretariou a reunião.</p>}
       {(['PRESIDENTE', 'SECRETARIO'] as const).map(papel => {
-        const registrados = presencasRegistradas.filter(p => p.papeis.includes(papel))
+        const registrados = presencasRegistradas.filter(p => opcoesMesa.has(p.pessoa_id) && p.papeis.includes(papel))
         const nome = papel === 'PRESIDENTE' ? 'Presidente efetivo da mesa' : 'Secretário efetivo da mesa'
         if (reuniao?.instalacao_formal) return <p key={papel} id={'mesa-' + papel} tabIndex={-1} className="text-sm">
           {nome} · {registrados.map(p => p.retrato.nome).join(', ') || 'A definir na instalação'}</p>
@@ -564,7 +572,7 @@ export function DocumentoForm({ contexto, documento, reuniaoInicial, modeloInici
       <section aria-label="Listas de comparecentes" className="space-y-2"><h3 className="font-semibold">Listas de comparecentes</h3>
         <ListasComparecentes listas={modelo.configuracao.listas_comparecentes ?? []} valor={comparecimento}
         pessoas={pessoasCadastradas ?? []} carregando={catalogoPessoas.isFetching} alterar={valor => {
-          const presentes = new Set([...presencasRegistradas.map(p => p.pessoa_id), ...Object.values(valor.listas).flat()])
+          const presentes = new Set(Object.values(valor.listas).flat())
           set(atual => {
             const mesa = atual.conteudo.mesa_ata && { ...atual.conteudo.mesa_ata }
             for (const papel of ['PRESIDENTE', 'SECRETARIO'] as const) {
@@ -574,6 +582,15 @@ export function DocumentoForm({ contexto, documento, reuniaoInicial, modeloInici
           })
         }}/>
       </section>
+      {restrito && reuniao && !reuniao.dados.restrito && !reuniao.instalacao_formal &&
+        <p className="text-sm">Para preservar o sigilo da ata, a reunião pública mantém a mesa e as presenças já registradas.</p>}
+      {(inclusoes.length > 0 || ausencias.length > 0) && <div role="status" className="space-y-1 rounded-lg border border-purple/20 bg-purple/5 p-3 text-sm">
+        <p className="font-medium">Ao seguir para assinaturas, a ata atualizará a presença na reunião.</p>
+        <div className="max-h-32 space-y-1 overflow-auto">
+          {inclusoes.length > 0 && <p><strong>Passam a presentes</strong> · {inclusoes.map(p => p.nome).join(', ')}</p>}
+          {ausencias.length > 0 && <p><strong>Passam a ausentes</strong> · {ausencias.map(p => p.retrato.nome).join(', ')}</p>}
+        </div>
+      </div>}
       <ContagemQuorumAta automatico={comparecimento.automatico} definirAutomatico={automatico => conteudo('comparecimento', { ...comparecimento, automatico })}
         valor={v.conteudo.efetivos ?? {}} alterar={valor => conteudo('efetivos', valor)}
         apurados={fontes.conferida ? resolvida?.efetivos : undefined} quorum={fontes.conferida ? resolvida?.quorum_apurado : undefined}

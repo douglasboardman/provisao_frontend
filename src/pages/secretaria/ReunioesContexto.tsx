@@ -13,6 +13,7 @@ import { Button } from '../../components/ui/button'
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogTitle, DialogTrigger } from '../../components/ui/dialog'
 import type { AbaSecretaria } from './PaineisSecretaria'
 import { PautaReuniao } from './PautaReuniao'
+import { nomePapelReuniao } from './ParticipantesReuniao'
 import { ReuniaoForm } from './ReuniaoForm'
 import { ICONES } from '../../lib/icones'
 import { DocumentosReuniao } from './DocumentosReuniao'
@@ -102,7 +103,7 @@ export function ReunioesContexto({ contexto, identidade, modelos = [], acoes }: 
     <p>{detalhe.dados.situacao ? situacoesReuniao[detalhe.dados.situacao] : 'Situação não registrada'} · Abertura: {detalhe.horario_inicio_reuniao ?? '—'} · Encerramento: {detalhe.horario_encerramento_reuniao ?? '—'}</p>
     <p>Local efetivo: {detalhe.local_da_sessao?.nome ?? detalhe.dados.local_efetivo ?? detalhe.local_efetivo_retrato?.descritivo ?? 'Não informado'}</p>
     <p>Competência: {detalhe.dados.competencia}</p><p>Quórum: {detalhe.dados.quorum_minimo || 'Não informado'}</p><p>Total de presentes: {detalhe.dados.total_presentes ?? 'Não informado'}</p>
-    <p>Resultado: {detalhe.dados.resultado || 'Não informado'}</p>{detalhe.participantes.map(p => <p key={p.pessoa_id}>{p.retrato.nome} · {p.presente ? 'Presente' : 'Ausente'} · {p.papeis.join(', ')}</p>)}
+    <p>Resultado: {detalhe.dados.resultado || 'Não informado'}</p>{detalhe.participantes.map(p => <p key={p.pessoa_id}>{p.retrato.nome} · {p.presente ? 'Presente' : 'Ausente'} · {p.papeis.map(nomePapelReuniao).join(', ')}</p>)}
     {!!detalhe.dados_das_atas?.length && <section className="space-y-2 border-t pt-3" aria-label="Dados registrados nas atas">
       <h4 className="font-medium">Dados registrados nas atas</h4>
       {detalhe.dados_das_atas.map(ata => <div key={ata.documento_id} className="space-y-1">
@@ -129,9 +130,10 @@ export function ReunioesContexto({ contexto, identidade, modelos = [], acoes }: 
     abas.push({ id: 'convocar', nome: 'Convocação', conteudo: <ConvocacaoForm contexto={contexto} identidade={identidade} modelos={modelos} reuniao={detalhe}/> })
   }
   if (edicao && (edicao.reuniao ? contexto.pode_preparar && contexto.registro_livro !== false : podeCriar)) abas.push({ id: 'cadastro', nome: edicao.reuniao ? 'Editar reunião' : 'Nova reunião', manter: true, conteudo:
-    <div className="space-y-3">{pessoas.data ? <ReuniaoForm key={edicao.reuniao?.id ?? 'nova'} contexto={contexto} reuniao={edicao.reuniao} pessoas={pessoas.data} pronto={fechar}/>
+    <div className="space-y-3">{pessoas.data ? <ReuniaoForm key={edicao.reuniao?.id ?? 'nova'} contexto={contexto} reuniao={edicao.reuniao} pessoas={pessoas.data} pronto={fechar} fechar={fechar}
+        papeisModelo={modelosDeAtaParaReuniao(modelos, contexto).flatMap(m => m.configuracao.papeis_obrigatorios ?? [])}/>
       : pessoas.isError ? <p role="alert">Falha ao carregar as pessoas. <button onClick={() => void pessoas.refetch()}>Tentar novamente</button></p> : <p role="status">Carregando pessoas…</p>}
-      <Button variant="outline" onClick={fechar}>Fechar formulário</Button></div> })
+    </div> })
   if (consulta && ['assembleia','consulta'].includes(aba) && !detalhe) {
     return <section className="surface space-y-3"><Button type="button" variant="outline" onClick={fechar}><ICONES.voltar aria-hidden="true"/>Voltar</Button>
       {ficha.isPending ? <p role="status">Carregando reunião…</p> : <p role="alert">Reunião indisponível neste contexto.</p>}</section>
