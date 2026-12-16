@@ -31,7 +31,7 @@ import { Button } from '../../components/ui/button'
 import { assinaturasHabilitadas } from '../../api/assinaturas'
 import { ICONES } from '../../lib/icones'
 import { nomeModalidade, secretariaApi, numeroDocumento, finalidadeTermo, livrosHabilitados, nomeLivro, politicaLivro, type EstadoLivro, type ReuniaoSecretaria, type ContextoSecretaria, type ModeloDocumento, type ModeloVersao, type DocumentoResumo, type DocumentoDetalhe, type VersaoInput } from '../../api/secretaria'
-import { Area, Campo, CampoPapeis, Escolha, Check, ErroAoSalvar, Salvar, hoje, useComando } from './formulario'
+import { AcoesDeGravacao, Area, Campo, CampoPapeis, Escolha, Check, ErroAoSalvar, Salvar, hoje, useComando } from './formulario'
 import { Compositor, LeituraEstrutura, textoComCampos } from './Compositor'
 import type { NovoTermo } from './LivrosContexto'
 import { EditarResolucoes, prepararResolucoes } from './ResolucoesDocumento'
@@ -69,8 +69,8 @@ function focarDestino(alvo: HTMLElement) {
   controle.focus()
 }
 
-export function DocumentoForm({ contexto, documento, reuniaoInicial, modeloInicial, retificar = false, modelos, atualizarModelos, documentos, pessoas, cargos, pronto, identidade, novoTermo, conferir, aprovarAta, expedir, destino, sessao, recuperarAcesso }: {
-  recuperarAcesso?: () => void; sessao?: SessaoEditor; reuniaoInicial?: ReuniaoSecretaria; modeloInicial?: ModeloVersao;
+export function DocumentoForm({ contexto, documento, reuniaoInicial, modeloInicial, retificar = false, modelos, atualizarModelos, documentos, pessoas, cargos, pronto, identidade, novoTermo, conferir, aprovarAta, expedir, destino, sessao, recuperarAcesso, registroSalvo = false }: {
+  registroSalvo?: boolean; recuperarAcesso?: () => void; sessao?: SessaoEditor; reuniaoInicial?: ReuniaoSecretaria; modeloInicial?: ModeloVersao;
   expedir?: (revisao: number, acao: 'expedir-convocacao' | 'aprovar') => void;
   aprovarAta?: (id: string, revisao: number) => void; conferir?: (revisao: number) => void; destino?: string; contexto: ContextoSecretaria; documento?: DocumentoDetalhe; identidade?: string; novoTermo?: NovoTermo; retificar?: boolean; modelos: ModeloDocumento[]; atualizarModelos: () => void; documentos: DocumentoResumo[]; pessoas: { id: string; nome_completo: string }[]; cargos: { id: string; nome: string }[]; pronto: (id: string) => void
 }) {
@@ -758,9 +758,8 @@ export function DocumentoForm({ contexto, documento, reuniaoInicial, modeloInici
   const podeExpedir = expedir && documento?.tipo === 'OUTRO' && documento.estado === 'EM_EDICAO' && !retificar &&
     documento.tramitacao?.assinaturas && assinaturasHabilitadas() && temPermissaoExpedicao &&
     fontes.conferida && !fontes.pendente && !fontes.erro && !haCamposPendentes && !pendenciaLeitura && !erroGravacao
-  const acoes = <>
-    {preparando && !prepararAta && pagina && !editarPreparacao && <Button type="button" variant="outline" onClick={() => abrirPagina(true)}>Editar página antes de criar</Button>}
-    <Salvar pending={reatribuicao.carregando || reatribuicao.aberto || enviar.isPending || upload || imagensPagina.enviando} disabled={precisaRevisarLista || !!documento && documento.revisao !== revisaoInicial || !modelo || !documento && modelo?.tipo === 'ATA' && restrito && !contexto.pode_classificar_ata || prepararAta && (!v.reuniao_id || escolherLivro && politica === 'OBRIGATORIO' && !v.livro_id) || !!novoTermo && todasVersoes.length === 0 || modelo?.configuracao.motivador === 'OBRIGATORIO' && !v.motivador_id} error={sessao ? null : enviar.error} success={enviar.isSuccess} label={retificar ? 'Criar retificação' : salvarMinutaAta ? 'Salvar minuta da ata' : !documento && soMinuta ? 'Preparar minuta' : preparando ? 'Criar documento' : 'Salvar documento'} />
+  const botoes = <>
+    <Salvar pending={reatribuicao.carregando || reatribuicao.aberto || enviar.isPending || upload || imagensPagina.enviando} disabled={precisaRevisarLista || !!documento && documento.revisao !== revisaoInicial || !modelo || !documento && modelo?.tipo === 'ATA' && restrito && !contexto.pode_classificar_ata || prepararAta && (!v.reuniao_id || escolherLivro && politica === 'OBRIGATORIO' && !v.livro_id) || !!novoTermo && todasVersoes.length === 0 || modelo?.configuracao.motivador === 'OBRIGATORIO' && !v.motivador_id} error={sessao ? null : enviar.error} success={!sessao && enviar.isSuccess} label={retificar ? 'Criar retificação' : salvarMinutaAta ? 'Salvar minuta da ata' : !documento && soMinuta ? 'Preparar minuta' : preparando ? 'Criar documento' : 'Salvar documento'} />
     {podeExpedir && <Button type={exigeGravacao ? 'submit' : 'button'} name={acaoExpedicao} variant="outline"
       disabled={conferenciaDesabilitada} onClick={() => { if (!exigeGravacao) expedir(documento.revisao, acaoExpedicao) }}>
       Expedir documento
@@ -773,6 +772,13 @@ export function DocumentoForm({ contexto, documento, reuniaoInicial, modeloInici
       </Button>
     </>}
     {menu && <button hidden type="submit"  name="salvar-conferir" />}
+  </>
+  const alterado = v !== inicial || !!(retificar && (autoridade || evidencia)) || restrito !== (documento?.restrito ?? novoTermo?.livro.restrito ?? reuniaoInicial?.dados.restrito ?? false)
+  const acoes = <>
+    {preparando && !prepararAta && pagina && !editarPreparacao && <Button type="button" variant="outline" onClick={() => abrirPagina(true)}>Editar página antes de criar</Button>}
+    {sessao
+      ? <AcoesDeGravacao salvo={registroSalvo && !alterado && !enviar.isPending && !enviar.isError}>{botoes}</AcoesDeGravacao>
+      : botoes}
   </>
   if (fontes.negado || recuperarAcesso) {
     const aviso = <p role="alert">A origem está indisponível para esta conta. <Button type="button" variant="outline" onClick={() => { recuperarAcesso?.(); fontes.conferir() }}>Consultar novamente</Button></p>
@@ -790,7 +796,7 @@ export function DocumentoForm({ contexto, documento, reuniaoInicial, modeloInici
     } else enviar.mutate({ versao }, { onError: sessao?.falhou })
   } }}>
     {sessao ? <EspacoEditor sessao={sessao} aoAlternarPrevia={aberta => { abrirPrevia(aberta); if (aberta) fontes.conferir() }} preparacao={preparacaoAta} mostrarPainelInicial={!!novoTermo?.previa} funcao={documento ? 'Editando documento' : 'Criando documento'} nome={prepararAta ? 'Preparar ata' : v.assunto || 'Novo documento'}
-      alterado={v !== inicial || !!(retificar && (autoridade || evidencia)) || restrito !== (documento?.restrito ?? novoTermo?.livro.restrito ?? reuniaoInicial?.dados.restrito ?? false)}
+      alterado={alterado}
       situacao={documento ? 'Minuta salva' : 'Em preparação'} editor={folha || editorClassico} previa={previa} acoes={acoes}
       painel={<>
         {retificar && <details className="espaco-grupo" open><summary>Retificação</summary>{fundamentoRetificacao}</details>}

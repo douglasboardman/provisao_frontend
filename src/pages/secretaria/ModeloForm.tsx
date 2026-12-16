@@ -20,7 +20,7 @@ import { converterModelo } from '../../api/converter-modelo'
 import { idsDeCamposDaPagina, notasSemAtribuicao, novaPagina, paragrafosPagina } from '../../api/pagina'
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { secretariaApi, finalidadeTermo, livrosHabilitados, politicaLivro, type ContextoSecretaria, type ModeloDocumento, type PoliticaDocumento, type EstruturaDocumento, type TipoCampo } from '../../api/secretaria'
-import { Campo, Escolha, Check, Salvar, codigos, useComando } from './formulario'
+import { AcoesDeGravacao, Campo, Escolha, Check, Salvar, codigos, useAvisoSalvo, useComando } from './formulario'
 import { EspacoEditor, revelarCampo, type SessaoEditor } from './editor/EspacoEditor'
 import { Compositor, LeituraEstrutura } from './Compositor'
 import { Button } from '../../components/ui/button'
@@ -164,12 +164,7 @@ export function ModeloForm({ contexto, modelo, modelos = [], cargos, pronto, aoS
   const [tiposCampos, setTiposCampos] = useState<Record<string, TipoCampo>>(anterior?.configuracao.tipos_campos ?? {})
   const configuracaoAtual: ConfiguracaoModelo = { atuacao, ...(escolherPauta && pautaEscolhida && { campo_pauta_resolucoes: pautaEscolhida }), ...(tipo === 'ATA' && { assinaturas_reuniao: assinaturasReuniao, ...(listas.length && { listas_comparecentes: listas }) }), vinculo_reuniao: politicaReuniao, perfil: codigos(perfil)[0], contexto: contexto.tipo, tipos_orgao: anterior?.configuracao.tipos_orgao ?? (contexto.tipo === 'ORGAO' && contexto.orgao ? [contexto.orgao.tipo] : []), constituicoes: anterior?.configuracao.constituicoes ?? (contexto.tipo === 'ORGAO' && contexto.orgao ? [contexto.orgao.constituicao] : []), motivador, antecedentes: antecedentes.map(r => ({ ...r, campos: Object.fromEntries(Object.entries(r.campos).filter(([id]) => camposModelo.includes(id) && definicoes[id]?.origem === 'manual' && !listas.some(l => l.id === id))) })), resolucoes, registro_livro: !finalidadeTermo(finalidade) && livro === 'OBRIGATORIO', ...(livrosHabilitados() || anterior?.configuracao.registro_em_livro ? { registro_em_livro: finalidadeTermo(finalidade) ? 'NAO_PERMITE' : livro } : {}), campos_obrigatorios: codigos(campos), obrigatorios_biblioteca: obrigatorios, obrigatorios_no_texto: obrigatoriosNoTexto, papeis_obrigatorios: codigos(papeis), cargos_obrigatorios: exigidos, tipos_campos: tiposCampos, ...(pagina ? { composicao_padrao: pagina } : estrutura ? { estrutura_padrao: estrutura } : {}), definicoes: Object.fromEntries(camposModelo.filter(id => definicoes[id]).map(id => { const { nome, tipo, multiplo, origem, mapeamento, manual_do_modelo, preenchimento_manual } = definicoes[id]; return [id, { nome, tipo, multiplo, origem, ...(mapeamento !== undefined ? { mapeamento } : {}), ...(manual_do_modelo && { manual_do_modelo }), ...(preenchimento_manual && { preenchimento_manual }) }] })), ...(origemVisual ? { origem_visual: origemVisual } : {}) }
   const conteudoAtual = JSON.stringify([nome, tipo, listas, finalidade, perfil, motivador, antecedentes, politicaReuniao, assinaturasReuniao, resolucoes, pautaEscolhida, livro, campos, papeis, exigidos, atuacao, pagina, obrigatorios, obrigatoriosNoTexto, estrutura, tiposCampos, origemVisual, definicoesAplicadas, camposModelo.filter(id => definicoes[id]?.preenchimento_manual), camposModelo.flatMap(id => definicoes[id]?.manual_do_modelo ? [[id, definicoes[id]]] : [])])
-  const [avisoAte, definirAvisoAte] = useState(() => confirmarSalvoAte > Date.now() ? confirmarSalvoAte : 0)
-  useEffect(() => {
-    if (!avisoAte) return
-    const timer = window.setTimeout(() => definirAvisoAte(0), Math.max(0, avisoAte - Date.now()))
-    return () => window.clearTimeout(timer)
-  }, [avisoAte])
+  const avisoSalvo = useAvisoSalvo(confirmarSalvoAte)
   const [salvo, marcarSalvo] = useState(conteudoAtual)
   const enviar = useComando<{ publicar: boolean; tipo: 'ATA' | 'OUTRO'; finalidade: string; configuracao: NonNullable<typeof anterior>['configuracao'] }>(dados => {
     const { publicar, ...conteudo } = dados
@@ -181,8 +176,7 @@ export function ModeloForm({ contexto, modelo, modelos = [], cargos, pronto, aoS
     const concluir = () => {
       if (r.estado === 'PUBLICADO') pronto()
       else {
-        const ate = Date.now() + 3000
-        definirAvisoAte(ate)
+        const ate = avisoSalvo.confirmar()
         setCadastro({ id: r.id, revisao: r.revisao! })
         aoSalvar?.(r.id, ate)
       }
@@ -356,13 +350,10 @@ export function ModeloForm({ contexto, modelo, modelos = [], cargos, pronto, aoS
   const acoes = <>
     <p className="text-sm text-muted-foreground">{motivoBloqueioPublicacao || 'Publique o modelo para disponibilizá-lo na criação de documentos.'}</p>
     {revisaoMudou && <p role="alert">Outro usuário atualizou este modelo. Reabra o editor para carregar as alterações.</p>}
-    <div className="flex max-w-full items-center gap-2 sm:gap-3 max-[400px]:gap-1 max-[400px]:[&_button]:px-0.5 max-[400px]:[&_button]:text-xs">
-      <span role="status" className="whitespace-nowrap text-sm font-medium text-emerald-800 max-[400px]:text-xs">
-        {avisoAte > 0 && conteudoAtual === salvo && !enviar.isPending && !enviar.isError && 'Registro salvo.'}
-      </span>
+    <AcoesDeGravacao salvo={avisoSalvo.visivel && conteudoAtual === salvo && !enviar.isPending && !enviar.isError}>
       <Salvar disabled={conversao || revisaoMudou} pending={enviar.isPending || imagensPagina.enviando || enviandoImagem} error={enviar.error} success={false} label="Salvar rascunho" />
       <Button type="submit" name="publicar" variant="outline" disabled={!!motivoBloqueioPublicacao || conversao || revisaoMudou || enviar.isPending || imagensPagina.enviando || enviandoImagem}>Publicar modelo</Button>
-    </div>
+    </AcoesDeGravacao>
   </>
   return <form noValidate inert={enviar.isPending} aria-busy={enviar.isPending} className={sessao ? undefined : "space-y-4 rounded border p-4"} onSubmit={e => { e.preventDefault()
     const invalido = Array.from(e.currentTarget.elements).find((el): el is HTMLInputElement =>

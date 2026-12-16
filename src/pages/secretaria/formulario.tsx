@@ -1,4 +1,4 @@
-import { useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Input } from '../../components/ui/input'
 import { Textarea } from '../../components/ui/textarea'
@@ -72,6 +72,30 @@ export function useComando<T extends object>(enviar: (v: T & { idempotencia: str
 }
 export function ErroAoSalvar({ erro }: { erro: Error }) {
   return <p role="alert" className="text-destructive">{erro instanceof TypeError ? 'Falha de conexão. Suas alterações estão no formulário. Tente salvar novamente.' : erro.message}</p>
+}
+
+export function useAvisoSalvo(ateInicial = 0) {
+  const [avisoAte, definirAvisoAte] = useState(() => ateInicial > Date.now() ? ateInicial : 0)
+  useEffect(() => {
+    if (!avisoAte) return
+    const timer = window.setTimeout(() => definirAvisoAte(0), Math.max(0, avisoAte - Date.now()))
+    return () => window.clearTimeout(timer)
+  }, [avisoAte])
+  function confirmar() {
+    const ate = Date.now() + 3000
+    definirAvisoAte(ate)
+    return ate
+  }
+  return { visivel: avisoAte > 0, confirmar }
+}
+
+export function AcoesDeGravacao({ salvo, children }: { salvo: boolean; children: ReactNode }) {
+  return <div className="flex max-w-full items-center gap-2 sm:gap-3 max-[440px]:gap-1 max-[440px]:[&_button]:px-2 max-[440px]:[&_button]:text-xs max-[360px]:[&_button]:px-0.5">
+    <span role="status" className="text-sm font-medium text-emerald-800 max-[440px]:text-xs">
+      {salvo && 'Registro salvo.'}
+    </span>
+    {children}
+  </div>
 }
 
 export function Salvar({ pending, error, success, label = 'Salvar', disabled = false }: { pending: boolean; error: Error | null; success: boolean; label?: string; disabled?: boolean }) {

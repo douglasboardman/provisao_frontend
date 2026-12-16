@@ -24,7 +24,7 @@ import { AssinaturasDocumento } from '../AssinaturasDocumento'
 import { assinaturasHabilitadas } from '../../../api/assinaturas'
 import { Metadados } from '../FichaDocumento'
 import { DocumentoLeitura } from '../DocumentoLeitura'
-import { Escolha, useComando } from '../formulario'
+import { Escolha, useAvisoSalvo, useComando } from '../formulario'
 import { EditorPagina } from './EditorPagina'
 import { EspacoEditor, revelarCampo, type SessaoEditor } from './EspacoEditor'
 import { caminhoEditor } from './navegacao'
@@ -138,6 +138,8 @@ function Conteudo({ contexto, identidade, id, entidade, sessao }: {
     void modelos.refetch()
   })
   const [salvandoRevisao, definirRevisao] = useState(0)
+  // A confirmação permanece visível ao remontar o formulário com a revisão salva.
+  const avisoSalvo = useAvisoSalvo(deModelo ? 0 : local.state?.confirmarSalvoAte)
   const trocar = (destino: string) => navegar(destino, { replace: true, state: local.state })
   const aviso = (mensagem: string) => <div className="surface space-y-3"><p role="status">{mensagem}</p><Button variant="outline" onClick={sessao.voltar}>Voltar ao Acervo Documental</Button></div>
   const consultas = [modelos, detalhe, livro, cargos, pessoas, reuniao]
@@ -237,6 +239,7 @@ function Conteudo({ contexto, identidade, id, entidade, sessao }: {
   if (ataDaReuniao && contexto.registro_livro === false && reuniao.data?.mesa_atual_id) return aviso('A redação desta ata está com a mesa da reunião.')
   if (ataDaReuniao && !modeloAta) return aviso('O modelo de ata selecionado está indisponível para esta conta.')
   const formulario = <DocumentoForm recuperarAcesso={recuperarAcesso} reuniaoInicial={reuniao.data} modeloInicial={modeloAta}
+    registroSalvo={avisoSalvo.visivel}
     key={[id, salvandoRevisao, reuniaoId, modeloAta?.id].join(':')} contexto={contexto} identidade={identidade} modelos={modelos.data ?? []} documento={d}
     novoTermo={l && finalidade ? { livro: l, finalidade, ...previaTermo.data } : undefined} atualizarModelos={() => void modelos.refetch()} sessao={sessao}
     destino={busca.get('campo') ?? undefined} documentos={documentos.data ?? []} pessoas={pessoas.data ?? []} cargos={cargos.data ?? []}
@@ -244,8 +247,13 @@ function Conteudo({ contexto, identidade, id, entidade, sessao }: {
     expedir={d ? (revisao, acao) => navegar(caminhoEditor(contexto.id, entidade, id, { painel: 'tramitacao', acao }), { replace: true, state: { ...local.state, revisaoSalva: revisao } }) : undefined}
     conferir={d ? revisao => navegar(caminhoEditor(contexto.id, entidade, id, { painel: 'tramitacao' }), { replace: true, state: { ...local.state, revisaoSalva: revisao } }) : undefined}
     pronto={async salvo => {
-      if (novo) trocar(caminhoEditor(contexto.id, entidade, salvo))
-      else { const resultado = await detalhe.refetch(); if (resultado.isSuccess) definirRevisao(n => n + 1) }
+      if (novo) navegar(caminhoEditor(contexto.id, entidade, salvo), {
+        replace: true, state: { ...local.state, confirmarSalvoAte: avisoSalvo.confirmar() },
+      })
+      else if ((await detalhe.refetch()).isSuccess) {
+        definirRevisao(n => n + 1)
+        avisoSalvo.confirmar()
+      }
     }}/>
   return d ? <PresencaNoEditor key={d.id} id={d.id}>{formulario}</PresencaNoEditor> : formulario
 }
