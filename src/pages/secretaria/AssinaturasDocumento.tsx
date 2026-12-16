@@ -62,7 +62,7 @@ function ExpedicaoVersao({ e, d, numero, competente, matrizPronta }: { e: Expedi
   const sufixoFuso = d.tipo === 'ATA' ? '' : ' (' + e.fuso_iana + ')'
   const podeColetar = competente && atual && d.estado === 'APROVADO' && e.estado === 'AGUARDANDO'
   const derivacao = e.modalidade === 'ELETRONICA' && e.estado === 'CONCLUIDA'
-  return <details className="space-y-3 rounded border p-3" open={atual}>
+  return <details className="space-y-3 rounded-panel border p-3" open={atual}>
     <summary className="cursor-pointer font-medium">Versão {numero} · {modalidadeLabel[e.modalidade]}</summary>
     <p role="status">{estados[e.estado]}{e.expedido_em && ` em ${dataAssinatura(e.expedido_em, e.fuso_iana)}${sufixoFuso}`}</p>
     {podeColetar && !matrizPronta && <p>A coleta poderá começar quando a matriz aprovada estiver disponível.</p>}

@@ -47,7 +47,7 @@ export function FichaDocumento({
       }}
     >
       <DialogContent
-        className="max-w-2xl"
+        className="max-w-2xl rounded-panel"
         aria-describedby={undefined}
         onCloseAutoFocus={(e) => {
           e.preventDefault()
@@ -118,7 +118,7 @@ export function Metadados({
           {numeroDaVersao(documento, v)} · v{v.numero}
         </p>
       </div>
-      <dl className="grid gap-3 rounded-xl bg-muted/50 p-4 sm:grid-cols-2">
+      <dl className="grid gap-3 rounded-panel bg-muted/50 p-4 sm:grid-cols-2">
         {Object.entries({
           ...(v.conteudo?.redator_ata?.nome && { 'Redator da ata': v.conteudo.redator_ata.nome }),
           'Data do documento': dataCivil(v.data_documento),

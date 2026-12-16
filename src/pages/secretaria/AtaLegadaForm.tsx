@@ -220,7 +220,7 @@ export function VinculoLivroLegado({ documento, identidade }: { documento: Docum
   })
   const salvar = useComando((d: Omit<Parameters<typeof secretariaApi.vincularLivroLegado>[1], 'idempotencia'> & { idempotencia: string }) =>
     secretariaApi.vincularLivroLegado(documento.id, d), undefined, documento.id)
-  return <details className="rounded border p-3">
+  return <details className="rounded-panel border p-3">
     <summary className="cursor-pointer font-semibold">Vínculo com livro histórico</summary>
     <form className="mt-3 space-y-3" onSubmit={e => {
       e.preventDefault()
