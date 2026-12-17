@@ -4,7 +4,7 @@ import { LogOut } from "lucide-react"
 import { useQuery } from "@tanstack/react-query"
 import { oficiaisApi } from "../../api/oficiais"
 import { NavLink, useLocation, useNavigate } from "react-router"
-import logo from "../../assets/logo-assinatura-horizontal.png"
+import assinatura from "../../assets/provisao-nome-invertido.svg"
 import { useMenu } from './use-menu'
 import { useAuthStore } from "../../stores/auth"
 import { Perfil, PERFIL_LABELS } from "../../types/enums"
@@ -39,8 +39,10 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
 
   return (
     <aside className="menu-principal bg-sidebar flex-shrink-0 flex flex-col h-full text-white/90 overflow-hidden">
-      <div className="h-[68px] shrink-0 px-[18px] flex items-center bg-primary">
-        <img src={logo} alt="ProVisão" className="w-36" />
+      <div className="flex h-[68px] shrink-0 items-center bg-primary px-7">
+        {/* Renderiza o SVG em 2× para suavizar as curvas em telas de baixa densidade. */}
+        <img src={assinatura} alt="ProVisão" width={236} height={44}
+          className="max-w-none shrink-0 origin-left scale-50 will-change-transform" />
       </div>
 
       <RolagemComIndicadores eixo="vertical" rotulo="menu principal" className="sidebar-rolagem flex-1 min-h-0">
