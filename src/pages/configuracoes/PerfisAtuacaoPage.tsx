@@ -5,7 +5,7 @@ import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { autorizacaoApi, type ConcessaoPerfil, type PerfilAtuacao, type PerfilAtuacaoEditavel } from '../../api/autorizacao'
 import { ApiRequestError } from '../../api/client'
-import { CabecalhoPainel, ModificadorContexto } from '../../components/shared/Workspace'
+import { CabecalhoArea, CabecalhoPainel, ModificadorContexto } from '../../components/shared/Workspace'
 import { Badge } from '../../components/ui/badge'
 import { Button } from '../../components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../../components/ui/dialog'
@@ -31,16 +31,15 @@ export function PerfisAtuacaoPage() {
   if (q.isError) return <p role="alert">{mensagem(q.error, 'Não foi possível carregar os perfis.')}</p>
   const perfil = q.data.modelos.find(m => m.id === id) ?? q.data.modelos[0]
 
-  return <div className="space-y-5">
-    <header className="flex flex-wrap items-center justify-between gap-3">
-      <h1 className="flex items-center gap-2 text-xl font-heading font-bold"><ICONES.perfisAcesso aria-hidden="true" className="size-6 shrink-0 text-purple" />Perfis de acesso</h1>
+  return <div className="workspace">
+    <CabecalhoArea area="perfisAcesso">
       {q.data.pode_criar && !edicao && <Button variant={criando ? 'outline' : 'default'} aria-expanded={criando} onClick={() => {
         definirAtualizado('')
         criar(!criando)
       }}>
         {!criando && <ICONES.criar aria-hidden="true"/>}{criando ? 'Fechar formulário' : 'Novo perfil'}
       </Button>}
-    </header>
+    </CabecalhoArea>
     {criando ? <section className="surface">
       <FormularioPerfilAtuacao salvo={novo => { selecionar(novo); criar(false) }}/>
     </section> : edicao ? <section className="surface space-y-4">

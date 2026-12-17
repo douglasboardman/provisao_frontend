@@ -27,6 +27,7 @@ const versao = {
   reuniao_id: 'r',
   modelo: null,
   conteudo: { teor: 'Primeiro parágrafo.\n\nSegundo parágrafo.', campos: {} },
+  descritores: {},
   arrolados: [],
   resolucoes: [],
   deliberacoes: [],
@@ -102,7 +103,8 @@ async function preparar(page: Page) {
     const url = new URL(route.request().url())
     const respostas: Record<string, unknown> = {
       '/auth/profile': usuario,
-      '/autorizacao/navegacao': { permissoes: { oficiais: ['view'], orgaos: ['view'], secretaria: ['view'], pessoas: ['view'] } },
+      '/autorizacao/dashboard': { modelo: 'padrao', indicadores: { pessoas: 1, acoes: 0, contas: 0, lancamentos: 0 } },
+      '/autorizacao/navegacao': { exibir_data_referencia: true, permissoes: { oficiais: ['view'], orgaos: ['view'], secretaria: ['view'], pessoas: ['view'] } },
       '/oficiais/meu-acesso-sensivel': {},
       '/oficiais': {
         itens: [
@@ -191,7 +193,7 @@ for (const largura of [320, 390, 768, 1440]) {
     const erros = await preparar(page)
     await page.setViewportSize({ width: largura, height: 900 })
     await page.goto('/dashboard')
-    if (largura < 1024) {
+    if (largura < 992) {
       const menu = page.getByRole('button', { name: 'Abrir menu' })
       await menu.click()
       await expect(page.getByRole('dialog')).toBeVisible()
@@ -267,6 +269,12 @@ for (const largura of [320, 390, 768, 1440]) {
     await page.reload()
     await expect(page.getByText('Segundo parágrafo.', { exact: true })).toBeVisible()
     await expect(page.getByRole('heading', { name: 'Dados do documento' })).toBeVisible()
+    const teor = page.getByText('Segundo parágrafo.', { exact: true })
+    await expect(teor).toHaveCSS('font-family', /, serif$/)
+    await expect(page.locator('.doc-sheet h3').first()).toHaveCSS('font-family', /, serif$/)
+    await page.emulateMedia({ media: 'print' })
+    await expect(teor).toHaveCSS('font-family', /, serif$/)
+    await page.emulateMedia({ media: 'screen' })
     await capturar(page, 'documento')
     await page.getByRole('button', { name: 'Voltar ao contexto' }).click()
     await page.getByRole('tab', { name: 'Livros' }).click()
@@ -315,6 +323,7 @@ test('secretário corrige dados da ata legada, reunião, arrolados e resoluçõe
   await page.getByRole('button', { name: 'Adicionar resolução' }).click()
   await page.getByLabel('Assunto da resolução').fill('Orçamento')
   await page.getByLabel('Texto deliberado').fill('Aprovação do orçamento.')
+  await page.getByRole('dialog').getByRole('button', { name: 'Inserir resolução' }).click()
   const envio = page.waitForRequest(r => r.method() === 'PATCH' && r.url().endsWith('/atas-legadas/ata'))
   await page.getByRole('button', { name: 'Salvar alterações' }).click()
   expect((await envio).postDataJSON()).toMatchObject({
@@ -322,4 +331,76 @@ test('secretário corrige dados da ata legada, reunião, arrolados e resoluçõe
     arrolados: [{ pessoa_id: 'p1' }], resolucoes: [{ assunto: 'Orçamento' }], revisao: 1,
   })
   await expect(page.getByRole('button', { name: 'Editar ata legada' })).toBeVisible()
+})
+
+test('menu responsivo, busca com permissões e foco por teclado', async ({ page }) => {
+  const erros = await preparar(page)
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.setViewportSize({ width: 992, height: 800 })
+  await page.goto('/dashboard')
+  const menu = page.locator('#menu-fixo')
+  await expect(menu).toHaveCSS('width', '250px')
+  await page.getByRole('button', { name: 'Recolher menu' }).click()
+  await expect(menu).toHaveCSS('width', '0px')
+  await page.getByRole('button', { name: 'Exibir menu' }).click()
+  await expect(menu).toHaveCSS('width', '250px')
+  const busca = page.getByRole('button', { name: 'Buscar no menu' })
+  await busca.click()
+  await page.getByRole('searchbox').fill('contas')
+  await expect(page.getByText('Nenhuma área encontrada.')).toBeVisible()
+  await page.getByRole('searchbox').fill('pessoas')
+  await expect(page.getByRole('dialog').getByRole('link', { name: 'Pessoas', exact: true })).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(busca).toBeFocused()
+  for (const width of [320, 390, 768, 991]) {
+    await page.setViewportSize({ width, height: 800 })
+    await page.getByRole('button', { name: 'Abrir menu' }).click()
+    await expect(page.getByRole('dialog')).toHaveCSS('width', width + 'px')
+    await page.keyboard.press('Escape')
+  }
+  expect(erros).toEqual([])
+})
+
+test('catálogo usa diálogos reais e cancela sem executar a ação', async ({ page }) => {
+  await page.goto('/design.html')
+  await page.getByRole('button', { name: 'Atualizar' }).click()
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await expect(page.getByRole('status')).toHaveCount(0)
+  await page.getByRole('button', { name: 'Atualizar' }).click()
+  await page.getByRole('button', { name: 'Confirmar', exact: true }).click()
+  await expect(page.getByRole('status')).toContainText('Alterações salvas')
+})
+
+test('alinhamento e largura útil nas transições do menu e do login', async ({ page }) => {
+  const erros = await preparar(page)
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  for (const rota of ['/login', '/dashboard', '/design.html']) {
+    await page.goto(rota)
+    await page.locator('h1').first().waitFor()
+    await page.evaluate(() => document.fonts.ready)
+    for (const width of [320, 360, 390, 575, 576, 640, 767, 768, 800, 991, 992, 1023, 1024, 1199, 1200, 1366, 1440, 1840, 2560]) {
+      await page.setViewportSize({ width, height: 840 })
+      const excedentes = await page.locator('html, main, .app-content, .workspace, .surface, .acesso-principal')
+        .evaluateAll(els => els.filter(el => el.scrollWidth > el.clientWidth + 1).map(el => el.className || el.tagName))
+      expect(excedentes, rota + ' em ' + width + 'px').toEqual([])
+      if (rota === '/login') {
+        expect(await page.locator('.acesso-marca').isVisible()).toBe(width >= 768)
+      }
+      if (rota === '/dashboard') {
+        const medidas = await page.evaluate(() => {
+          const caixa = (q: string) => document.querySelector(q)!.getBoundingClientRect()
+          return {
+            altura: caixa('.barra-superior').height,
+            menu: caixa('#menu-fixo').width,
+            diferenca: Math.abs(caixa('.workspace-hero').left - Array.from(document.querySelectorAll('.barra-superior button')).find(btn => btn.clientWidth)!.getBoundingClientRect().left),
+          }
+        })
+        expect(medidas.altura).toBe(68)
+        expect(medidas.menu).toBe(width >= 992 ? 250 : 0)
+        expect(medidas.diferenca).toBeLessThan(1)
+      }
+    }
+  }
+  expect(erros).toEqual([])
 })

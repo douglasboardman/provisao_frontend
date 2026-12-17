@@ -43,7 +43,7 @@ export function Escolha({ label, value, onChange, children, required = true, dis
 
   return <div className="grid min-w-0 grid-cols-1 gap-1 text-sm">
     <label htmlFor={id}>{label}</label>
-    <select ref={campo} id={id} disabled={disabled} className="h-10 w-full rounded border bg-background px-2" value={value} onChange={e => onChange(e.target.value)} required={required}>{children}</select>
+    <select ref={campo} id={id} disabled={disabled} className="h-[38px] w-full rounded-md border bg-card px-3 text-base" value={value} onChange={e => onChange(e.target.value)} required={required}>{children}</select>
     {texto && cortado && <p aria-hidden="true" className="text-muted-foreground [overflow-wrap:anywhere]">{texto}</p>}
   </div>
 }

@@ -32,17 +32,18 @@ function PasswordInput({
 } & React.InputHTMLAttributes<HTMLInputElement>) {
   return (
     <div className="relative">
-      <Lock size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-white/60" />
+      <Lock size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
       <input
         {...inputProps}
         type={show ? 'text' : 'password'}
-        placeholder={label}
-        className="w-full rounded-lg bg-[#4B336E] py-3 pl-10 pr-10 text-white placeholder-white/60 outline-none focus:ring-2 focus:ring-white/30"
+        aria-label={label} placeholder={label}
+        className="w-full py-2 pl-10 pr-10 text-foreground"
       />
       <button
         type="button"
+        aria-label={(show ? 'Ocultar ' : 'Mostrar ') + label}
         onClick={onToggle}
-        className="absolute right-3 top-1/2 -translate-y-1/2 text-white/60 hover:text-white"
+        className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-primary"
       >
         {show ? <EyeOff size={16} /> : <Eye size={16} />}
       </button>
@@ -78,11 +79,11 @@ export function SetPasswordPage() {
   if (!token) {
     return (
       <AuthCard title="Link Inválido">
-        <p className="text-sm text-white/90">
+        <p className="text-sm text-muted-foreground">
           Link inválido. Solicite um novo link de redefinição.
         </p>
         <div className="mt-6 text-center">
-          <Link to="/forgot-password" className="text-sm text-white hover:underline">
+          <Link to="/forgot-password" className="text-sm text-primary hover:underline">
             Solicitar novo link
           </Link>
         </div>
@@ -93,9 +94,9 @@ export function SetPasswordPage() {
   if (done) {
     return (
       <AuthCard title="Senha Definida!">
-        <p className="mb-6 text-sm text-white/90">Sua senha foi definida com sucesso.</p>
+        <p className="mb-6 text-sm text-muted-foreground">Sua senha foi definida com sucesso.</p>
         <div className="text-center">
-          <Link to="/login" className="text-sm text-white hover:underline">
+          <Link to="/login" className="text-sm text-primary hover:underline">
             Ir para o login
           </Link>
         </div>
@@ -105,12 +106,12 @@ export function SetPasswordPage() {
 
   return (
     <AuthCard title="Defina sua senha">
-      <p className="mb-6 text-sm text-white/70">
+      <p className="mb-6 text-sm text-muted-foreground">
         Escolha uma senha segura com no mínimo 8 caracteres.
       </p>
       <form onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-4">
         {error && (
-          <div className="rounded-lg bg-white/10 p-3 text-sm text-white">{error}</div>
+          <div className="rounded-lg bg-red-50 p-3 text-sm text-destructive">{error}</div>
         )}
 
         <div>
@@ -121,7 +122,7 @@ export function SetPasswordPage() {
             {...register('nova_senha')}
           />
           {errors.nova_senha && (
-            <p className="mt-1 text-xs text-white/70">{errors.nova_senha.message}</p>
+            <p className="mt-1 text-xs text-destructive">{errors.nova_senha.message}</p>
           )}
         </div>
 
@@ -133,15 +134,14 @@ export function SetPasswordPage() {
             {...register('confirmar_senha')}
           />
           {errors.confirmar_senha && (
-            <p className="mt-1 text-xs text-white/70">{errors.confirmar_senha.message}</p>
+            <p className="mt-1 text-xs text-destructive">{errors.confirmar_senha.message}</p>
           )}
         </div>
 
         <button
           type="submit"
           disabled={isSubmitting}
-          className="mt-2 w-full rounded-full py-3 font-semibold text-gray-800 transition-opacity hover:opacity-90 disabled:opacity-60"
-          style={{ backgroundColor: '#d1d76b' }}
+          className="acesso-enviar mt-2 disabled:opacity-60"
         >
           {isSubmitting ? 'Salvando...' : 'Definir senha'}
         </button>

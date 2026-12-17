@@ -56,7 +56,7 @@ export function ColorPicker({ value, onChange }: ColorPickerProps) {
         <button
           type="button"
           className={cn(
-            "flex items-center gap-2 h-10 w-full rounded-[var(--radius)] border border-input bg-transparent px-3 py-2 text-sm",
+            "flex items-center gap-2 min-h-[38px] w-full rounded-[var(--radius)] border border-input bg-transparent px-3 py-1.5 text-sm",
             "hover:bg-muted transition-colors",
           )}
         >
@@ -75,7 +75,7 @@ export function ColorPicker({ value, onChange }: ColorPickerProps) {
           side="top"
           align="start"
           sideOffset={4}
-          className="z-[100] p-3 bg-popover border border-border rounded-[var(--radius)] shadow-lg w-[280px] space-y-3 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95"
+          className="z-[100] p-3 bg-popover border border-border rounded-[var(--radius)] shadow-lg w-[280px] max-w-[calc(100vw-1rem)] max-h-(--radix-popover-content-available-height) overflow-y-auto space-y-3 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95"
         >
           {recentColors.length > 0 && (
             <div>

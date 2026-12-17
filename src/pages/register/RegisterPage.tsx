@@ -56,14 +56,13 @@ export function RegisterPage() {
     return (
       <AuthCard title="Cadastro Solicitado!">
         <div className="flex flex-col items-center gap-6 py-4">
-          <CheckCircle2 size={56} style={{ color: '#d1d76b' }} />
-          <p className="text-center text-sm text-white/90">
+          <CheckCircle2 size={56} className="text-receita" />
+          <p className="text-center text-sm text-muted-foreground">
             Se os dados puderem ser processados, enviaremos um link para confirmar seu e-mail. Após a confirmação, a solicitação seguirá para análise.
           </p>
           <Link to="/login">
             <button
-              className="rounded-full px-8 py-3 font-semibold text-gray-800 hover:opacity-90"
-              style={{ backgroundColor: '#d1d76b' }}
+              className="acesso-enviar"
             >
               Voltar para o Login
             </button>
@@ -77,7 +76,7 @@ export function RegisterPage() {
     <AuthCard title="Solicitar Cadastro">
       <form onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-4">
         {error && (
-          <div className="rounded-lg bg-white/10 p-3 text-sm text-white">{error}</div>
+          <div className="rounded-lg bg-red-50 p-3 text-sm text-destructive">{error}</div>
         )}
 
         {/* Nome */}
@@ -85,16 +84,16 @@ export function RegisterPage() {
           <div className="relative">
             <User
               size={16}
-              className="absolute left-3 top-1/2 -translate-y-1/2 text-white/60"
+              className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground"
             />
             <input
               {...register('nome_usuario')}
-              placeholder="Nome de Usuário"
-              className="w-full rounded-lg bg-[#4B336E] py-3 pl-10 pr-4 text-white placeholder-white/60 outline-none focus:ring-2 focus:ring-white/30"
+              aria-label="Nome de Usuário" placeholder="Nome de Usuário"
+              className="w-full py-2 pl-10 pr-4 text-foreground"
             />
           </div>
           {errors.nome_usuario && (
-            <p className="mt-1 text-xs text-white/70">{errors.nome_usuario.message}</p>
+            <p className="mt-1 text-xs text-destructive">{errors.nome_usuario.message}</p>
           )}
         </div>
 
@@ -103,54 +102,52 @@ export function RegisterPage() {
           <div className="relative">
             <Mail
               size={16}
-              className="absolute left-3 top-1/2 -translate-y-1/2 text-white/60"
+              className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground"
             />
             <input
               {...register('email_login')}
               type="email"
-              placeholder="E-mail"
-              className="w-full rounded-lg bg-[#4B336E] py-3 pl-10 pr-4 text-white placeholder-white/60 outline-none focus:ring-2 focus:ring-white/30"
+              aria-label="E-mail" placeholder="E-mail"
+              className="w-full py-2 pl-10 pr-4 text-foreground"
             />
           </div>
           {errors.email_login && (
-            <p className="mt-1 text-xs text-white/70">{errors.email_login.message}</p>
+            <p className="mt-1 text-xs text-destructive">{errors.email_login.message}</p>
           )}
         </div>
 
         {/* Igreja */}
         <div>
-          <select
+          <select aria-label="Igreja"
             value={watch('igreja_id')}
             onChange={(e) => setValue('igreja_id', e.target.value)}
             disabled={loadingIgrejas}
-            className="w-full appearance-none rounded-lg bg-[#4B336E] px-4 py-3 text-white outline-none focus:ring-2 focus:ring-white/30 disabled:opacity-50"
-            style={{ colorScheme: 'dark' }}
+            className="w-full px-4 py-2 text-foreground disabled:opacity-50"
           >
-            <option value="" disabled style={{ background: '#4B336E' }}>
+            <option value="" disabled>
               {loadingIgrejas ? 'Carregando...' : igrejas?.length === 0 ? 'Nenhuma igreja disponível para cadastro' : 'Selecione sua igreja'}
             </option>
             {igrejas?.map((i) => (
-              <option key={i.id} value={i.id} style={{ background: '#4B336E' }}>
+              <option key={i.id} value={i.id}>
                 {i.nome}
               </option>
             ))}
           </select>
           {errors.igreja_id && (
-            <p className="mt-1 text-xs text-white/70">{errors.igreja_id.message}</p>
+            <p className="mt-1 text-xs text-destructive">{errors.igreja_id.message}</p>
           )}
         </div>
 
         <button
           type="submit"
           disabled={isSubmitting || !igrejas?.length}
-          className="mt-2 w-full rounded-full py-3 font-semibold text-gray-800 transition-opacity hover:opacity-90 disabled:opacity-60"
-          style={{ backgroundColor: '#d1d76b' }}
+          className="acesso-enviar mt-2 disabled:opacity-60"
         >
           {isSubmitting ? 'Enviando...' : 'Solicitar Cadastro'}
         </button>
 
         <div className="text-center">
-          <Link to="/login" className="text-sm text-white hover:underline">
+          <Link to="/login" className="text-sm text-primary hover:underline">
             Já tem uma conta? Faça login
           </Link>
         </div>

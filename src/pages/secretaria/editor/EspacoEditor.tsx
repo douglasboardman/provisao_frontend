@@ -25,7 +25,7 @@ export function EspacoEditor({ sessao, funcao, nome, situacao, alterado = false,
   aoAlternarPrevia?: (aberta: boolean) => void; preparacao?: ReactNode; editor?: ReactNode; previa: ReactNode; painel: ReactNode; acoes?: ReactNode
 }) {
   const [visualizar, setVisualizar] = useState(false)
-  const [compacto, setCompacto] = useState(() => window.matchMedia?.('(max-width: 800px)').matches ?? false)
+  const [compacto, setCompacto] = useState(() => window.matchMedia?.('(width < 768px)').matches ?? false)
   const [aberto, setAberto] = useState(mostrarPainelInicial || !compacto)
   const [painelImagem, definirPainelImagem] = useState<HTMLDivElement | null>(null)
   const lateral = useRef<HTMLElement>(null)
@@ -68,7 +68,7 @@ export function EspacoEditor({ sessao, funcao, nome, situacao, alterado = false,
     return () => { alteracaoPendente.current = false }
   }, [alteracaoPendente, alterado])
   useEffect(() => {
-    const tela = window.matchMedia?.('(max-width: 800px)')
+    const tela = window.matchMedia?.('(width < 768px)')
     const adaptar = () => { setCompacto(!!tela?.matches); setAberto(!tela?.matches) }
     tela?.addEventListener('change', adaptar)
     const alvo = lateral.current

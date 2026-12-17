@@ -34,12 +34,12 @@ export function ForgotPasswordPage() {
   if (sent) {
     return (
       <AuthCard title="E-mail Enviado">
-        <p className="text-sm text-white/90">
+        <p className="text-sm text-muted-foreground">
           Se o e-mail informado estiver cadastrado, você receberá um link para
           redefinir sua senha.
         </p>
         <div className="mt-6 text-center">
-          <Link to="/login" className="text-sm text-white hover:underline">
+          <Link to="/login" className="text-sm text-primary hover:underline">
             Voltar ao login
           </Link>
         </div>
@@ -49,41 +49,40 @@ export function ForgotPasswordPage() {
 
   return (
     <AuthCard title="Esqueceu sua senha?">
-      <p className="mb-6 text-sm text-white/70">
+      <p className="mb-6 text-sm text-muted-foreground">
         Informe seu e-mail para receber o link de redefinição.
       </p>
       <form onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-4">
         <IgrejaSelect value={watch('igreja_id')} onChange={(value) => setValue('igreja_id', value, { shouldValidate: true })} />
-        {errors.igreja_id && <p className="text-xs text-white/70">{errors.igreja_id.message}</p>}
-        {error && <p role="alert" className="text-sm text-white">Não foi possível enviar a solicitação. Tente novamente.</p>}
+        {errors.igreja_id && <p className="text-xs text-destructive">{errors.igreja_id.message}</p>}
+        {error && <p role="alert" className="text-sm text-foreground">Não foi possível enviar a solicitação. Tente novamente.</p>}
         <div>
           <div className="relative">
             <Mail
               size={16}
-              className="absolute left-3 top-1/2 -translate-y-1/2 text-white/60"
+              className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground"
             />
             <input
               {...register('email_login')}
               placeholder="seu@email.com"
-              className="w-full rounded-lg bg-[#4B336E] py-3 pl-10 pr-4 text-white placeholder-white/60 outline-none focus:ring-2 focus:ring-white/30"
+              className="w-full py-2 pl-10 pr-4 text-foreground"
             />
           </div>
           {errors.email_login && (
-            <p className="mt-1 text-xs text-white/70">{errors.email_login.message}</p>
+            <p className="mt-1 text-xs text-destructive">{errors.email_login.message}</p>
           )}
         </div>
 
         <button
           type="submit"
           disabled={isSubmitting}
-          className="mt-2 w-full rounded-full py-3 font-semibold text-gray-800 transition-opacity hover:opacity-90 disabled:opacity-60"
-          style={{ backgroundColor: '#d1d76b' }}
+          className="acesso-enviar mt-2 disabled:opacity-60"
         >
           {isSubmitting ? 'Enviando...' : 'Enviar link'}
         </button>
 
         <div className="text-center">
-          <Link to="/login" className="text-sm text-white hover:underline">
+          <Link to="/login" className="text-sm text-primary hover:underline">
             Voltar ao login
           </Link>
         </div>

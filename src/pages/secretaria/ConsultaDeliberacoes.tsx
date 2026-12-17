@@ -136,14 +136,14 @@ function Pesquisa({ identidade, params }: { identidade: string; params: URLSearc
       <p role="status" className="text-sm text-muted-foreground">{dados.total} {dados.total === 1 ? 'deliberação encontrada' : 'deliberações encontradas'} · Versões atuais de atas conferidas, aprovadas ou expedidas</p>
       {filtros.pessoa && <p className="text-sm">Vínculo pesquisado · {vinculos[filtros.vinculo ?? 'arrolado']}</p>}
       {!dados.itens.length && !dados.transcricoes.total && <p className="surface">Nenhuma deliberação nesta página. Ajuste os filtros ou consulte outro órgão.</p>}
-      <details className="rounded-lg border bg-background px-3 py-2 text-sm">
+      <details className="text-sm shadow-sm">
         <summary className="cursor-pointer font-medium">Cobertura do acervo · {dados.atas} {dados.atas === 1 ? 'ata' : 'atas'} no período</summary>
-        <ul className="mt-2 space-y-2">{dados.cobertura.map(c => <li key={c.contexto_id}><strong>{c.orgao}</strong>
+        <ul className="space-y-2 px-5 py-4 empty:hidden">{dados.cobertura.map(c => <li key={c.contexto_id}><strong>{c.orgao}</strong>
           <p>Com deliberações individualizadas · {c.com_deliberacoes}</p>
           <p>Somente com transcrição pesquisável · {c.apenas_transcricao}</p>
           <p>A conferir para transcrição ou individualização · {c.a_conferir}</p>
         </li>)}</ul>
-        {!dados.atas && <p>Nenhuma ata elegível para o órgão e o período selecionados.</p>}
+        {!dados.atas && <p className="px-5 py-4">Nenhuma ata elegível para o órgão e o período selecionados.</p>}
       </details>
       {[...grupos.entries()].map(([id, itens]) => <div key={id} className="space-y-2">
         {arrolado && <h2 className="font-semibold">{itens[0].contexto} · Ata {itens[0].numero || 'sem número'} · Pessoa arrolada nesta ata</h2>}

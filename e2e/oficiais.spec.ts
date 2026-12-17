@@ -8,16 +8,18 @@ for (const largura of [320, 1280]) test(`Oficiais direciona o cadastro de mandat
     if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers })
     const url = new URL(route.request().url())
     if (url.pathname === '/auth/profile') return route.fulfill({ headers, json: { sub: 'u', igreja_id: 'i', perfil: 'ADMINISTRADOR', username: 'Secretário', login: 's@example.invalid' } })
-    if (url.pathname === '/autorizacao/navegacao') return route.fulfill({ headers, json: { permissoes: { orgaos: ['view'] } } })
+    if (url.pathname === '/autorizacao/navegacao') return route.fulfill({ headers, json: { permissoes: { orgaos: ['view'], oficiais: ['view', 'create'] } } })
     if (url.pathname === '/oficiais') return route.fulfill({ headers, json: { itens: [], proximo_cursor: null } })
     return route.fulfill({ headers, json: [] })
   })
   await page.goto('/oficiais')
-  await expect(page.getByRole('tab', { name: 'Quadro de oficiais' })).toBeVisible()
+  await expect(page.getByRole('tab', { name: 'Presbíteros' })).toBeVisible()
+  await expect(page.getByRole('tab', { name: 'Diáconos' })).toBeVisible()
+  await expect(page.getByRole('tab', { name: 'Pastores' })).toBeVisible()
   await expect(page.getByRole('tab', { name: 'Avisos e prazos' })).toBeVisible()
   await expect(page.getByRole('tab', { name: 'Permissões' })).toBeVisible()
   await expect(page.getByRole('tab', { name: 'Processo eleitoral' })).toHaveCount(0)
-  await page.getByRole('button', { name: 'Ofícios registrados' }).click()
+  await page.getByRole('button', { name: 'Oficiais registrados' }).click()
   await expect(page.getByRole('link', { name: 'Registrar mandato na ficha do órgão' })).toHaveAttribute('href', '/orgaos')
 })
 
@@ -31,7 +33,7 @@ test('consulta oficiais e exercício com a funcionalidade habilitada', async ({ 
   await page.route('http://localhost:3000/**', route => {
     if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers })
     const url = new URL(route.request().url())
-    if (url.pathname === '/autorizacao/navegacao') return route.fulfill({ headers, json: { permissoes: {} } })
+    if (url.pathname === '/autorizacao/navegacao') return route.fulfill({ headers, json: { permissoes: { oficiais: ['view', 'create', 'edit'] } } })
     if (url.pathname === '/auth/profile') return route.fulfill({ headers, json: { sub: 'u', igreja_id: 'i', perfil: 'ADMINISTRADOR', username: 'Secretário', login: 's@example.invalid' } })
     if (url.pathname === '/pessoas') return route.fulfill({ headers, json: [{ id: 'p', nome_completo: 'Pessoa Sintética' }] })
     if (url.pathname === '/oficiais' && route.request().method() === 'POST') { criacao = route.request().postDataJSON(); return route.fulfill({ status: 201, headers, json: { id: 'novo' } }) }
@@ -40,13 +42,14 @@ test('consulta oficiais e exercício com a funcionalidade habilitada', async ({ 
     if (url.pathname === `/oficiais/${oficialId}/acervo-historico`) return route.fulfill({ headers, json: [] })
     if (url.pathname === `/oficiais/${oficialId}/periodos`) return route.fulfill({ headers, json: { mandatos: [], vinculos: [] } })
     if (url.pathname === `/oficiais/${oficialId}/eventos` && route.request().method() === 'POST') { ordenacao = route.request().postDataJSON(); return route.fulfill({ status: 201, headers, json: { id: 'evento' } }) }
-    if (url.pathname === '/oficiais/meu-acesso-sensivel') return route.fulfill({ headers, json: { pode_consultar: false, pode_registrar: false } })
+    if (url.pathname === '/oficiais/meu-acesso-sensivel') return route.fulfill({ headers, json: { operacoes: { HISTORICO_OFICIAIS_CONSULTAR: true, HISTORICO_OFICIAIS_REGISTRAR: true }, pode_consultar: false, pode_registrar: false } })
     if (url.pathname === '/oficiais/alertas') return route.fulfill({ headers, json: [] })
     if (url.pathname === `/oficiais/${oficialId}/exercicio`) return route.fulfill({ headers, json: { situacao: 'EM_EXERCICIO', data_referencia: url.searchParams.get('data') } })
     return route.fulfill({ headers, json: [] })
   })
   await page.goto('/oficiais')
-  await page.getByRole('button', { name: 'Ofícios registrados' }).click()
+  await page.getByRole('tab', { name: 'Diáconos' }).click()
+  await page.getByRole('button', { name: 'Oficiais registrados' }).click()
   await expect(page.getByText('Pessoa Sintética')).toBeVisible()
   await page.getByRole('button', { name: 'Consultar exercício' }).click()
   await expect(page.getByText(/Em exercício em/)).toBeVisible()
@@ -85,14 +88,15 @@ test('auditor com concessão consulta histórico restrito sem acesso de escrita'
   await page.route('http://localhost:3000/**', route => {
     if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers })
     const url = new URL(route.request().url())
-    if (url.pathname === '/autorizacao/navegacao') return route.fulfill({ headers, json: { permissoes: {} } })
+    if (url.pathname === '/autorizacao/navegacao') return route.fulfill({ headers, json: { permissoes: { oficiais: ['view'] } } })
     if (url.pathname === '/auth/profile') return route.fulfill({ headers, json: { sub: 'aud', igreja_id: 'i', perfil: 'AUDITOR', username: 'Auditor', login: 'a@example.invalid' } })
     if (url.pathname === '/oficiais') return route.fulfill({ headers, json: { itens: [{ id, tipo: 'DIACONO', pessoa: { id: 'p', nome_completo: 'Pessoa Restrita' } }], proximo_cursor: null } })
-    if (url.pathname === '/oficiais/meu-acesso-sensivel') return route.fulfill({ headers, json: { pode_consultar: true, pode_registrar: false } })
+    if (url.pathname === '/oficiais/meu-acesso-sensivel') return route.fulfill({ headers, json: { operacoes: { HISTORICO_OFICIAIS_CONSULTAR: true }, pode_consultar: true, pode_registrar: false } })
     if (url.pathname === `/oficiais/${id}/eventos-sensiveis`) return route.fulfill({ headers, json: [{ id: 'ev', tipo: 'SUSPENSAO', data_efeito: '2026-01-01', ordem: 1, autoridade: 'Conselho', evidencia: 'Ata restrita', observacoes: null, evento_restaurado_id: null }] })
     return route.fulfill({ headers, json: [] })
   })
   await page.goto('/oficiais')
+  await page.getByRole('tab', { name: 'Diáconos' }).click()
   await page.getByRole('button', { name: 'Eventos restritos' }).click()
   await expect(page.getByText('Evidência: Ata restrita')).toBeVisible()
   await expect(page.getByRole('button', { name: 'Registrar evento' })).toHaveCount(0)
@@ -106,12 +110,12 @@ test('administrador concede acesso específico a outro usuário', async ({ page 
   await page.route('http://localhost:3000/**', route => {
     if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers })
     const path = new URL(route.request().url()).pathname
-    if (path === '/autorizacao/navegacao') return route.fulfill({ headers, json: { permissoes: {} } })
+    if (path === '/autorizacao/navegacao') return route.fulfill({ headers, json: { permissoes: { oficiais: ['view'] } } })
     if (path === '/auth/profile') return route.fulfill({ headers, json: { sub: 'admin', igreja_id: 'i', perfil: 'ADMINISTRADOR', username: 'Admin', login: 'a@example.invalid' } })
     if (path === '/oficiais') return route.fulfill({ headers, json: { itens: [], proximo_cursor: null } })
     if (path === '/oficiais/alertas') return route.fulfill({ headers, json: [] })
     if (path === '/oficiais/meu-acesso-sensivel') return route.fulfill({ headers, json: { pode_consultar: false, pode_registrar: false } })
-    if (path === '/usuarios') return route.fulfill({ headers, json: [{ id: 'sec', nome_usuario: 'Secretário', email_login: 's@example.invalid', perfil: 'SECRETARIO', ativo: true }] })
+    if (path === '/usuarios') return route.fulfill({ headers, json: [{ id: 'sec', nome_usuario: 'Secretário', email_login: 's@example.invalid', perfil: 'COMUM', ativo: true }] })
     if (path === '/oficiais/acessos-sensiveis' && route.request().method() === 'POST') { enviado = route.request().postDataJSON(); return route.fulfill({ status: 201, headers, json: { id: 'grant' } }) }
     if (path === '/oficiais/acessos-sensiveis') return route.fulfill({ headers, json: [] })
     return route.fulfill({ headers, json: [] })
@@ -136,10 +140,10 @@ test('correção de data exige prévia e confirmação explícita', async ({ pag
   await page.route('http://localhost:3000/**', route => {
     if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers })
     const url = new URL(route.request().url())
-    if (url.pathname === '/autorizacao/navegacao') return route.fulfill({ headers, json: { permissoes: {} } })
-    if (url.pathname === '/auth/profile') return route.fulfill({ headers, json: { sub: 'u', igreja_id: 'i', perfil: 'SECRETARIO', username: 'Secretário', login: 's@example.invalid' } })
+    if (url.pathname === '/autorizacao/navegacao') return route.fulfill({ headers, json: { permissoes: { oficiais: ['view'] } } })
+    if (url.pathname === '/auth/profile') return route.fulfill({ headers, json: { sub: 'u', igreja_id: 'i', perfil: 'COMUM', username: 'Secretário', login: 's@example.invalid' } })
     if (url.pathname === '/oficiais') return route.fulfill({ headers, json: { itens: [{ id, tipo: 'DIACONO', pessoa: { id: 'p', nome_completo: 'Pessoa Teste' } }], proximo_cursor: null } })
-    if (url.pathname === '/oficiais/meu-acesso-sensivel') return route.fulfill({ headers, json: { pode_consultar: true, pode_registrar: true } })
+    if (url.pathname === '/oficiais/meu-acesso-sensivel') return route.fulfill({ headers, json: { operacoes: { HISTORICO_MEMBRESIA_CONSULTAR: true, HISTORICO_MEMBRESIA_RETIFICAR: true }, pode_consultar: true, pode_registrar: true } })
     if (url.pathname === '/oficiais/alertas' || url.pathname === `/oficiais/${id}/eventos-sensiveis` || url.pathname === `/oficiais/${id}/correcoes-data`) return route.fulfill({ headers, json: [] })
     if (url.pathname === '/oficiais/pessoas/p/eventos-para-ordem') return route.fulfill({ headers, json: [{ id: 'evento', tipo_evento: 'ADMISSAO', data_evento: '2024-01-01', rol: 'COMUNGANTES' }] })
     if (url.pathname.endsWith('/correcoes-data/previa')) return route.fulfill({ headers, json: { hash, data_anterior: '2024-01-01', data_nova: '2024-01-02', bloqueada: false, observacao: 'Comparação de rol.', mandatos: [], conferencias: [] } })
@@ -147,7 +151,8 @@ test('correção de data exige prévia e confirmação explícita', async ({ pag
     return route.fulfill({ headers, json: [] })
   })
   await page.goto('/oficiais')
-  await page.getByRole('button', { name: 'Ofícios registrados' }).click()
+  await page.getByRole('tab', { name: 'Diáconos' }).click()
+  await page.getByRole('button', { name: 'Oficiais registrados' }).click()
   await page.getByRole('button', { name: 'Eventos restritos' }).click()
   await page.getByRole('button', { name: 'Conferir correção de data de membresia' }).click()
   await page.getByLabel('Evento de membresia').selectOption('evento')
@@ -171,10 +176,11 @@ test('referência pastoral usa código exibido uma vez e confirmação local', a
   await page.route('http://localhost:3000/**', route => {
     if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers })
     const url = new URL(route.request().url()), path = url.pathname
-    if (path === '/autorizacao/navegacao') return route.fulfill({ headers, json: { permissoes: {} } })
-    if (path === '/auth/profile') return route.fulfill({ headers, json: { sub: 'u', igreja_id: 'i', perfil: 'SECRETARIO', username: 'Secretário', login: 's@example.invalid' } })
+    if (path === '/autorizacao/navegacao') return route.fulfill({ headers, json: { permissoes: { oficiais: ['view', 'edit'] } } })
+    if (path === '/auth/profile') return route.fulfill({ headers, json: { sub: 'u', igreja_id: 'i', perfil: 'COMUM', username: 'Secretário', login: 's@example.invalid' } })
     if (path === '/igrejas') return route.fulfill({ headers, json: [{ id: 'i', nome: 'Igreja A' }, { id: 'j', nome: 'Igreja B' }] })
-    if (path === '/oficiais') return route.fulfill({ headers, json: { itens: [{ id, tipo: 'PRESBITERO_DOCENTE', pessoa: { id: 'p', nome_completo: 'Docente Sintético' } }], proximo_cursor: null } })
+    if (path === '/pastores') return route.fulfill({ headers, json: [{ id, eventos: [], vinculos_pastorais: [], presidencias_conselho: [], tipo: 'PRESBITERO_DOCENTE', pessoa: { id: 'p', nome_completo: 'Docente Sintético' } }] })
+    if (path === '/oficiais') return route.fulfill({ headers, json: { itens: [], proximo_cursor: null } })
     if (path === '/oficiais/meu-acesso-sensivel') return route.fulfill({ headers, json: { pode_consultar: false, pode_registrar: false } })
     if (path === '/oficiais/alertas' || path === `/oficiais/${id}/acervo-historico`) return route.fulfill({ headers, json: [] })
     if (path === `/oficiais/${id}/periodos`) return route.fulfill({ headers, json: { mandatos: [], vinculos: [] } })
@@ -184,8 +190,9 @@ test('referência pastoral usa código exibido uma vez e confirmação local', a
     return route.fulfill({ headers, json: [] })
   })
   await page.goto('/oficiais')
-  await page.getByRole('button', { name: 'Ofícios registrados' }).click()
-  await page.getByRole('button', { name: 'Gerir registros' }).click()
+  await page.getByRole('tab', { name: 'Pastores' }).click()
+  await page.getByRole('button', { name: 'Ver cadastro' }).click()
+  await page.getByRole('button', { name: 'Gerir registros pastorais' }).click()
   await page.getByRole('button', { name: 'Referência entre igrejas' }).click()
   const convite = page.locator('form').filter({ has: page.getByRole('heading', { name: 'Criar código para outra igreja' }) })
   await convite.getByLabel('Igreja destinatária').selectOption('j')
@@ -212,7 +219,7 @@ test('avisos internos exigem configuração e destinatário escolhido', async ({
   await page.route('http://localhost:3000/**', route => {
     if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers })
     const path = new URL(route.request().url()).pathname, method = route.request().method()
-    if (path === '/autorizacao/navegacao') return route.fulfill({ headers, json: { permissoes: { oficiais: ['view'] } } })
+    if (path === '/autorizacao/navegacao') return route.fulfill({ headers, json: { permissoes: { oficiais: ['view', 'create'], 'notificacoes-oficiais': ['view'] } } })
     if (path === '/auth/profile') return route.fulfill({ headers, json: { sub: 'admin', igreja_id: 'i', perfil: 'ADMINISTRADOR', username: 'Admin', login: 'a@example.invalid' } })
     if (path === '/oficiais') return route.fulfill({ headers, json: { itens: [], proximo_cursor: null } })
     if (path === '/oficiais/alertas' || path === '/oficiais/acessos-sensiveis') return route.fulfill({ headers, json: [] })
@@ -221,7 +228,7 @@ test('avisos internos exigem configuração e destinatário escolhido', async ({
     if (path === '/oficiais/notificacoes/aviso/lida') { lido = true; return route.fulfill({ headers, json: { lida: true } }) }
     if (path === '/oficiais/configuracao-alertas' && method === 'POST') { politica = { ...route.request().postDataJSON(), atualizado_em: '2026-01-01T00:00:00Z' }; return route.fulfill({ status: 201, headers, json: politica }) }
     if (path === '/oficiais/configuracao-alertas') return route.fulfill({ headers, json: { politica, destinatarios: [], execucao: null } })
-    if (path === '/usuarios') return route.fulfill({ headers, json: [{ id: 'sec', nome_usuario: 'Secretário', email_login: 's@example.invalid', perfil: 'SECRETARIO', ativo: true }] })
+    if (path === '/usuarios') return route.fulfill({ headers, json: [{ id: 'sec', nome_usuario: 'Secretário', email_login: 's@example.invalid', perfil: 'COMUM', ativo: true }] })
     if (path === '/oficiais/destinatarios-alertas') { adicionado = route.request().postDataJSON(); return route.fulfill({ status: 201, headers, json: { id: 'inscricao' } }) }
     return route.fulfill({ headers, json: [] })
   })
@@ -255,10 +262,10 @@ test('ordenação do mesmo dia exige sequência explícita e prévia', async ({ 
   await page.route('http://localhost:3000/**', route => {
     if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers })
     const path = new URL(route.request().url()).pathname
-    if (path === '/autorizacao/navegacao') return route.fulfill({ headers, json: { permissoes: {} } })
-    if (path === '/auth/profile') return route.fulfill({ headers, json: { sub: 'u', igreja_id: 'i', perfil: 'SECRETARIO', username: 'Secretário', login: 's@example.invalid' } })
+    if (path === '/autorizacao/navegacao') return route.fulfill({ headers, json: { permissoes: { oficiais: ['view'] } } })
+    if (path === '/auth/profile') return route.fulfill({ headers, json: { sub: 'u', igreja_id: 'i', perfil: 'COMUM', username: 'Secretário', login: 's@example.invalid' } })
     if (path === '/oficiais') return route.fulfill({ headers, json: { itens: [{ id, tipo: 'DIACONO', pessoa: { id: 'p', nome_completo: 'Pessoa Teste' } }], proximo_cursor: null } })
-    if (path === '/oficiais/meu-acesso-sensivel') return route.fulfill({ headers, json: { pode_consultar: true, pode_registrar: true } })
+    if (path === '/oficiais/meu-acesso-sensivel') return route.fulfill({ headers, json: { operacoes: { HISTORICO_MEMBRESIA_CONSULTAR: true, HISTORICO_MEMBRESIA_RETIFICAR: true }, pode_consultar: true, pode_registrar: true } })
     if (path === '/oficiais/alertas' || path === '/oficiais/notificacoes' || path === `/oficiais/${id}/eventos-sensiveis` || path === `/oficiais/${id}/ordenacoes-dia`) return route.fulfill({ headers, json: [] })
     if (path === '/oficiais/pessoas/p/eventos-para-ordem') return route.fulfill({ headers, json: [{ id: 'evento-1', tipo_evento: 'ADMISSAO', data_evento: '2024-01-01', ordem_dia: null, rol: 'NAO_COMUNGANTES' }, { id: 'evento-2', tipo_evento: 'MUDANCA_DE_ROL', data_evento: '2024-01-01', ordem_dia: null, rol: 'COMUNGANTES' }] })
     if (path.endsWith('/ordenacoes-dia/previa')) return route.fulfill({ headers, json: { hash, data_evento: '2024-01-01', itens: [], bloqueada: false, observacao: 'Sequência conferida.', inconsistencias_rol_origem: [], mandatos: [] } })
@@ -266,7 +273,8 @@ test('ordenação do mesmo dia exige sequência explícita e prévia', async ({ 
     return route.fulfill({ headers, json: [] })
   })
   await page.goto('/oficiais')
-  await page.getByRole('button', { name: 'Ofícios registrados' }).click()
+  await page.getByRole('tab', { name: 'Diáconos' }).click()
+  await page.getByRole('button', { name: 'Oficiais registrados' }).click()
   await page.getByRole('button', { name: 'Eventos restritos' }).click()
   await page.getByRole('button', { name: 'Conferir ordem de atos no mesmo dia' }).click()
   await page.getByLabel('Data com atos a ordenar').selectOption('2024-01-01')
@@ -288,8 +296,8 @@ test('rol inclui apenas históricos documentados com sequência conhecida', asyn
   await page.route('http://localhost:3000/**', route => {
     if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers })
     const path = new URL(route.request().url()).pathname
-    if (path === '/autorizacao/navegacao') return route.fulfill({ headers, json: { permissoes: {} } })
-    if (path === '/auth/profile') return route.fulfill({ headers, json: { sub: 'u', igreja_id: 'i', perfil: 'SECRETARIO', username: 'Secretário', login: 's@example.invalid' } })
+    if (path === '/autorizacao/navegacao') return route.fulfill({ headers, json: { permissoes: { pessoas: ['view'], 'eventos-membresia': ['view'] } } })
+    if (path === '/auth/profile') return route.fulfill({ headers, json: { sub: 'u', igreja_id: 'i', perfil: 'COMUM', username: 'Secretário', login: 's@example.invalid' } })
     if (path === '/pessoas') return route.fulfill({ headers, json: [
       { id: 'a', nome_completo: 'Alice Futura', data_nascimento: '1990-01-01', sexo: 'FEMININO',
         grupo_familiar_id: 'g', grupos_familiares: { id: 'g', nome_familia: 'Futura' } },
@@ -308,7 +316,7 @@ test('rol inclui apenas históricos documentados com sequência conhecida', asyn
   })
   await page.goto('/rol-membros')
   await expect(page.getByRole('row').filter({ hasText: 'Alice Futura' })).toContainText('Comungantes')
-  await expect(page.getByRole('row', { name: /Alice Futura/ }).getByRole('cell', { name: 'Profissão de Fé', exact: true })).toBeVisible()
+  await expect(page.getByRole('row', { name: /Alice Futura/ }).getByRole('cell').filter({ hasText: /^Profissão de Fé$/ })).toBeVisible()
   await expect(page.getByRole('row').filter({ hasText: 'Bruno Ambíguo' })).toHaveCount(0)
   await expect(page.getByRole('row').filter({ hasText: 'Carla Sem Ata' })).toHaveCount(0)
   await expect(page.getByText('Histórico indeterminado', { exact: true })).toHaveCount(0)
@@ -383,8 +391,8 @@ test('subpáginas do rol filtram por nome, idade, modalidade e tempo', async ({ 
   await page.route('http://localhost:3000/**', route => {
     if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers })
     const path = new URL(route.request().url()).pathname
-    if (path === '/autorizacao/navegacao') return route.fulfill({ headers, json: { permissoes: {} } })
-    if (path === '/auth/profile') return route.fulfill({ headers, json: { sub: 'u', igreja_id: 'i', perfil: 'SECRETARIO', username: 'Secretário', login: 's@example.invalid' } })
+    if (path === '/autorizacao/navegacao') return route.fulfill({ headers, json: { permissoes: { pessoas: ['view'], 'eventos-membresia': ['view'] } } })
+    if (path === '/auth/profile') return route.fulfill({ headers, json: { sub: 'u', igreja_id: 'i', perfil: 'COMUM', username: 'Secretário', login: 's@example.invalid' } })
     if (path === '/pessoas') return route.fulfill({ headers, json: [
       { id: 'a', nome_completo: 'Érica Almeida', data_nascimento: '1980-05-10', sexo: 'FEMININO' },
       { id: 'b', nome_completo: 'Bruna Oliveira', data_nascimento: '2000-05-10', sexo: 'FEMININO' },
@@ -455,10 +463,10 @@ test('decisão formal autoriza apenas prévia eleitoral e mantém sinalização 
   await page.route('http://localhost:3000/**', route => {
     if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers })
     const path = new URL(route.request().url()).pathname, method = route.request().method()
-    if (path === '/autorizacao/navegacao') return route.fulfill({ headers, json: { permissoes: {} } })
-    if (path === '/auth/profile') return route.fulfill({ headers, json: { sub: 'u', igreja_id: 'i', perfil: 'SECRETARIO', username: 'Secretário', login: 's@example.invalid' } })
+    if (path === '/autorizacao/navegacao') return route.fulfill({ headers, json: { permissoes: { oficiais: ['view'] } } })
+    if (path === '/auth/profile') return route.fulfill({ headers, json: { sub: 'u', igreja_id: 'i', perfil: 'COMUM', username: 'Secretário', login: 's@example.invalid' } })
     if (path === '/oficiais') return route.fulfill({ headers, json: { itens: [{ id, tipo: 'DIACONO', pessoa: { id: 'p', nome_completo: 'Pessoa Teste' } }], proximo_cursor: null } })
-    if (path === '/oficiais/meu-acesso-sensivel') return route.fulfill({ headers, json: { pode_consultar: true, pode_registrar: true } })
+    if (path === '/oficiais/meu-acesso-sensivel') return route.fulfill({ headers, json: { operacoes: { HISTORICO_MEMBRESIA_CONSULTAR: true, HISTORICO_MEMBRESIA_RETIFICAR: true, REVISOES_ELEITORAIS_DECIDIR: true }, pode_consultar: true, pode_registrar: true } })
     if (path === '/oficiais/pessoas/p/eventos-para-ordem') return route.fulfill({ headers, json: [{ id: 'evento', tipo_evento: 'ADMISSAO', data_evento: '2024-01-01', ordem_dia: null, rol: 'COMUNGANTES' }] })
     if (path === '/oficiais/pessoas/p/correcoes-data/previa') return route.fulfill({ headers, json: { hash, data_anterior: '2024-01-01', data_nova: '2024-03-01', bloqueada: true, origens_invalidadas: [], observacao: 'Há impacto eleitoral.', mandatos: [], conferencias: [] } })
     if (path === '/oficiais/pessoas/p/revisoes-eleitorais' && method === 'POST') { decisao = route.request().postDataJSON(); return route.fulfill({ status: 201, headers, json: { id: 'decisao' } }) }
@@ -466,7 +474,8 @@ test('decisão formal autoriza apenas prévia eleitoral e mantém sinalização 
     return route.fulfill({ headers, json: [] })
   })
   await page.goto('/oficiais')
-  await page.getByRole('button', { name: 'Ofícios registrados' }).click()
+  await page.getByRole('tab', { name: 'Diáconos' }).click()
+  await page.getByRole('button', { name: 'Oficiais registrados' }).click()
   await page.getByRole('button', { name: 'Eventos restritos' }).click()
   await page.getByRole('button', { name: 'Conferir correção de data de membresia' }).click()
   await page.getByLabel('Evento de membresia').selectOption('evento')

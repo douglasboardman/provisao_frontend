@@ -66,6 +66,20 @@
 .rf-pagina :is(th,td) { padding: 1.3mm 2mm }
 .rf-continuacao { padding-bottom: 2mm; border-bottom: 1px solid #84988e; font-size: 8pt; color: #49554e }
 .rf-pagina footer { font-size: 8pt }
+@media screen {
+  .rf-folha {
+    color: var(--color-foreground);
+    border: 0;
+    border-radius: var(--radius-panel);
+    box-shadow: var(--shadow-sm);
+  }
+  .rf-identidade, .rf-responsaveis, .rf-resumo div { border-color: var(--color-primary); }
+  .rf-folha :is(th,td) { border: 1px solid var(--color-border); padding: .75rem; }
+  .rf-folha thead th, .rf-folha .rf-subtotal, .rf-resumo div, .rf-responsaveis {
+    color: var(--color-foreground);
+    background: var(--color-accent);
+  }
+}
 @media print {
   @page financeiro { size: A4 portrait; margin: 14mm 0 10mm }
   body:has(> .rf-impressao) { page: financeiro; margin: 0; background: white }

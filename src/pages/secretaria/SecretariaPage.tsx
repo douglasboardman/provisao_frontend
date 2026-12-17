@@ -8,7 +8,7 @@ import { ListaDocumentos } from './ListaDocumentos'
 import { PendenciasDocumentais, RegistrosVinculados } from './RegistrosDocumentais'
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router'
 import { ArrowLeft } from 'lucide-react'
-import { ModificadorContexto, CabecalhoArea } from '../../components/shared/Workspace'
+import { ModificadorContexto, CabecalhoArea, WorkspaceHeader } from '../../components/shared/Workspace'
 import { Metadados } from './FichaDocumento'
 import { useEffect, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
@@ -69,19 +69,12 @@ function SecretariaConteudo({ identidade, admin }: { identidade: string; admin: 
     ? abaPedida : contexto ? 'documentos' : abasExtras[0]
   const retornoReuniao = typeof local.state?.origemReuniao === 'string' && local.state.origemReuniao.startsWith('/orgaos?') ? local.state.origemReuniao : undefined
   const origemConsulta = local.state?.origemConsulta === true
-  if (documentoId && contexto) return <div className="workspace space-y-3">
-    <header className="flex flex-wrap items-center justify-between gap-2">
-      <div className="flex items-center gap-2">
-        <ICONES.documento aria-hidden="true" className="size-5 shrink-0 text-purple" />
-        <div className="flex flex-wrap items-baseline gap-x-3">
-          <h1 className="text-lg font-bold">Documento</h1>
-          <p className="text-sm text-muted-foreground">{contexto.nome}</p>
-        </div>
-      </div>
+  if (documentoId && contexto) return <div className="workspace">
+    <WorkspaceHeader icon={ICONES.documento} title="Documento" description={contexto.nome}>
       <Button variant="outline" size="sm" onClick={() => origemConsulta ? navegar(-1) : navegar(retornoReuniao ?? '/acervo' + (local.state?.retorno || '?contexto=' + encodeURIComponent(contexto.id)))}>
         <ArrowLeft />{origemConsulta ? 'Voltar à consulta' : retornoReuniao ? 'Voltar à reunião' : 'Voltar ao contexto'}
       </Button>
-    </header>
+    </WorkspaceHeader>
     <ContextoConteudo key={documentoId} documentoId={documentoId} versaoAberta={busca.get('versao') ?? undefined} identidade={identidade} contexto={contexto} admin={admin} abrir={(id, editar) => abrir(contexto.id, id, undefined, editar)} />
   </div>
 

@@ -11,7 +11,7 @@ export function PainelDashboard({ titulo, icone, controle, empilharControleNoCel
   children: ReactNode
 }) {
   return <section className="surface space-y-3">
-    <div className={'flex items-start justify-between gap-3' + (empilharControleNoCelular ? ' max-sm:flex-col' : '')}>
+    <div className={'bloco-topo flex flex-wrap items-center justify-between gap-3' + (empilharControleNoCelular ? ' max-sm:flex-col' : '')}>
       <CabecalhoPainel titulo={titulo} icone={icone}/>
       {controle}
     </div>

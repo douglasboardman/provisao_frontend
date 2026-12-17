@@ -33,12 +33,12 @@ function Conteudo({ dados: resposta, comum }: { dados: Dashboard; comum: boolean
     ]),
   ]
   return <>
-    <div className="grid grid-cols-2 gap-3 xl:grid-cols-4 sm:gap-4">
+    <div className="metric-grid">
       {indicadores.map(({ nome, icone: Icon, cor, valor }) =>
-        <div key={nome} className="surface flex min-w-0 flex-col items-start gap-3 sm:flex-row sm:items-center">
-          <span className={'grid size-10 shrink-0 place-items-center rounded-xl text-white ' + cor}><Icon size={22} aria-hidden="true"/></span>
+        <div key={nome} className="indicador surface flex min-w-0 flex-col gap-3 sm:flex-row-reverse sm:items-center sm:justify-between">
+          <span className={'grid size-11 shrink-0 place-items-center rounded-full text-white ' + cor}><Icon size={22} aria-hidden="true"/></span>
           <div className="min-w-0"><p className="text-sm text-muted-foreground">{nome}</p>
-            {valor === null ? <p className="text-xs text-muted-foreground">Sem acesso</p> : <p className="font-heading text-2xl font-bold tabular-nums">{valor}</p>}
+            {valor === null ? <p className="text-xs text-muted-foreground">Sem acesso</p> : <p className="font-heading text-2xl font-semibold tabular-nums">{valor}</p>}
           </div>
         </div>)}
     </div>

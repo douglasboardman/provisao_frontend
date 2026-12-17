@@ -23,7 +23,7 @@ const mesPorExtenso = new Intl.DateTimeFormat('pt-BR', { month: 'long', year: 'n
 
 export function TotaisMesCorrente({ mes }: { mes: FluxoMensal }) {
   const referencia = mesPorExtenso.format(new Date(mes.mes + '-01T00:00:00Z'))
-  return <div className="grid min-w-0 gap-4 sm:grid-cols-2">
+  return <div className="grid min-w-0 gap-(--gutter) sm:grid-cols-2">
     <ValorFinanceiro tipo="receitas" titulo="Total de entradas do mês" valor={mes.receitas} referencia={referencia}/>
     <ValorFinanceiro tipo="despesas" titulo="Total de saídas do mês" valor={mes.despesas} referencia={referencia}/>
   </div>

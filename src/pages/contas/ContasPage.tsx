@@ -131,16 +131,12 @@ export function ContasPage() {
 
   const columns: Column<Conta>[] = [
     {
-      key: "cor_hex",
-      header: "Cor",
-      render: (item) =>
-        item.cor_hex ? (
-          <div className="w-6 h-6 rounded-full border border-border" style={{ backgroundColor: item.cor_hex }} />
-        ) : (
-          <div className="w-6 h-6 rounded-full border border-border bg-muted" />
-        ),
+      key: "descricao", header: "Descrição", sortable: true,
+      render: item => <span className="flex items-center gap-2 font-medium">
+        <span className="size-3 shrink-0 rounded-full border bg-muted" style={{ backgroundColor: item.cor_hex ?? undefined }} />
+        {item.descricao}
+      </span>,
     },
-    { key: "descricao", header: "Descrição", sortable: true },
     { key: "banco", header: "Banco", render: (item) => <span>{item.banco ?? "—"}</span> },
     { key: "tipo_conta", header: "Tipo", render: (item) => <Badge variant="secondary">{TIPO_LABELS[item.tipo_conta]}</Badge> },
     {
@@ -148,7 +144,7 @@ export function ContasPage() {
       header: "Saldo Inicial",
       sortable: true,
       render: (item) => (
-        <span className="font-mono">
+        <span className="tabular-nums whitespace-nowrap">
           {Number(item.saldo_inicial).toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}
         </span>
       ),
@@ -159,12 +155,12 @@ export function ContasPage() {
     ? (item: Conta) => (
         <div className="flex gap-1">
           {canEdit && (
-            <Button variant="ghost" size="icon" onClick={() => openEdit(item)}>
+            <Button variant="ghost" size="icon" aria-label={`Editar ${item.descricao}`} onClick={() => openEdit(item)}>
               <Pencil size={16} />
             </Button>
           )}
           {canDelete && (
-            <Button variant="ghost" size="icon" onClick={() => setDeleteTarget(item)}>
+            <Button variant="ghost" size="icon" aria-label={`Excluir ${item.descricao}`} onClick={() => setDeleteTarget(item)}>
               <Trash2 size={16} className="text-destructive" />
             </Button>
           )}

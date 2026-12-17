@@ -46,7 +46,7 @@ test('administrador confirma vínculo de pessoa', async ({ page }) => {
     if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers })
     const path = new URL(route.request().url()).pathname
     if (path === '/auth/profile') return route.fulfill({ headers, json: { sub: 'admin', igreja_id: 'igreja', perfil: 'ADMINISTRADOR', username: 'Admin', login: 'admin@example.invalid' } })
-    if (path === '/autorizacao/navegacao') return route.fulfill({ headers, json: { permissoes: {} } })
+    if (path === '/autorizacao/navegacao') return route.fulfill({ headers, json: { permissoes: { usuarios: ['view', 'edit'] } } })
     if (path === '/usuarios' && route.request().method() === 'GET') return route.fulfill({ headers, json: [{ id: 'conta', nome_usuario: 'Conta Teste', email_login: 'conta@example.invalid', perfil: 'OPERADOR', ativo: true, pessoa_id: null }] })
     if (path === '/pessoas') return route.fulfill({ headers, json: [{ id: 'pessoa', nome_completo: 'Pessoa Teste' }] })
     if (path === '/usuarios/conta/pessoa') { linked = route.request().postDataJSON(); return route.fulfill({ headers, json: { pessoa_id: 'pessoa' } }) }
@@ -193,7 +193,23 @@ test('sessão recente com último código permite preparar novo lote usando a se
   expect(payload).toEqual({ senha: 'senha-sintetica' })
 })
 
+test('administrador consulta a fila de envio de e-mails', async ({ page }) => {
+  const headers = { 'Access-Control-Allow-Origin': 'http://127.0.0.1:4179', 'Access-Control-Allow-Credentials': 'true', 'Access-Control-Allow-Headers': 'content-type,x-provisao-request', 'Access-Control-Allow-Methods': 'GET, POST, OPTIONS' }
+  await page.route('http://localhost:3000/**', route => {
+    if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers })
+    const path = new URL(route.request().url()).pathname
+    if (path === '/auth/profile') return route.fulfill({ headers, json: { sub: 'admin', igreja_id: 'igreja', perfil: 'ADMINISTRADOR', username: 'Admin', login: 'admin@example.invalid' } })
+    if (path === '/autorizacao/navegacao') return route.fulfill({ headers, json: { permissoes: { usuarios: ['view'] } } })
+    if (path === '/usuarios/indicadores-fila') return route.fulfill({ headers, json: { pendentes: 1, processando: 0, falhas: 1, mais_antigo_pendente: null, falhas_recentes: [{ criado_em: '2026-11-16T00:00:00Z', tentativas: 8, tipo: 'CONVITE', destinatario: 'teste@example.invalid' }] } })
+    return route.fulfill({ headers, json: [] })
+  })
+  await page.goto('/usuarios')
+  await page.getByRole('tab', { name: 'Envio de e-mails' }).click()
+  await expect(page.getByText('teste@example.invalid — convite; 8 tentativas')).toBeVisible()
+})
+
 test('administrador registra competência com referência institucional', async ({ page }) => {
+  test.skip(['VITE_FEATURE_GOVERNANCA', 'VITE_FEATURE_ORGAOS', 'VITE_FEATURE_ORGAOS_GESTAO'].some(k => process.env[k] !== 'true'), 'Exige gestão dos órgãos.')
   const headers = { 'Access-Control-Allow-Origin': 'http://127.0.0.1:4179', 'Access-Control-Allow-Credentials': 'true', 'Access-Control-Allow-Headers': 'content-type,x-provisao-request', 'Access-Control-Allow-Methods': 'GET, POST, OPTIONS' }
   const manager = 'e1000000-0000-4000-8000-000000000010'
   let granted: unknown
@@ -201,21 +217,25 @@ test('administrador registra competência com referência institucional', async 
     if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers })
     const path = new URL(route.request().url()).pathname
     if (path === '/auth/profile') return route.fulfill({ headers, json: { sub: 'admin', igreja_id: 'igreja', perfil: 'ADMINISTRADOR', username: 'Admin', login: 'admin@example.invalid' } })
-    if (path === '/autorizacao/navegacao') return route.fulfill({ headers, json: { permissoes: {} } })
-    if (path === '/usuarios/indicadores-fila') return route.fulfill({ headers, json: { pendentes: 1, processando: 0, falhas: 1, mais_antigo_pendente: null, falhas_recentes: [{ criado_em: '2026-11-16T00:00:00Z', tentativas: 8, tipo: 'CONVITE', destinatario: 'teste@example.invalid' }] } })
-    if (path === '/usuarios') return route.fulfill({ headers, json: [{ id: manager, nome_usuario: 'Gestor Teste', email_login: 'gestor@example.invalid', perfil: 'GESTOR', ativo: true, pessoa_id: 'pessoa' }] })
-    if (path === '/solicitacoes-acesso/competencias' && route.request().method() === 'POST') { granted = route.request().postDataJSON(); return route.fulfill({ headers, json: { id: 'competencia' } }) }
+    if (path === '/autorizacao/navegacao') return route.fulfill({ headers, json: { permissoes: { orgaos: ['view', 'edit'] } } })
+    if (path === '/orgaos/relogio') return route.fulfill({ headers, json: { data_operacional: '2026-11-20', fuso_iana: 'America/Sao_Paulo' } })
+    if (path === '/orgaos') return route.fulfill({ headers, json: { itens: [], proximo_cursor: null } })
+    if (path === '/usuarios') return route.fulfill({ headers, json: [{ id: manager, nome_usuario: 'Gestor Teste', email_login: 'gestor@example.invalid', perfil: 'COMUM', ativo: true, pessoa_id: 'pessoa' }] })
+    if (path === '/orgaos/gestao/competencias' && route.request().method() === 'POST') { granted = route.request().postDataJSON(); return route.fulfill({ headers, json: { id: 'competencia' } }) }
     return route.fulfill({ headers, json: [] })
   })
-  await page.goto('/usuarios')
-  await page.getByRole('tab', { name: 'Envio de e-mails' }).click()
-  await expect(page.getByText('teste@example.invalid — convite; 8 tentativas')).toBeVisible()
-  await page.getByRole('tab', { name: 'Competências' }).click()
-  await page.getByLabel('Gestor vinculado a pessoa').click()
+  await page.goto('/orgaos')
+  await page.getByRole('tab', { name: 'Administração institucional' }).click()
+  await page.getByRole('button', { name: 'Registrar competência de gestor' }).click()
+  await page.getByLabel('Responsável vinculado a pessoa').fill('Gestor')
   await page.getByRole('option', { name: 'Gestor Teste' }).click()
-  await page.getByLabel('Referência da evidência institucional').fill('Ata institucional 001/2026')
-  await page.getByRole('button', { name: 'Registrar competência' }).click()
-  await expect.poll(() => granted).toEqual({ usuario_id: manager, referencia: 'Ata institucional 001/2026' })
+  await page.getByLabel('Autoridade declarada').fill('Conselho')
+  await page.getByLabel('Referência ou evidência').fill('Ata institucional 001/2026')
+  await page.getByRole('button', { name: 'Salvar competência' }).click()
+  await expect.poll(() => granted).toEqual({
+    usuario_id: manager, inicio: '2026-11-20', autoridade: 'Conselho',
+    evidencia: 'Ata institucional 001/2026', idempotencia: expect.any(String),
+  })
 })
 
 test('cancelamento exige ação explícita e apresenta erro no próprio link', async ({ page }) => {

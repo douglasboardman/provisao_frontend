@@ -3,7 +3,7 @@ import { useNavigate, Link } from 'react-router'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
-import { User, Lock, Eye, EyeOff } from 'lucide-react'
+import { User, Lock, Eye, EyeOff, LogIn, KeyRound, Plus } from 'lucide-react'
 import { authApi } from '../../api/auth'
 import { useAuthStore } from '../../stores/auth'
 import { ApiRequestError } from '../../api/client'
@@ -84,17 +84,17 @@ export function LoginPage() {
   if (credentials) return (
     <AuthCard title="Autenticação">
       <form onSubmit={mfa.handleSubmit(onMfaSubmit)} className="flex flex-col gap-4">
-        <p className="text-sm text-white/80">Informe os 6 dígitos do aplicativo autenticador ou um código de recuperação do ProVisão com 24 caracteres.</p>
-        {error && <div role="alert" className="rounded-lg bg-white/10 p-3 text-sm text-white">{error}</div>}
+        <p className="text-sm text-muted-foreground">Informe os 6 dígitos do aplicativo autenticador ou um código de recuperação do ProVisão com 24 caracteres.</p>
+        {error && <div role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-destructive">{error}</div>}
         <div>
-          <label htmlFor="mfa-code" className="mb-1 block text-sm text-white/80">Código de autenticação</label>
-          <input id="mfa-code" {...mfa.register('codigo')} autoFocus autoComplete="one-time-code" autoCapitalize="none" spellCheck={false} maxLength={24} aria-invalid={!!mfa.formState.errors.codigo} aria-describedby={mfa.formState.errors.codigo ? 'mfa-error' : undefined} className="w-full rounded-lg bg-[#4B336E] px-4 py-3 text-white outline-none focus:ring-2 focus:ring-white/30" />
-          {mfa.formState.errors.codigo && <p id="mfa-error" className="mt-1 text-xs text-white/70">{mfa.formState.errors.codigo.message}</p>}
+          <label htmlFor="mfa-code" className="mb-1 block text-sm text-muted-foreground">Código de autenticação</label>
+          <input id="mfa-code" {...mfa.register('codigo')} autoFocus autoComplete="one-time-code" autoCapitalize="none" spellCheck={false} maxLength={24} aria-invalid={!!mfa.formState.errors.codigo} aria-describedby={mfa.formState.errors.codigo ? 'mfa-error' : undefined} className="w-full px-4 py-2 text-foreground" />
+          {mfa.formState.errors.codigo && <p id="mfa-error" className="mt-1 text-xs text-destructive">{mfa.formState.errors.codigo.message}</p>}
         </div>
-        <button type="submit" disabled={mfa.formState.isSubmitting} className="mt-2 w-full rounded-full py-3 font-semibold text-gray-800 transition-opacity hover:opacity-90 disabled:opacity-60" style={{ backgroundColor: '#d1d76b' }}>
+        <button type="submit" disabled={mfa.formState.isSubmitting} className="acesso-enviar mt-2 disabled:opacity-60">
           {mfa.formState.isSubmitting ? 'Verificando...' : 'Confirmar código'}
         </button>
-        <button type="button" disabled={mfa.formState.isSubmitting} onClick={voltar} className="text-sm text-white hover:underline disabled:opacity-60">Voltar ao login</button>
+        <button type="button" disabled={mfa.formState.isSubmitting} onClick={voltar} className="text-sm text-foreground hover:underline disabled:opacity-60">Voltar ao login</button>
       </form>
     </AuthCard>
   )
@@ -103,27 +103,27 @@ export function LoginPage() {
     <AuthCard title="Log in">
       <form onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-4">
         {error && (
-          <div role="alert" className="rounded-lg bg-white/10 p-3 text-sm text-white">{error}</div>
+          <div role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-destructive">{error}</div>
         )}
 
         <IgrejaSelect value={watch('igreja_id')} onChange={(value) => setValue('igreja_id', value, { shouldValidate: true })} />
-        {errors.igreja_id && <p className="text-xs text-white/70">{errors.igreja_id.message}</p>}
+        {errors.igreja_id && <p className="text-xs text-destructive">{errors.igreja_id.message}</p>}
         {/* E-mail */}
         <div>
           <div className="relative">
             <User
               size={16}
-              className="absolute left-3 top-1/2 -translate-y-1/2 text-white/60"
+              className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground"
             />
             <input
               {...register('login')}
               autoComplete="username"
-              placeholder="E-mail"
-              className="w-full rounded-lg bg-[#4B336E] py-3 pl-10 pr-4 text-white placeholder-white/60 outline-none focus:ring-2 focus:ring-white/30"
+              aria-label="E-mail" placeholder="E-mail"
+              className="w-full py-2 pl-10 pr-4 text-foreground"
             />
           </div>
           {errors.login && (
-            <p className="mt-1 text-xs text-white/70">{errors.login.message}</p>
+            <p className="mt-1 text-xs text-destructive">{errors.login.message}</p>
           )}
         </div>
 
@@ -132,53 +132,42 @@ export function LoginPage() {
           <div className="relative">
             <Lock
               size={16}
-              className="absolute left-3 top-1/2 -translate-y-1/2 text-white/60"
+              className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground"
             />
             <input
               {...register('senha')}
               autoComplete="current-password"
               type={showPassword ? 'text' : 'password'}
-              placeholder="Senha"
-              className="w-full rounded-lg bg-[#4B336E] py-3 pl-10 pr-10 text-white placeholder-white/60 outline-none focus:ring-2 focus:ring-white/30"
+              aria-label="Senha" placeholder="Senha"
+              className="w-full py-2 pl-10 pr-10 text-foreground"
             />
             <button
               type="button"
+              aria-label={showPassword ? 'Ocultar senha' : 'Mostrar senha'}
               onClick={() => setShowPassword((v) => !v)}
-              className="absolute right-3 top-1/2 -translate-y-1/2 text-white/60 hover:text-white"
+              className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-primary"
             >
               {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
             </button>
           </div>
           {errors.senha && (
-            <p className="mt-1 text-xs text-white/70">{errors.senha.message}</p>
+            <p className="mt-1 text-xs text-destructive">{errors.senha.message}</p>
           )}
-        </div>
-
-        {/* Esqueci */}
-        <div className="text-right">
-          <Link
-            to="/forgot-password"
-            className="text-sm italic text-white/80 hover:text-white"
-          >
-            Esqueci minha senha
-          </Link>
         </div>
 
         {/* Botão */}
         <button
           type="submit"
           disabled={isSubmitting}
-          className="mt-2 w-full rounded-full py-3 font-semibold text-gray-800 transition-opacity hover:opacity-90 disabled:opacity-60"
-          style={{ backgroundColor: '#d1d76b' }}
+          className="acesso-enviar mt-2 disabled:opacity-60"
         >
+          <LogIn size={16} aria-hidden />
           {isSubmitting ? 'Entrando...' : 'Log in'}
         </button>
 
-        {/* Solicitar cadastro */}
-        <div className="text-center">
-          <Link to="/register" className="text-sm text-white hover:underline">
-            Solicitar Cadastro
-          </Link>
+        <div className="acesso-links">
+          <Link to="/forgot-password"><KeyRound size={14} aria-hidden />Esqueci minha senha</Link>
+          <Link to="/register"><Plus size={15} aria-hidden />Solicitar Cadastro</Link>
         </div>
       </form>
     </AuthCard>

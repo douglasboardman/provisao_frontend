@@ -1,5 +1,5 @@
 import { ICONES } from '../../lib/icones'
-import { AlternarConteudo } from '../../components/shared/Workspace'
+import { AlternarConteudo, WorkspaceHeader } from '../../components/shared/Workspace'
 import { useState } from "react"
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query"
 import { useForm } from "react-hook-form"
@@ -194,19 +194,15 @@ export function TiposPage() {
     : undefined
 
   return (
-    <div className="p-8 space-y-6">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-heading font-bold">Tipos</h1>
-          <p className="text-sm text-muted-foreground">Gerencie os tipos de despesas e receitas</p>
-        </div>
+    <div className="workspace">
+      <WorkspaceHeader icon={ICONES.tiposFinanceiros} title="Tipos" description="Gerencie os tipos de despesas e receitas">
         {perm.canCreate && (
           <Button onClick={openCreate}>
             <Plus size={18} className="mr-2" />
             Novo Tipo
           </Button>
         )}
-      </div>
+      </WorkspaceHeader>
 
       <AlternarConteudo titulo="Tipos financeiros" ativa={tab} selecionar={setTab}
         opcoes={[{ id: 'despesa', nome: 'Despesas' }, { id: 'receita', nome: 'Receitas' }] as const} />

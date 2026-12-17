@@ -1,3 +1,4 @@
+import { useConfirmacao } from '../../components/shared/use-confirmacao'
 import { ListasComparecentes } from './ListasComparecentes'
 import { DataHoraIgreja } from './DataHoraIgreja'
 import { ConferirDecisao, useConferenciaDecisao } from './ConferenciaDecisao'
@@ -133,9 +134,10 @@ function Trabalho({
   const [salvando, ocupado] = useState(false)
   const [geracao, renovar] = useState(0)
   const [listaInicial, abrirLista] = useState<string>()
-  const navegar = (destino: typeof aba, lista?: string) => {
+  const { confirmar, dialogo } = useConfirmacao()
+  const navegar = async (destino: typeof aba, lista?: string) => {
     if (destino === aba) return
-    if (!pendente || window.confirm('Descartar as alterações que ainda não foram salvas?')) {
+    if (!pendente || await confirmar('Descartar as alterações que ainda não foram salvas?')) {
       abrirLista(lista)
       ir(destino)
       marcar(false)
@@ -175,6 +177,7 @@ function Trabalho({
   const redator = <Redator abrirPresencas={id => navegar('presencas', id)} acessoPerdido={acessoPerdido} negarPrevia={negarPrevia} s={s} salvar={salvar} mudou={() => marcar(true)} />
   return (
     <>
+      {dialogo}
       {!bloqueado && <>
         <div>
           <h2 className="text-xl font-medium">{s.titulo}</h2>
@@ -194,8 +197,8 @@ function Trabalho({
             Há uma revisão mais recente.{' '}
             <Button
               variant="outline"
-              onClick={() => {
-                if (!pendente || confirm('Descartar as alterações locais para consultar a revisão mais recente?')) {
+              onClick={async () => {
+                if (!pendente || await confirmar('Descartar as alterações locais para consultar a revisão mais recente?')) {
                   atualizar(inicial)
                   renovar((n) => n + 1)
                   marcar(false)

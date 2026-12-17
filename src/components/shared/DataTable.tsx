@@ -37,7 +37,7 @@ export function DataTable<T>({
   keyExtractor,
   pageSize: initialPageSize = 10,
   pageResetKey,
-  registrosNoCelular = false,
+  registrosNoCelular = true,
   serverPagination,
 }: DataTableProps<T>) {
   const [sortKey, setSortKey] = useState<string | null>(null)
@@ -100,7 +100,7 @@ export function DataTable<T>({
 
   return (
     <div className={cn("space-y-2", registrosNoCelular && "data-table-container")} aria-busy={serverPagination?.pending}>
-      <div className={cn("overflow-x-auto rounded-panel border border-border bg-card shadow-sm", registrosNoCelular && "relative")}>
+      <div className={cn("tabela overflow-x-auto rounded-panel bg-card shadow-sm", registrosNoCelular && "relative")}>
         {ordenaveis.length > 0 && <div role="group" aria-label="Ordenar registros"
           className="data-table-ordenacao flex-wrap items-center gap-x-3 gap-y-1 border-b bg-muted/50 px-3 py-1 text-xs text-muted-foreground">
           <span>Ordenar por</span>
@@ -108,12 +108,12 @@ export function DataTable<T>({
         </div>}
         <table role={registrosNoCelular ? "table" : undefined} className={cn("w-full text-sm", registrosNoCelular && "data-table-registros")}>
           <thead role={registrosNoCelular ? "rowgroup" : undefined}>
-            <tr role={registrosNoCelular ? "row" : undefined} className="border-b border-border bg-muted/50">
+            <tr role={registrosNoCelular ? "row" : undefined} className="border-b-2 border-border bg-accent">
               {columns.map((col) => (
                 <th
                   key={col.key}
                   role={registrosNoCelular ? "columnheader" : undefined}
-                  className={cn("px-4 py-3 text-left font-medium text-muted-foreground", col.sortable && "cursor-pointer select-none hover:text-foreground", col.className)}
+                  className={cn("px-4 py-3 text-left font-semibold text-foreground", col.sortable && "cursor-pointer select-none hover:text-foreground", col.className)}
                   scope="col" aria-sort={col.sortable ? (sortKey !== col.key ? 'none' : sortDir === 'asc' ? 'ascending' : 'descending') : undefined}
                 >
                   {col.sortable ? <>
@@ -123,7 +123,7 @@ export function DataTable<T>({
                 </th>
               ))}
               {actions && <th scope="col" role={registrosNoCelular ? "columnheader" : undefined}
-                className="px-4 py-3 text-right font-medium text-muted-foreground">Ações</th>}
+                className="px-4 py-3 text-right font-semibold text-foreground">Ações</th>}
             </tr>
           </thead>
           <tbody role={registrosNoCelular ? "rowgroup" : undefined}>
@@ -131,7 +131,7 @@ export function DataTable<T>({
               <tr
                 key={keyExtractor(item)}
                 role={registrosNoCelular ? "row" : undefined}
-                className={`border-b border-border last:border-0 transition-colors ${onRowClick ? "cursor-pointer hover:bg-muted/30" : ""}`}
+                className={`border-b border-border last:border-0 transition-colors ${onRowClick ? "cursor-pointer hover:bg-accent" : ""}`}
                 tabIndex={onRowClick ? 0 : undefined}
                 onKeyDown={e => { if (onRowClick && e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); onRowClick(item) } }}
                 onClick={() => onRowClick?.(item)}
@@ -181,7 +181,7 @@ export function DataTable<T>({
               aria-label="Primeira página"
               onClick={() => goToPage(1)}
               disabled={serverPagination?.pending || safePage <= 1}
-              className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-border hover:bg-muted disabled:opacity-40 disabled:pointer-events-none"
+              className="inline-flex h-8 w-8 items-center justify-center rounded border border-border bg-white hover:bg-secondary hover:text-primary disabled:opacity-40 disabled:pointer-events-none"
             >
               <ChevronsLeft size={16} />
             </button>
@@ -189,7 +189,7 @@ export function DataTable<T>({
               aria-label="Página anterior"
               onClick={() => goToPage(safePage - 1)}
               disabled={serverPagination?.pending || safePage <= 1}
-              className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-border hover:bg-muted disabled:opacity-40 disabled:pointer-events-none"
+              className="inline-flex h-8 w-8 items-center justify-center rounded border border-border bg-white hover:bg-secondary hover:text-primary disabled:opacity-40 disabled:pointer-events-none"
             >
               <ChevronLeft size={16} />
             </button>
@@ -200,7 +200,7 @@ export function DataTable<T>({
               aria-label="Próxima página"
               onClick={() => goToPage(safePage + 1)}
               disabled={serverPagination?.pending || safePage >= totalPages}
-              className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-border hover:bg-muted disabled:opacity-40 disabled:pointer-events-none"
+              className="inline-flex h-8 w-8 items-center justify-center rounded border border-border bg-white hover:bg-secondary hover:text-primary disabled:opacity-40 disabled:pointer-events-none"
             >
               <ChevronRight size={16} />
             </button>
@@ -208,7 +208,7 @@ export function DataTable<T>({
               aria-label="Última página"
               onClick={() => goToPage(totalPages)}
               disabled={serverPagination?.pending || safePage >= totalPages}
-              className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-border hover:bg-muted disabled:opacity-40 disabled:pointer-events-none"
+              className="inline-flex h-8 w-8 items-center justify-center rounded border border-border bg-white hover:bg-secondary hover:text-primary disabled:opacity-40 disabled:pointer-events-none"
             >
               <ChevronsRight size={16} />
             </button>

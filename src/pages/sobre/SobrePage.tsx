@@ -17,10 +17,10 @@ export function SobrePage() {
   return (
     <AuthCard title="Sobre o ProVisão">
       <div
-        className="flex flex-col gap-4 overflow-y-auto text-sm text-white/90"
+        className="flex flex-col gap-4 overflow-y-auto text-sm text-muted-foreground"
         style={{ maxHeight: '65vh' }}
       >
-        <p className="font-semibold text-white">
+        <p className="font-semibold text-foreground">
           ProVisão — Gestão Eclesiástica Especializada para Igrejas Presbiterianas.
         </p>
         <p>
@@ -33,19 +33,19 @@ export function SobrePage() {
           de igrejas Presbiterianas do Brasil.
         </p>
 
-        <hr className="border-white/20" />
+        <hr className="border-border" />
 
         <div>
-          <p className="mb-3 text-xs font-semibold uppercase tracking-widest text-white/50">
+          <p className="mb-3 text-xs font-semibold uppercase tracking-widest text-muted-foreground">
             Desenvolvedor
           </p>
-          <p className="mb-2 font-semibold text-white">
+          <p className="mb-2 font-semibold text-foreground">
             Douglas Ricardo Boardman dos Reis
           </p>
           <div className="flex flex-col gap-2">
             <a
               href="mailto:douglas.boardman@gmail.com"
-              className="flex items-center gap-2 text-white/70 transition-colors hover:text-white"
+              className="flex items-center gap-2 text-muted-foreground transition-colors hover:text-primary"
             >
               <Mail size={14} />
               douglas.boardman@gmail.com
@@ -54,7 +54,7 @@ export function SobrePage() {
               href="https://github.com/douglasboardman"
               target="_blank"
               rel="noopener noreferrer"
-              className="flex items-center gap-2 text-white/70 transition-colors hover:text-white"
+              className="flex items-center gap-2 text-muted-foreground transition-colors hover:text-primary"
             >
               <ExternalLink size={14} />
               github.com/douglasboardman
@@ -62,15 +62,15 @@ export function SobrePage() {
           </div>
         </div>
 
-        <hr className="border-white/20" />
+        <hr className="border-border" />
 
-        <p className="text-xs text-white/50">
+        <p className="text-xs text-muted-foreground">
           Versão {version ? `v${version}` : '—'}
         </p>
 
         <Link
           to="/login"
-          className="flex items-center gap-2 text-sm text-white/70 transition-colors hover:text-white"
+          className="flex items-center gap-2 text-sm text-muted-foreground transition-colors hover:text-primary"
         >
           <ArrowLeft size={14} />
           Voltar ao login

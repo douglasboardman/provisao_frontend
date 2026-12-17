@@ -10,8 +10,8 @@ import { Area, Check } from '../secretaria/formulario'
 
 function Portal({ titulo, children }: { titulo: string; children: ReactNode }) {
   return <main className="mx-auto my-8 w-full max-w-2xl px-4">
-    <section className="space-y-4 rounded-lg border bg-card p-6 text-card-foreground shadow-sm">
-      <h1 className="text-2xl font-semibold">{titulo}</h1>
+    <section className="surface space-y-4">
+      <h1 className="bloco-titulo text-xl font-semibold">{titulo}</h1>
       {children}
     </section>
   </main>

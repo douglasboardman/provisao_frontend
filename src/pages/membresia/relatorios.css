@@ -75,6 +75,17 @@
   color: #514960;
 }
 
+@media screen {
+  .relatorio-membresia {
+    color: var(--color-foreground);
+    border: 0;
+    border-radius: var(--radius-panel);
+    box-shadow: var(--shadow-sm);
+  }
+  .relatorio-membresia-cabecalho { border-color: var(--color-primary); }
+  .relatorio-membresia :is(th,td) { padding: .75rem; border: 1px solid var(--color-border); }
+  .relatorio-membresia thead th { background: var(--color-accent); }
+}
 @media print {
   @page membresia {
     size: A4;

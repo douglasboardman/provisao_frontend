@@ -25,7 +25,7 @@ export function Abas({ titulo, abas, ativa, selecionar, rolagemInterna = false, 
     anterior.current = ativa
     const botao = lista.current?.querySelector<HTMLButtonElement>('[aria-selected="true"]')
     if (botao && document.activeElement === document.body) botao.focus({ preventScroll: true })
-    if (!rolagemInterna && botao && botao.getBoundingClientRect().top < 64) botao.scrollIntoView?.({ block: 'start' })
+    if (!rolagemInterna && botao && botao.getBoundingClientRect().top < 68) botao.scrollIntoView?.({ block: 'start' })
   }, [ativa, rolagemInterna])
   const ocultarNavegacao = ocultarSeUnica && abas.length === 1
   const navegacao = !ocultarNavegacao &&

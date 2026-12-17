@@ -1,3 +1,4 @@
+import { useConfirmacao } from '../../components/shared/use-confirmacao'
 import { formatarDataCivil } from '../../lib/membresia-temporal'
 import { Input } from '../../components/ui/input'
 import { preencherDeliberacoes } from './deliberacoes'
@@ -308,8 +309,9 @@ export function DocumentoForm({ contexto, documento, reuniaoInicial, modeloInici
   const procedencias = distinguirHomonimos(descritores ? origensDoDocumento(descritores, v.conteudo.antecedente, previstas,
     modelo?.configuracao.motivador === 'OPCIONAL', v.conteudo.valores) : previstas, modelo?.configuracao.definicoes)
   const editar = <K extends keyof VersaoInput>(k: K, valor: VersaoInput[K]) => set(s => ({ ...s, [k]: valor }))
-  function classificarMinuta(valor: boolean) {
-    if (!valor && (v.motivador_id || reuniao?.dados.restrito && Object.values(v.conteudo.valores ?? {}).some(temAjusteDeOrigem)) && !window.confirm('Alterar o sigilo e rever os vínculos e os campos de origem?')) return
+  const { confirmar, dialogo } = useConfirmacao()
+  async function classificarMinuta(valor: boolean) {
+    if (!valor && (v.motivador_id || reuniao?.dados.restrito && Object.values(v.conteudo.valores ?? {}).some(temAjusteDeOrigem)) && !await confirmar('Alterar o sigilo e rever os vínculos e os campos de origem?')) return
     setRestrito(valor)
     setPaginaLivros(0)
     set(s => ({ ...s, livro_id: null, ...(!valor && {
@@ -432,12 +434,12 @@ export function DocumentoForm({ contexto, documento, reuniaoInicial, modeloInici
       {novoTermo.previa.presidente && <p>Presidente signatário: {novoTermo.previa.presidente.nome}</p>}
       {novoTermo.previa.pendencias.map(p => <p key={p} role="status">{p}</p>)}
     </div>}
-    <Escolha disabled={!!novoTermo?.previa || !!novoTermo?.versaoEncerramento} label="Modelo e versão" value={v.modelo_versao_id} onChange={s => {
+    <Escolha disabled={!!novoTermo?.previa || !!novoTermo?.versaoEncerramento} label="Modelo e versão" value={v.modelo_versao_id} onChange={async s => {
       const escolhido = todasVersoes.find(x => x.id === s)
       const trocar = !!modelo?.configuracao.antecedentes?.length || !!escolhido?.configuracao.antecedentes?.length
       const perdeAjuste = Object.values(v.conteudo.valores ?? {}).some(temAjusteDeOrigem)
       if (perdeAjuste &&
-          !window.confirm('Trocar de modelo removerá o vínculo anterior e seus valores ajustados. Confirmar?')) return
+          !await confirmar('Trocar de modelo removerá o vínculo anterior e seus valores ajustados. Confirmar?')) return
       if (!documento && !novoTermo && !reuniaoInicial && !(escolhido?.tipo === 'ATA' ? contexto.pode_classificar_ata : contexto.pode_consultar_restritos)) setRestrito(false)
       setPaginaLivros(0)
       setPaginaReunioes(0)
@@ -481,10 +483,10 @@ export function DocumentoForm({ contexto, documento, reuniaoInicial, modeloInici
     {reuniao && v.conteudo.antecedente && <ConferirDataConvocada valores={valores} dataPrevista={reuniao.data} dataEfetiva={resolvida?.data_efetiva_reuniao}/>}
     </>
   const vinculos = <>{selecionarModelo}{selecionarAnterior}</>
-  const seletorReuniao = usaReuniao && <div id="reuniao" className="space-y-2"><Escolha required={politicaReuniao === 'OBRIGATORIO'} disabled={!!reuniaoInicial || modelo?.finalidade === 'CONVOCACAO' && !!atual?.reuniao_id} label={modelo?.tipo === 'ATA' ? 'Reunião da ata' : 'Reunião vinculada'} value={v.reuniao_id ?? ''} onChange={id => {
+  const seletorReuniao = usaReuniao && <div id="reuniao" className="space-y-2"><Escolha required={politicaReuniao === 'OBRIGATORIO'} disabled={!!reuniaoInicial || modelo?.finalidade === 'CONVOCACAO' && !!atual?.reuniao_id} label={modelo?.tipo === 'ATA' ? 'Reunião da ata' : 'Reunião vinculada'} value={v.reuniao_id ?? ''} onChange={async id => {
       const selecionada = reunioes.find(r => r.id === id)
       if (Object.values(v.conteudo.valores ?? {}).some(temAjusteDeOrigem) &&
-          !window.confirm('Trocar a reunião e descartar as seleções e os ajustes vinculados à origem anterior?')) return
+          !await confirmar('Trocar a reunião e descartar as seleções e os ajustes vinculados à origem anterior?')) return
       set(s => ({ ...s, reuniao_id: id || null, resolucoes: s.resolucoes?.map(r => ({ ...r, item_pauta_id: null })), ...(modelo?.tipo === 'ATA' && {
         ...(prepararAta && selecionada && { data_documento: selecionada.data.slice(0,10), assunto: 'Ata de ' + nomeModalidade(contexto, selecionada.modalidade) }),
         motivador_id: null, confirmar_troca_origem: true, conteudo: { ...s.conteudo, efetivos: horariosEfetivosDaReuniao(selecionada),
@@ -498,9 +500,9 @@ export function DocumentoForm({ contexto, documento, reuniaoInicial, modeloInici
       {(paginaReunioes > 0 || reunioes.length === 30) && <div className="flex flex-wrap gap-2"><Button type="button" variant="outline" disabled={!paginaReunioes} onClick={() => setPaginaReunioes(paginaReunioes-1)}>Reuniões anteriores</Button>
         <Button type="button" variant="outline" disabled={reunioes.length !== 30} onClick={() => setPaginaReunioes(paginaReunioes+1)}>Mais reuniões</Button></div>}</div>
   const seletorLivro = escolherLivro && <div id="livro" className="space-y-2">
-      <Escolha label="Livro de registro" required={politica === 'OBRIGATORIO'} value={v.livro_id ?? ''} onChange={id => {
+      <Escolha label="Livro de registro" required={politica === 'OBRIGATORIO'} value={v.livro_id ?? ''} onChange={async id => {
         const transferir = !!documento?.identificacao_livro && id !== atual?.livro_id
-        if (transferir && (!id || !window.confirm('Transferir a ata para este livro? Ao salvar, o número anterior será cancelado e um novo será reservado.'))) return
+        if (transferir && (!id || !await confirmar('Transferir a ata para este livro? Ao salvar, o número anterior será cancelado e um novo será reservado.'))) return
         setLivroSelecionado(livros.data?.find(l => l.id === id))
         set(s => ({ ...s, livro_id: id || null, confirmar_troca_livro: transferir }))
       }}>
@@ -795,6 +797,7 @@ export function DocumentoForm({ contexto, documento, reuniaoInicial, modeloInici
       void reatribuicao.confirmar(documento.id, reatribuicao_atos => enviar.mutate({ versao, reatribuicao_atos }, { onError: sessao?.falhou }))
     } else enviar.mutate({ versao }, { onError: sessao?.falhou })
   } }}>
+    {dialogo}
     {sessao ? <EspacoEditor sessao={sessao} aoAlternarPrevia={aberta => { abrirPrevia(aberta); if (aberta) fontes.conferir() }} preparacao={preparacaoAta} mostrarPainelInicial={!!novoTermo?.previa} funcao={documento ? 'Editando documento' : 'Criando documento'} nome={prepararAta ? 'Preparar ata' : v.assunto || 'Novo documento'}
       alterado={alterado}
       situacao={documento ? 'Minuta salva' : 'Em preparação'} editor={folha || editorClassico} previa={previa} acoes={acoes}

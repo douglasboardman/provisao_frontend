@@ -40,9 +40,9 @@ export function CabecalhoPainel({ icone: Icone, titulo, children }: {
   titulo: string
   children?: ReactNode
 }) {
-  return <div className="flex flex-wrap items-center justify-between gap-3">
-    <h2 className="flex items-center gap-2 text-lg font-semibold">
-      {Icone && <Icone aria-hidden="true" className="size-5 shrink-0 text-purple" />}
+  return <div className="bloco-titulo flex flex-wrap items-center justify-between gap-3">
+    <h2 className="flex items-center gap-2 text-base font-medium leading-7">
+      {Icone && <Icone aria-hidden="true" className="size-4 shrink-0 text-primary" />}
       {titulo}
     </h2>
     {children}
@@ -80,11 +80,11 @@ export function WorkspaceHeader({
 }) {
   return (
     <header className="workspace-hero">
-      <div className="flex items-center gap-4">
+      <div className="flex items-center gap-3">
         <span className="hero-icon">
           <Icon aria-hidden="true" />
         </span>
-        <div>
+        <div className="min-w-0">
           <h1>{title}</h1>
           {description && <p>{description}</p>}
         </div>

@@ -1,6 +1,6 @@
 .rolagem-indicada {
   --rolagem-fundo: var(--color-background);
-  --rolagem-seta: #583681;
+  --rolagem-seta: var(--color-primary);
   position: relative;
   min-width: 0;
   max-width: 100%;
@@ -26,7 +26,7 @@
   pointer-events: none;
 }
 .rolagem-indicada__borda[hidden] { display: none; }
-.rolagem-indicada--horizontal > .rolagem-indicada__borda { top: 2px; bottom: 2px; width: 32px; border-radius: 12px; }
+.rolagem-indicada--horizontal > .rolagem-indicada__borda { top: 2px; bottom: 2px; width: 32px; border-radius: var(--radius-panel); }
 .rolagem-indicada--horizontal > .rolagem-indicada__borda--inicio { left: 0; background: linear-gradient(to right, var(--rolagem-fundo) 10%, transparent); }
 .rolagem-indicada--horizontal > .rolagem-indicada__borda--fim { right: 0; background: linear-gradient(to left, var(--rolagem-fundo) 10%, transparent); }
 .rolagem-indicada--vertical > .rolagem-indicada__borda { left: 0; right: 0; height: 32px; }

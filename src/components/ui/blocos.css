@@ -1,0 +1,94 @@
+/* Regiões de conteúdo, com régua comum para título, corpo e ações. */
+@layer utilities {
+  .surface > :is(.bloco-titulo, .bloco-topo, h2):first-child {
+    margin-inline: calc(-1 * var(--bloco-padding));
+    margin-top: calc(-1 * var(--bloco-padding));
+    padding: 12px var(--bloco-padding);
+    border-radius: var(--radius-panel) var(--radius-panel) 0 0;
+    background: var(--color-accent);
+    font-weight: 500;
+    line-height: 1.75;
+  }
+  .surface > :is(.bloco-titulo, .bloco-topo, h2):first-child:not(:last-child) {
+    margin-bottom: var(--bloco-padding);
+  }
+}
+@layer components {
+  .bloco-titulo h2, .bloco-topo > * { min-width: 0; overflow-wrap: anywhere; }
+  .indicador { overflow-wrap: anywhere; }
+  .metric > div { min-width: 0; overflow-wrap: anywhere; }
+  @media (width < 768px) {
+    .metric-grid > .metric:last-child:nth-child(odd) { grid-column: 1 / -1; }
+  }
+  .indicador > div { display: flex; flex-direction: column-reverse; gap: 2px; }
+  .botao { overflow-wrap: anywhere; line-height: 1.5; }
+  .botao > svg { margin-inline: 0; }
+}
+@layer utilities {
+  .janela { grid-template-columns: minmax(0,1fr); }
+  .janela.p-5 > .janela-titulo:first-child {
+    margin: -20px -20px 0;
+    padding: 15px 48px 15px 20px;
+    background: var(--color-accent);
+  }
+  .janela-acoes { padding-top: 16px; border-top: 1px solid var(--color-border); }
+  .janela.janela-confirmar { padding: 40px 24px 24px; gap: 28px; text-align: center; }
+  .janela.janela-confirmar > .janela-titulo:first-child {
+    align-items: center;
+    padding: 0;
+    margin: 0;
+    background: transparent;
+    text-align: center;
+    gap: 14px;
+  }
+  .janela-confirmar .janela-titulo h2 { margin-top: 10px; font-size: 1.75rem; }
+  .janela-confirmar .janela-titulo p { font-size: 1.125rem; }
+  .janela-confirmar .janela-acoes { justify-content: center; border: 0; padding-top: 0; }
+}
+@layer components {
+  .workspace :where(details) { min-width: 0; border: 0; border-radius: 4px; background: white; }
+  .workspace :where(details > summary), .espaco-grupo > summary {
+    padding: 12px 20px;
+    border-radius: 4px;
+    color: var(--color-primary);
+    background: var(--color-accent);
+    font-weight: 600;
+    line-height: 1.5;
+    transition: background .15s;
+  }
+  :where(.workspace, .espaco-editor) details > summary:hover { background: var(--color-muted); }
+  :where(.workspace, .espaco-editor) details > summary::marker { color: var(--color-purple-light); }
+  :where(.workspace, .janela, #editor-dados) :where(select, textarea, input:not([type=radio],[type=checkbox],[type=color],[type=file],[type=range])) {
+    min-width: 0;
+    max-width: 100%;
+    border-radius: var(--radius);
+    border: 1px solid var(--color-input);
+    background: white;
+    font-weight: 400;
+    padding: 6px 12px;
+    transition: border-color .15s, box-shadow .15s;
+  }
+  :where(input[type=checkbox],input[type=radio]) { accent-color: var(--color-primary); }
+  :where(input,select,textarea):focus-visible { outline: 3px solid var(--color-purple-muted); border-color: var(--color-purple-light); }
+  :where(input,select,textarea)[aria-invalid=true] { border-color: var(--color-destructive); }
+}
+@layer utilities {
+  .workspace-hero > .botao-principal { @apply bg-secondary text-secondary-foreground hover:bg-primary hover:text-white; }
+  @media (max-width: 575px) {
+    .workspace .workspace-hero { align-items: flex-start; flex-direction: column; gap: 12px; }
+    .workspace-hero h1 { font-size: 1.35rem; }
+    .workspace-hero .hero-icon { align-self: flex-start; }
+    .workspace-hero .botao { font-size: .875rem; }
+    .metric { flex-direction: column; align-items: start; }
+    .janela-acoes > .botao { flex: 1 1 auto; }
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .janela[data-state=open] { animation: abrir-janela .2s ease-out; }
+  .workspace details[open] > :not(summary), .espaco-grupo[open] > div { animation: revelar .25s ease-out; }
+  @keyframes abrir-janela { from { opacity: 0; scale: .96; } }
+  @keyframes revelar { from { opacity: 0; transform: translateY(-4px); } }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition-duration: 0s !important; animation-duration: .01ms !important; scroll-behavior: auto !important; }
+}

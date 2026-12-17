@@ -184,9 +184,11 @@ test('edita a página do modelo, pagina o corpo, reabre e conserva o texto após
   await page.locator('summary').filter({ hasText: /^Regras$/ }).click()
   await nomeModelo.fill('Ofício')
   const body = page.getByRole('textbox', { name: 'Corpo', exact: true })
+  await expect(body).toHaveCSS('font-family', /Noto Serif/)
   await body.fill('Conteúdo do ofício')
   await page.getByRole('button', { name: 'Prévia', exact: true }).click()
   await expect(page.getByRole('button', { name: 'Negrito', exact: true })).toHaveCount(0)
+  await expect(page.locator('.pagina-regiao.corpo .ProseMirror').first()).toHaveCSS('font-family', /Noto Serif/)
   const estiloSobra = await page.addStyleTag({ content: `
     .pagina-regiao.corpo .ProseMirror[data-sobra]::after {
       content: ''; position: absolute; left: 100%; top: 0; width: 6px; height: 1px;

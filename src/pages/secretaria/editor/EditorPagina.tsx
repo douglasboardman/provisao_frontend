@@ -366,6 +366,14 @@ function PaginaInterativa({ aoSalvar, revisaoRegioes = 0, corpoDemonstrativo = f
           } } }),
           referenciasNoCorpo(r === 'corpo', editavel, () => ordemNotas(ultimo.current.valor)),
           history(), keymap({ 'Mod-z': undo, 'Mod-Shift-z': redo, 'Mod-y': redo,
+            'Mod-Home': (state, dispatch) => {
+              dispatch?.(state.tr.setSelection(TextSelection.atStart(state.doc)).scrollIntoView())
+              return true
+            },
+            'Mod-End': (state, dispatch) => {
+              dispatch?.(state.tr.setSelection(TextSelection.atEnd(state.doc)).scrollIntoView())
+              return true
+            },
             'Mod-b': toggleMark(schemaTexto.marks.negrito), 'Mod-i': toggleMark(schemaTexto.marks.italico),
             'Mod-u': toggleMark(schemaTexto.marks.sublinhado),
           }), keymap(baseKeymap),
