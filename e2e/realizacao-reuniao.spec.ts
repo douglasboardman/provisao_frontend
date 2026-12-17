@@ -1,6 +1,8 @@
 import { expect, test } from '@playwright/test'
 
-test('inclui integrantes sem sobrescrever ausências e recalcula a presença e o quórum', async ({ page }) => {
+const ausente = { pessoa_id: '0', papeis: ['SECRETARIO'], presente: false, pode_propor: true }
+
+test.beforeEach(async ({ page }) => {
   const data = '2026-11-15'
   const orgao = { id: 'conselho', nome: 'Conselho', sigla: 'CON', tipo: 'CONSELHO', constituicao: 'OFICIAL',
     ativo: true, finalidade: 'Administração eclesiástica', data_criacao: null }
@@ -10,7 +12,6 @@ test('inclui integrantes sem sobrescrever ausências e recalcula a presença e o
       referencia: 'Integrantes do órgão/unidade', fundamentacao: 'Regimento do Conselho' } }
   const pessoas = ['Ana Souza', 'Bento Dias', 'Carlos Alberto Santos de Oliveira', 'Diana Lima']
     .map((nome_completo, i) => ({ id: String(i), nome_completo }))
-  const ausente = { pessoa_id: '0', papeis: ['SECRETARIO'], presente: false, pode_propor: true }
   const reuniao = { id: 'reuniao', data, revisao: 1, local_efetivo_id: 'local', modalidade: 'REGULAR', contexto_id: contexto.id,
     participantes: [{ ...ausente, retrato: { nome: pessoas[0].nome_completo } }], itens_pauta: [],
     dados: { data, local: 'Sede', situacao: 'AGENDADA', horario_previsto: '11:00', pauta: 'Eleição',
@@ -34,7 +35,8 @@ test('inclui integrantes sem sobrescrever ausências e recalcula a presença e o
     if (pathname.endsWith('/documentos/consulta')) return responder({ itens: [], tem_proxima: false })
     if (pathname.endsWith('/locais')) return responder([{ id: 'local', descritivo: 'Templo', endereco_extenso: 'Rua das Flores, 45, Centro', endereco_declarativo: 'na sede' }])
     if (pathname.endsWith('/modelos-reuniao')) return responder([modelo])
-    if (pathname.endsWith('/reunioes')) return responder([reuniao])
+    if (pathname.endsWith('/reunioes')) return responder([{ ...reuniao,
+      dados: { ...reuniao.dados, local: 'Sede da igreja, Rua das Flores, 45, Centro, Cidade, RS' } }])
     if (pathname.endsWith('/reunioes/reuniao')) return responder(reuniao)
     if (pathname.endsWith('/reuniao/integrantes')) {
       expect(searchParams.get('data')).toBe(data)
@@ -46,6 +48,56 @@ test('inclui integrantes sem sobrescrever ausências e recalcula a presença e o
     }
     return responder([])
   })
+})
+
+test('as ações da tabela se adaptam à coluna e mantêm o nome e o foco', async ({ page }) => {
+  await page.setViewportSize({ width: 2050, height: 960 })
+  await page.goto('/orgaos?orgao=conselho&secao=reunioes')
+  const tabela = page.getByRole('table', { name: 'Reuniões cadastradas' })
+  const consultar = tabela.getByRole('button', { name: 'Consultar', exact: true })
+  const editar = tabela.getByRole('button', { name: 'Editar', exact: true })
+  const dica = page.getByRole('tooltip')
+  await expect(consultar).toBeVisible()
+  await page.evaluate(() => document.fonts.ready)
+
+  async function conferir(compacto: boolean) {
+    for (const botao of [consultar, editar]) {
+      await expect(botao.locator('svg')).toBeVisible()
+      await expect.poll(() => botao.evaluate(b => b.offsetWidth < 50)).toBe(compacto)
+      await expect(botao).toHaveCSS('height', '31px')
+    }
+  }
+
+  await conferir(false)
+  await page.setViewportSize({ width: 1799, height: 960 })
+  await conferir(true)
+  await page.getByRole('button', { name: 'Recolher menu' }).click()
+  await conferir(false)
+  await page.getByRole('button', { name: 'Exibir menu', exact: true }).click()
+  await conferir(true)
+  await consultar.hover()
+  await expect(dica).toHaveText('Consultar')
+  await page.mouse.move(0, 0)
+  await consultar.focus()
+  await page.keyboard.press('Tab')
+  await expect(editar).toBeFocused()
+  await expect(dica).toHaveText('Editar')
+  await page.keyboard.press('Escape')
+  await expect(dica).toBeHidden()
+
+  for (const width of [390, 320]) {
+    await page.setViewportSize({ width, height: 844 })
+    await conferir(true)
+    await expect.poll(() => tabela.evaluate(t => t.scrollWidth - t.parentElement!.clientWidth)).toBeLessThanOrEqual(1)
+  }
+  await page.setViewportSize({ width: 2050, height: 960 })
+  await conferir(false)
+  await expect(editar).toBeFocused()
+  await editar.press('Enter')
+  await expect(page.getByRole('tab', { name: 'Realização' })).toBeVisible()
+})
+
+test('inclui integrantes sem sobrescrever ausências e recalcula a presença e o quórum', async ({ page }) => {
   await page.setViewportSize({ width: 1706, height: 1358 })
   await page.goto('/orgaos?orgao=conselho&secao=reunioes&reuniao=reuniao')
   await page.getByRole('button', { name: 'Editar reunião' }).click()
@@ -86,4 +138,19 @@ test('inclui integrantes sem sobrescrever ausências e recalcula a presença e o
   expect(dados).toMatchObject({ total_presentes: 2, universo_informado: 4, quorum_minimo: 3, quorum_automatico: true })
   expect(dados.participantes).toHaveLength(3)
   expect(dados.participantes[0]).toEqual(ausente)
+})
+
+test('o link de ação com ícone à direita conserva o destino e o nome em tela estreita', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 844 })
+  await page.goto('/orgaos?orgao=conselho')
+  const link = page.getByRole('link', { name: 'Abrir contexto documental' })
+  await expect(link).toHaveAttribute('href', '/acervo?contexto=ctx')
+  await expect(link.locator('svg')).toBeVisible()
+  await expect.poll(() => link.evaluate(a => a.offsetWidth)).toBeLessThan(60)
+  await link.focus()
+  await expect(page.getByRole('tooltip')).toHaveText('Abrir contexto documental')
+  await page.setViewportSize({ width: 1600, height: 900 })
+  await expect.poll(() => link.evaluate(a => a.offsetWidth)).toBeGreaterThan(200)
+  await expect(page.getByRole('tooltip')).toBeHidden()
+  await expect(link).toBeFocused()
 })

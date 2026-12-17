@@ -76,8 +76,8 @@ export function ReunioesContexto({ contexto, identidade, modelos = [], acoes }: 
         <td className={colunaDetalhe}>{r.horario_encerramento_reuniao ?? '—'}</td>
         <td className={colunaDetalhe}>{r.dados.total_presentes ?? '—'}</td>
         <td><div className="flex items-center gap-1.5">
-          <Button size="sm" variant="outline" title="Consultar" onClick={() => consultarReuniao(r.id)}><Eye aria-hidden="true"/><span className="sr-only md:not-sr-only">Consultar</span></Button>
-          {contexto.pode_preparar && contexto.registro_livro !== false && <Button size="sm" variant="outline" title="Editar" onClick={() => abrir(r)}><Pencil aria-hidden="true"/><span className="sr-only md:not-sr-only">Editar</span></Button>}
+          <Button size="sm" variant="outline" onClick={() => consultarReuniao(r.id)}><Eye aria-hidden="true"/>Consultar</Button>
+          {contexto.pode_preparar && contexto.registro_livro !== false && <Button size="sm" variant="outline" onClick={() => abrir(r)}><Pencil aria-hidden="true"/>Editar</Button>}
         </div></td>
       </tr>)}
     </TabelaSecretaria>}

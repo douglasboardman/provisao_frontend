@@ -66,8 +66,8 @@ export function ModelosContexto({ contexto, contextos = [contexto], gerencia, mo
             <td><span className={'inline-block whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium ' + (emEdicao ? 'bg-muted text-muted-foreground' : 'bg-purple/10 text-purple')}>{emEdicao ? 'Em edição' : 'Publicado'}</span>{!emEdicao && !dados?.configuracao.atuacao && <small className="mt-1 block text-muted-foreground">Definir cargos para uso</small>}</td>
             <td className={colunaDetalhe}>{publicada ? 'v' + publicada.numero : '—'}</td>
             <td><div className="flex items-center gap-1.5">
-              {publicada && <Button size="sm" variant="outline" title="Consultar" onClick={() => abrir('modelos', m.id, { versao: publicada.id })}><Eye aria-hidden="true"/><span className="sr-only md:not-sr-only">Consultar</span></Button>}
-              {gerencia && <Button size="sm" variant="outline" title={emEdicao ? 'Continuar edição' : 'Editar'} disabled={iniciar.isPending} onClick={() => editar(m)}><Pencil aria-hidden="true"/><span className="sr-only md:not-sr-only">{emEdicao ? 'Continuar edição' : 'Editar'}</span></Button>}
+              {publicada && <Button size="sm" variant="outline" onClick={() => abrir('modelos', m.id, { versao: publicada.id })}><Eye aria-hidden="true"/>Consultar</Button>}
+              {gerencia && <Button size="sm" variant="outline" onClick={() => editar(m)}><Pencil aria-hidden="true"/>{emEdicao ? 'Continuar edição' : 'Editar'}</Button>}
               {!publicada && !gerencia && '—'}
             </div></td>
           </tr>

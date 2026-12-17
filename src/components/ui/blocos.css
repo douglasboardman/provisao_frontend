@@ -23,6 +23,22 @@
   .indicador > div { display: flex; flex-direction: column-reverse; gap: 2px; }
   .botao { overflow-wrap: anywhere; line-height: 1.5; }
   .botao > svg { margin-inline: 0; }
+  .botao:has(> svg):has(> .botao-rotulo) { min-width: 34px; }
+  .botao:has(> svg) > .botao-rotulo:not([data-compacto]) {
+    display: inline-flex;
+    align-items: center;
+    gap: inherit;
+    min-width: 0;
+    overflow: hidden;
+    max-height: 1lh;
+    white-space: normal;
+  }
+  .botao-rotulo[data-compacto] { @apply sr-only; }
+  .botao:has(> .botao-rotulo[data-compacto]) {
+    width: fit-content;
+    justify-content: center;
+    gap: 0;
+  }
 }
 @layer utilities {
   .janela { grid-template-columns: minmax(0,1fr); }

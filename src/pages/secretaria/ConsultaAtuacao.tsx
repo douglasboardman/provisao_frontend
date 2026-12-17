@@ -157,7 +157,7 @@ export function ConsultaAtuacao({ contextos, identidade, abrir }: {
               {indicadores.filter(k => item[k]).map(k => <li key={k}><Badge variant="secondary">{rotulosAtuacao[k]}</Badge></li>)}
             </ul>}
           </td>
-          <td><Button type="button" variant="outline" size="sm" onClick={() => abrir(item)}><ICONES.visualizar aria-hidden="true"/><span className="sr-only sm:not-sr-only">Abrir versão</span></Button></td>
+          <td><Button type="button" variant="outline" size="sm" onClick={() => abrir(item)}><ICONES.visualizar aria-hidden="true"/>Abrir versão</Button></td>
         </tr>)}
       </TabelaSecretaria>}
       {!!dados.itens.length && <div className="flex flex-wrap items-center justify-between gap-3 text-sm">

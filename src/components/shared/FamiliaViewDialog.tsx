@@ -1,10 +1,10 @@
 import { useMemo } from "react"
 import { useQuery } from "@tanstack/react-query"
-import { Pencil, History, ArrowLeft } from "lucide-react"
+import { Pencil, History } from "lucide-react"
 import { Button } from "../ui/button"
 import { Badge } from "../ui/badge"
 import {
-  Dialog, DialogContent, DialogHeader, DialogTitle,
+  Dialog, DialogContent, DialogHeader, DialogBack, DialogTitle,
 } from "../ui/dialog"
 import { pessoasApi } from "../../api/pessoas"
 import { eventosMembresiaApi } from "../../api/eventos-membresia"
@@ -57,10 +57,7 @@ export function FamiliaViewDialog({ grupo, onClose, onBack, onEditPessoa, onView
       <DialogContent className="max-w-2xl max-h-[85vh] overflow-y-auto">
         <DialogHeader>
           {onBack && (
-            <button onClick={onBack} className="flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground transition-colors w-fit">
-              <ArrowLeft size={16} />
-              Voltar
-            </button>
+            <DialogBack onClick={onBack} />
           )}
           <DialogTitle>Família {grupo?.nome_familia}</DialogTitle>
         </DialogHeader>

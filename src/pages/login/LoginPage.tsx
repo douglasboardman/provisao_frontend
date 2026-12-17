@@ -7,6 +7,7 @@ import { User, Lock, Eye, EyeOff, LogIn, KeyRound, Plus } from 'lucide-react'
 import { authApi } from '../../api/auth'
 import { useAuthStore } from '../../stores/auth'
 import { ApiRequestError } from '../../api/client'
+import { Button } from '../../components/ui/button'
 import { AuthCard } from '../../components/layout/AuthCard'
 import { IgrejaSelect } from '../../components/shared/IgrejaSelect'
 
@@ -156,14 +157,14 @@ export function LoginPage() {
         </div>
 
         {/* Botão */}
-        <button
+        <Button
           type="submit"
           disabled={isSubmitting}
           className="acesso-enviar mt-2 disabled:opacity-60"
         >
           <LogIn size={16} aria-hidden />
           {isSubmitting ? 'Entrando...' : 'Log in'}
-        </button>
+        </Button>
 
         <div className="acesso-links">
           <Link to="/forgot-password"><KeyRound size={14} aria-hidden />Esqueci minha senha</Link>

@@ -26,7 +26,7 @@ function PapeisParticipante({ nome, selecionados, opcoes, formal, alterar }: {
   if (disponiveis.length === 1) return <span>{texto}</span>
   return <DropdownMenu>
     <DropdownMenuTrigger asChild>
-      <Button type="button" variant="outline" className="h-auto min-h-9 w-full min-w-0 justify-between whitespace-normal bg-background px-3 text-left"
+      <Button compactar={false} type="button" variant="outline" className="h-auto min-h-9 w-full min-w-0 justify-between whitespace-normal bg-background px-3 text-left"
         aria-label={'Papéis de ' + nome + ' · ' + texto}>
         <span className="min-w-0 break-words">{texto}</span><ChevronDown aria-hidden="true"/>
       </Button>

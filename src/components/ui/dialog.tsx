@@ -1,6 +1,8 @@
 import * as React from "react"
 import * as DialogPrimitive from "@radix-ui/react-dialog"
 import { X } from "lucide-react"
+import { ICONES } from "../../lib/icones"
+import { Button } from "./button"
 import { cn } from "../../lib/utils"
 
 const Dialog = DialogPrimitive.Root
@@ -51,6 +53,13 @@ function DialogHeader({ className, ...props }: React.HTMLAttributes<HTMLDivEleme
   return <div className={cn("janela-titulo flex flex-col gap-1 text-left", className)} {...props} />
 }
 
+function DialogBack({ onClick }: { onClick: () => void }) {
+  return <Button type="button" variant="ghost" onClick={onClick}
+    className="min-h-0 w-fit gap-1 border-0 p-0 text-sm font-normal text-muted-foreground hover:bg-transparent hover:text-foreground">
+    <ICONES.voltar aria-hidden />Voltar
+  </Button>
+}
+
 function DialogFooter({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) {
   return <div className={cn("janela-acoes flex flex-wrap items-center justify-end gap-2", className)} {...props} />
 }
@@ -81,5 +90,5 @@ DialogDescription.displayName = DialogPrimitive.Description.displayName
 
 export {
   Dialog, DialogPortal, DialogOverlay, DialogClose, DialogTrigger,
-  DialogContent, DialogHeader, DialogFooter, DialogTitle, DialogDescription,
+  DialogContent, DialogHeader, DialogBack, DialogFooter, DialogTitle, DialogDescription,
 }

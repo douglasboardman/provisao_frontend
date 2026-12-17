@@ -5,14 +5,14 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query"
 import { Controller, useForm } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { z } from "zod"
-import { Plus, Loader2, ArrowLeft } from "lucide-react"
+import { Plus, Loader2 } from "lucide-react"
 import { Button } from "../ui/button"
 import { Input } from "../ui/input"
 import { Label } from "../ui/label"
 import { MaskedInput } from "../ui/masked-input"
 import { unformat } from "../../lib/formatters"
 import {
-  Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter,
+  Dialog, DialogContent, DialogHeader, DialogBack, DialogTitle, DialogFooter,
 } from "../ui/dialog"
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
@@ -229,10 +229,7 @@ export function PessoaEditDialog({ pessoaId, open, onClose, onBack }: PessoaEdit
       <DialogContent className="max-w-2xl max-h-[85vh] overflow-y-auto">
         <DialogHeader>
           {onBack && (
-            <button onClick={onBack} className="flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground transition-colors w-fit">
-              <ArrowLeft size={16} />
-              Voltar
-            </button>
+            <DialogBack onClick={onBack} />
           )}
           <DialogTitle>{isEdit ? "Editar" : "Nova"} Pessoa</DialogTitle>
         </DialogHeader>
