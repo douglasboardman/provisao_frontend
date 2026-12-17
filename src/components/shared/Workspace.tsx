@@ -82,7 +82,7 @@ export function WorkspaceHeader({
     <header className="workspace-hero">
       <div className="flex items-center gap-3">
         <span className="hero-icon">
-          <Icon aria-hidden="true" />
+          <Icon aria-hidden="true" className="size-8 min-[576px]:size-10" />
         </span>
         <div className="min-w-0">
           <h1>{title}</h1>

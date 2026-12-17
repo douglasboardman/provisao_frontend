@@ -393,11 +393,13 @@ test('alinhamento e largura útil nas transições do menu e do login', async ({
           return {
             altura: caixa('.barra-superior').height,
             menu: caixa('#menu-fixo').width,
+            iconeTitulo: caixa('.workspace-hero .hero-icon svg').width,
             diferenca: Math.abs(caixa('.workspace-hero').left - Array.from(document.querySelectorAll('.barra-superior button')).find(btn => btn.clientWidth)!.getBoundingClientRect().left),
           }
         })
         expect(medidas.altura).toBe(68)
         expect(medidas.menu).toBe(width >= 992 ? 250 : 0)
+        expect(medidas.iconeTitulo).toBe(width >= 576 ? 40 : 32)
         expect(medidas.diferenca).toBeLessThan(1)
       }
     }
