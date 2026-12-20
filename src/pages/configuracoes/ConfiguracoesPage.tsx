@@ -13,6 +13,7 @@ import { MfaPage } from "./MfaPage"
 import { IgrejaPage } from "./IgrejaPage"
 import { LogsPage } from "./LogsPage"
 import { LiberacaoAcessos } from "./LiberacaoAcessos"
+import { PrazosIgreja } from './PrazosIgreja'
 import { FuncionalidadesOpcionais } from "./FuncionalidadesOpcionais"
 import type { LucideIcon } from "lucide-react"
 import type { Module } from "../../lib/permissions"
@@ -27,6 +28,7 @@ interface Tab {
 
 const TABS: Tab[] = [
   { key: "igreja", label: "Igreja", icon: ICONES.igreja, module: "igreja", component: IgrejaPage },
+  { key: "prazos", label: "Prazos e fuso horário", icon: ICONES.mandatos, module: "igreja", component: PrazosIgreja },
   { key: "funcionalidades-opcionais", label: "Funcionalidades opcionais", icon: ICONES.parametros, module: "igreja", component: FuncionalidadesOpcionais },
   { key: "mfa", label: "Autenticação", icon: ICONES.perfisAcesso, module: "igreja", component: AutenticacaoNasConfiguracoes },
   { key: "liberacoes", label: "Liberação de acessos", icon: ICONES.perfisAcesso, module: "igreja", component: LiberacaoAcessos },
@@ -54,12 +56,14 @@ function AutorizacoesNasConfiguracoes() {
 export function ConfiguracoesPage() {
   const user = useAuthStore((s) => s.user)
   const secretaria = useRecurso('secretaria')
+  const governanca = useRecurso('governanca'), orgaos = useRecurso('orgaos')
   const navegacao = useNavegacao()
   const [params, selecionar] = useSearchParams()
   if (navegacao.isPending) return <p role="status">Consultando acessos…</p>
   const visibleTabs = TABS.filter((t) => {
     if (!user) return false
     if (t.key === 'mfa') return true
+    if (t.key === 'prazos') return user.perfil === 'ADMINISTRADOR' && governanca && orgaos && import.meta.env.VITE_FEATURE_ORGAOS_GESTAO === 'true'
     if (t.key === 'liberacoes') return user.perfil === 'ADMINISTRADOR'
     if (t.key === 'autorizacoes-financeiras' && !secretaria) return false
     return navegacao.data?.permissoes[t.module]?.includes('view') ?? false

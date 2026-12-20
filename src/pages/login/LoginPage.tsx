@@ -1,3 +1,5 @@
+import { useQueryClient } from '@tanstack/react-query'
+import type { LoginResponse } from '../../types/auth'
 import { useState } from 'react'
 import { useNavigate, Link } from 'react-router'
 import { useForm } from 'react-hook-form'
@@ -27,6 +29,12 @@ type MfaForm = z.infer<typeof mfaSchema>
 export function LoginPage() {
   const navigate = useNavigate()
   const setAuth = useAuthStore((s) => s.setAuth)
+  const client = useQueryClient()
+  function concluirLogin(user: LoginResponse) {
+    client.removeQueries({ queryKey: ['navegacao', user.igreja_id, user.sub] })
+    setAuth(user)
+    navigate('/dashboard', { replace: true })
+  }
   const [error, setError] = useState<string | null>(null)
   const [showPassword, setShowPassword] = useState(false)
   const [credentials, setCredentials] = useState<LoginForm | null>(null)
@@ -43,9 +51,8 @@ export function LoginPage() {
     setError(null)
     try {
       const user = await authApi.login(data)
-      setAuth(user)
       reset()
-      navigate('/dashboard', { replace: true })
+      concluirLogin(user)
     } catch (err) {
       if (err instanceof ApiRequestError && err.statusCode === 401 && err.code === 'MFA_REQUIRED') {
         setCredentials(data)
@@ -68,8 +75,7 @@ export function LoginPage() {
       const user = await authApi.login({ ...credentials, mfa_code: codigo })
       setCredentials(null)
       mfa.reset()
-      setAuth(user)
-      navigate('/dashboard', { replace: true })
+      concluirLogin(user)
     } catch (err) {
       setError(err instanceof ApiRequestError ? err.messages[0] : 'Erro ao conectar com o servidor.')
     }

@@ -109,6 +109,10 @@ export type RegraCargo = { permite_acumulacao: boolean; fonte: string; versao: s
 export type PoliticaUnidade = { versao: string; fonte: string; autoridade: string; evidencia: string; inicio: string; fim: string; prazo_maximo_meses: number; idempotencia: string }
 export type PreviaImpactos = { data_inicial: string; participacoes: { categoria_participacao?: string | null; direito_voto?: boolean; revisao_faixa?: { data_limite: string; situacao: 'PROXIMA' | 'REVISAR'; destino: string | null } | null; id: string; inicio: string; inicio_ordem?: number; fim: string | null; fim_ordem?: number | null; orgao: { nome: string } }[]; participacoes_limitadas: boolean; proximo_cursor_participacao: string | null; ocupacoes: { id: string; inicio: string; fim: string | null; cargo: { nome: string; orgao: { nome: string } } }[]; ocupacoes_limitadas: boolean; proximo_cursor_ocupacao: string | null }
 
+export const prazosTransicao = [30, 60, 90, 120] as const
+export type PrazoTransicao = typeof prazosTransicao[number]
+export type CalendarioIgreja = { fuso_iana: string; dias_transicao_mandato: PrazoTransicao }
+
 export const gestaoOrgaosApi = {
   manter: (orgao: string, dados: { nome: string; sigla: string | null; finalidade: string; autoridade: string; evidencia: string; idempotencia: string }) => apiClient.patch<{ ato_id: string; orgao_id: string }>(`orgaos/gestao/${encodeURIComponent(orgao)}/cadastro`, dados),
   conducao: (orgao: string, dados: { pessoa_id: string; referencia: string; data_reuniao: string; motivo: string; modalidade: 'MEMBRO_CONSELHO' | 'CONVIDADO'; fundamento: string; limites_pauta: string; ratificacao_pendente: boolean; autoridade: string; evidencia: string; idempotencia: string }) => apiClient.post<{ ato_id: string; orgao_id: string }>(`orgaos/gestao/${encodeURIComponent(orgao)}/conducoes-reuniao`, dados),
@@ -121,8 +125,8 @@ export const gestaoOrgaosApi = {
     return apiClient.get<Pagina<{ id: string; operacao: string; resultado: 'FAVORAVEL' | 'DESFAVORAVEL' | null; anotacoes_vinculos: { tipo: 'PARTICIPACAO' | 'OCUPACAO'; id: string; observacao: string; encaminhamento?: 'PRESERVAR' | 'REVISAR' | 'INDETERMINADO' }[] | null; hash_previa: string; proposta: Record<string, unknown>; impacto: { bloqueio_orgao?: BloqueioOrgao; resumo_encaminhamentos?: { total: number; preservar: number; revisar: number; indeterminado: number; sem_encaminhamento: number }; vinculos_anotados?: NonNullable<BloqueioOrgao['detalhes']> }; autoridade: string; evidencia: string; justificativa: string; criado_em: string; criado_por: { nome_usuario: string } }>>(`orgaos/gestao/pessoas/${encodeURIComponent(pessoa)}/decisoes-orgaos${sufixo ? `?${sufixo}` : ''}`)
   },
   registrarDecisaoOrgao: (pessoa: string, dados: { operacao: 'DATA' | 'CONTEUDO' | 'ORDEM' | 'INSERCAO'; resultado: 'FAVORAVEL' | 'DESFAVORAVEL'; hash_detalhes?: string; anotacoes_vinculos?: { tipo: 'PARTICIPACAO' | 'OCUPACAO'; id: string; observacao: string; encaminhamento?: 'PRESERVAR' | 'REVISAR' | 'INDETERMINADO' }[]; oficial_id?: string; proposta: object; hash_previa: string; autoridade: string; evidencia: string; justificativa: string; idempotencia: string; ciente: true }) => apiClient.post<{ id: string }>(`orgaos/gestao/pessoas/${encodeURIComponent(pessoa)}/decisoes-orgaos`, dados),
-  fuso: () => apiClient.get<{ configuracao: { fuso_iana: string; atualizado_em: string } | null; em_uso_pelos_orgaos: true; fusos_disponiveis: string[] }>('orgaos/gestao/fuso'),
-  registrarFuso: (dados: { fuso_iana: string; idempotencia: string }) => apiClient.patch<{ id: string; fuso_iana: string }>('orgaos/gestao/fuso', dados),
+  fuso: () => apiClient.get<{ configuracao: { fuso_iana: string; atualizado_em: string } | null; dias_transicao_mandato: PrazoTransicao; em_uso_pelos_orgaos: true; fusos_disponiveis: string[] }>('orgaos/gestao/fuso'),
+  registrarFuso: (dados: CalendarioIgreja & { idempotencia: string }) => apiClient.patch<CalendarioIgreja & { id: string }>('orgaos/gestao/fuso', dados),
   eventosBaseMembresia: (pessoa: string, cursor?: string) => {
     const params = new URLSearchParams({ pessoa })
     if (cursor) params.set('cursor', cursor)

@@ -15,7 +15,7 @@
 .acesso a:hover, .acesso a[aria-current] { color: var(--color-primary); }
 .acesso nav a[aria-current] { box-shadow: 0 2px var(--color-primary); }
 .acesso-formulario { width: 100%; margin-block: auto; padding-block: 2rem; }
-.acesso-assinatura { display: flex; align-items: center; justify-content: center; gap: .75rem; font-size: 2.25rem; font-weight: 600; letter-spacing: -.04em; }
+.acesso-assinatura { margin-inline: auto; }
 .acesso h1 { font-size: .875rem; letter-spacing: .06em; font-weight: 600; text-transform: uppercase; text-align: center; color: var(--color-muted-foreground); margin: .25rem 0 2.5rem; }
 .acesso :is(input,select) { height: 42px; background: var(--color-page); border: 1px solid transparent; border-radius: 6px; color: var(--color-foreground); font-size: 1rem; }
 .acesso input::placeholder { color: var(--color-muted-foreground); }

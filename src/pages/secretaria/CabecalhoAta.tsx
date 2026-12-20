@@ -22,7 +22,7 @@ export function CabecalhoAta({ documento, versao, contexto }: {
   const nomeContexto = versao.fonte_congelada?.contexto?.nome || contexto.nome
   const assembleia = contexto.tipo === 'ASSEMBLEIA_GERAL' || contexto.orgao?.tipo === 'ASSEMBLEIA_GERAL'
   return <header className="space-y-2">
-    <h3 className="-mx-4 rounded-panel bg-black px-4 py-2 text-xl font-semibold leading-snug text-white">
+    <h3 className="doc-titulo-ata text-xl font-semibold leading-snug">
       {identificacaoAta(documento, versao, assembleia)} - <time dateTime={versao.data_documento.slice(0, 10)}>{dataCivil(versao.data_documento)}</time> - {nomeContexto}
     </h3>
     <h4 className="text-lg font-semibold">{versao.assunto}</h4>

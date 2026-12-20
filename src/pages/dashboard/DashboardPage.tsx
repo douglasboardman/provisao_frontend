@@ -1,3 +1,4 @@
+import { AvisosTransicao } from './AvisosTransicao'
 import { useRecurso } from '../../lib/recursos'
 import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router'
@@ -65,6 +66,7 @@ export function DashboardPage() {
   return <div className="workspace">
     <CabecalhoArea area="dashboard" title={titulo}
       description={'Bem-vindo, ' + (user?.username ?? 'Usuário')} />
+    {nav.isSuccess && <AvisosTransicao avisos={nav.data.transicoes ?? []} />}
     {nav.isError ? <ErrorState error={nav.error} onRetry={() => void nav.refetch()}/> :
       q.isError ? <ErrorState error={q.error} onRetry={() => void q.refetch()}/> :
       dados ? <Conteudo dados={dados} comum={user?.perfil === 'COMUM'}/> : <p role="status">Carregando dashboard…</p>}

@@ -121,7 +121,12 @@
   .workspace summary { @apply cursor-pointer; }
   .workspace > section { min-width: 0; }
   .doc-sheet { background: white; @apply min-w-0 space-y-4 rounded-panel border px-5 py-7 font-serif text-[1rem] leading-relaxed shadow-sm sm:px-10 sm:py-10; overflow-wrap: anywhere; }
-  .doc-sheet .pagina-palco { @apply rounded-panel; }
+  .doc-sheet:has(.doc-titulo-ata) { @apply pt-4; }
+  .doc-titulo-ata::after {
+    content: "";
+    @apply my-3 block h-1 w-1/3 bg-primary;
+  }
+  .doc-sheet .editor-pagina { @apply overflow-clip rounded-panel border; }
   .doc-sheet h3,.doc-sheet h4,.doc-sheet h5 { @apply font-serif; }
   .doc-aside { @apply space-y-4 self-start rounded-panel border bg-card p-4 text-sm; overflow-wrap: anywhere; }
 }

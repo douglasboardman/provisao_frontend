@@ -12,7 +12,18 @@ export const servicos = {
 } as const
 export type Servico = string
 export type PermissoesNavegacao = Record<string, ('view' | 'create' | 'edit' | 'delete')[]>
+export interface TransicaoMandato {
+  cargo: string
+  contexto: string
+  tipo_orgao: string
+  ata: string | null
+  encerramento: string
+  ultimo_dia: string
+  dias_restantes: number
+  alertar_login: boolean
+}
 export interface Navegacao {
+  transicoes?: TransicaoMandato[]
   permissoes: PermissoesNavegacao
   perfis_atuacao?: string[]
   dashboard?: ModeloDashboard
@@ -28,7 +39,7 @@ export type PerfilAtuacao = { id: string; nome: string; requisito: string; requi
 export type PerfilAtuacaoEditavel = PerfilAtuacao & Required<Pick<PerfilAtuacao, 'edicao'>>
 type ContaElegivel = { id: string; nome_usuario: string; email_login: string }
 export type ConcessaoPerfil = {
-  id: string; usuario_id: string; nome_usuario: string; email_login: string; inicio: string; fim: string | null; vigente: boolean
+  id: string; usuario_id: string; nome_usuario: string; email_login: string; inicio: string; fim: string | null; vigente: boolean; em_transicao?: boolean
 }
 type PreviaPerfil = { previa: string; fim: string | null; requisito?: string; itens: (AcaoPerfil & { sobreposta: boolean })[] }
 export type RequisitoPerfil = { tipo: 'cargo'; id: string } | { tipo: 'oficio'; oficio: string }

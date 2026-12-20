@@ -163,7 +163,7 @@ function DetalhePerfil({ perfil, administrar, editar }: { perfil: PerfilAtuacao;
             {previa && <div className="space-y-3">
               {previa.requisito && <p className="text-sm font-medium">{previa.requisito}</p>}
               <p className="text-sm text-muted-foreground">
-                {previa.fim ? `Em vigor até ${dataHora(previa.fim)}, enquanto houver exercício do mandato ou cargo.` : 'Em vigor enquanto houver exercício do mandato ou cargo.'}
+                {previa.fim ? `Fim previsto em ${dataHora(previa.fim)}. Nos mandatos eletivos, as permissões podem continuar durante a transição.` : 'Em vigor enquanto houver exercício do mandato ou cargo.'}
               </p>
               <ul className="divide-y rounded-lg border">
                 {previa.itens.map(a => <li key={a.acao} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-sm">
@@ -197,7 +197,9 @@ function DetalhePerfil({ perfil, administrar, editar }: { perfil: PerfilAtuacao;
               <time className="w-full text-muted-foreground tabular-nums @min-[44rem]:w-auto" dateTime={c.inicio}>
                 <span className="@min-[44rem]:sr-only">Desde </span>{dataHora(c.inicio)}
               </time>
-              <Badge className="justify-self-start whitespace-nowrap" variant={c.vigente ? 'success' : 'outline'}>{c.vigente ? 'Vigente' : 'Sem vigência'}</Badge>
+              <Badge className="justify-self-start whitespace-nowrap" variant={c.em_transicao ? 'warning' : c.vigente ? 'success' : 'outline'}>
+                {c.em_transicao ? 'Em transição' : c.vigente ? 'Vigente' : 'Sem vigência'}
+              </Badge>
               <Button className="ml-auto" variant="outline" size="sm" aria-label={'Revogar concessão de ' + c.nome_usuario} onClick={() => definirRevogacao(c)}>Revogar</Button>
             </li>)}
           </ul>

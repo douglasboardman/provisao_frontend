@@ -27,7 +27,7 @@ export function DocumentoLeitura({ documento: d, versaoAberta, referenciaInicial
   const estrutura = selecionada?.conteudo.estrutura
   const temBlocoDeAssinaturas = estrutura && [...estrutura.cabecalho, ...estrutura.corpo, ...estrutura.rodape].some(b => b.tipo === 'ASSINATURAS')
   const v = selecionada
-  return v && <article className="doc-sheet pt-2 sm:pt-2">
+  return v && <article className={d.tipo === 'ATA' ? 'doc-sheet' : 'doc-sheet pt-2'}>
       {d.tipo === 'ATA' ?
         <CabecalhoAta documento={d} versao={v} contexto={contexto} />
       : <header className="text-center text-base leading-tight">

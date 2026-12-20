@@ -50,6 +50,8 @@
   .pagina-tools-edicao { --pagina-tamanho-ferramenta:2.25rem }
 }
 .pagina-navegacao { font-size:.8rem;justify-content:center }
+.doc-sheet .pagina-palco { border:0 }
+.doc-sheet .pagina-navegacao { border-width:1px 0 0 }
 .pagina-navegacao button:disabled { opacity:.45;cursor:default }
 .margens-painel { display:flex;align-items:start;justify-content:space-between;gap:10px }
 .margens-editor fieldset { display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.3rem;margin-bottom:.7rem }

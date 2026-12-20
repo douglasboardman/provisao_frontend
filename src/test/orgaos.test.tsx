@@ -239,7 +239,7 @@ describe('consulta de órgãos', () => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
     render(<QueryClientProvider client={client}><MemoryRouter><OrgaosPage /></MemoryRouter></QueryClientProvider>)
     expect((await screen.findByRole('alert')).textContent).toContain('O fuso cadastrado é inválido')
-    expect(await screen.findByRole('button', { name: 'Configurar fuso da igreja' })).toBeTruthy()
+    expect(screen.getByRole('link', { name: 'Corrigir fuso horário nas configurações' }).getAttribute('href')).toBe('/configuracoes?aba=prazos')
     expect(screen.queryByRole('button', { name: 'Registrar Conselho ou Junta' })).toBeNull()
   })
   it('não mostra ações de escrita ao administrador quando a chave está desligada', async () => {

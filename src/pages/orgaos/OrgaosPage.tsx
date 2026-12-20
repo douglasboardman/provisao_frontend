@@ -15,7 +15,7 @@ import { UsersRound, ArrowRight, BriefcaseBusiness, History, Settings } from 'lu
 import { AlternarConteudo, CabecalhoPainel, DataReferencia, CabecalhoArea, Metric } from '../../components/shared/Workspace'
 import { ManutencaoOrgao } from './ManutencaoOrgao'
 import { useState } from 'react'
-import { useSearchParams } from 'react-router'
+import { Link, useSearchParams } from 'react-router'
 import { useQuery } from '@tanstack/react-query'
 import { orgaosApi, type OrgaoResumo, type OcupacaoAtual, type VagaCargo } from '../../api/orgaos'
 import { Button } from '../../components/ui/button'
@@ -33,7 +33,6 @@ import { EleicaoCargo } from './EleicaoCargo'
 import { EncerrarAto } from './EncerrarAto'
 import { HistoricoAtos } from './HistoricoAtos'
 import { PreviaImpactosMembresia } from './PreviaImpactosMembresia'
-import { ConfiguracaoFuso } from './ConfiguracaoFuso'
 import { ConfiguracaoInstitucional } from './ConfiguracaoInstitucional'
 import { RelogioIgreja } from './RelogioIgreja'
 
@@ -124,7 +123,7 @@ function OrgaosConteudo({ exibirDataReferencia }: { exibirDataReferencia: boolea
   function anterior() { const itens = [...anteriores]; setCursor(itens.pop()); setAnteriores(itens); setSelecionado(null); limparHistoricos() }
   if (relogio.isPending) return <main className="p-6">Consultando a data da igreja...</main>
   if (relogio.isError || !relogio.data) return <main className="p-6"><p role="alert">Não foi possível conferir a data usada nos atos.</p></main>
-  if (!relogio.data.data_operacional) return <main className="space-y-4 p-6"><p role="alert">O fuso cadastrado é inválido; corrija-o antes de registrar atos.</p>{gestaoHabilitada && perfil === Perfil.ADMINISTRADOR && <ConfiguracaoFuso identidade={identidade} />}</main>
+  if (!relogio.data.data_operacional) return <main className="space-y-4 p-6"><p role="alert">O fuso cadastrado é inválido; corrija-o antes de registrar atos.</p>{gestaoHabilitada && perfil === Perfil.ADMINISTRADOR && <Link className="text-primary underline" to="/configuracoes?aba=prazos">Corrigir fuso horário nas configurações</Link>}</main>
   const estrutura = <div className="space-y-4">
     {!selecionado && <section aria-label="Filtros de órgãos" className="surface flex flex-wrap items-end gap-4">
       <label className="block w-full max-w-sm text-sm font-medium">Filtrar por tipo<select className="mt-1 block w-full rounded-lg border bg-background p-2" value={filtro} onChange={e => filtrar(e.target.value)}><option value="">Todos os tipos</option>{Object.entries(tipos).map(([v,n]) => <option key={v} value={v}>{n}</option>)}</select></label>
@@ -278,7 +277,6 @@ function OrgaosConteudo({ exibirDataReferencia }: { exibirDataReferencia: boolea
         {perfil === Perfil.ADMINISTRADOR && <>
           <CompetenciaUnidades identidade={identidade} />
           <GestaoAutoridades identidade={identidade} />
-          <ConfiguracaoFuso identidade={identidade} />
         </>}
         <PreviaImpactosMembresia identidade={identidade} />
       </div>
