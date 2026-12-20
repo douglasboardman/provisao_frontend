@@ -286,7 +286,10 @@ export interface DocumentoVersao extends Omit<VersaoInput, 'resolucoes' | 'model
   anexos: { arquivo_id: string; nome: string; arquivo: { sha256: string; tamanho: number } }[]
   deliberacoes: { impressao_conferida?: string | null; mesa?: { ordem: number; presidente_nome: string; secretario_nome: string } | null; resultado: string; data: string; autoridade: string; evidencia: string; revisao_conteudo: number }[]
 }
-export interface DocumentoResumo { aprovada_pelos_presentes?: boolean; pode_excluir?: boolean; numero_formatado?: string | null; criado_em?: string; identificacao_livro?: string | null; modelo_nome?: string | null; id: string; revisao: number; estado: 'EM_EDICAO' | 'APROVADO' | 'EXPEDIDO' | 'CANCELADO' | 'ANULADO' | 'LEGADA_CONFERIDA'; versao_atual: number; restrito: boolean; tipo: string; numero: number | null; ano: number | null; sigla: string | null; encaminhado_em: string | null; versoes: { id: string; numero: number; assunto: string; data_documento: string; numero_original?: string | null }[] }
+export interface DocumentoResumo {
+  livro?: Pick<LivroResumo, 'numero' | 'serie'> | null
+  aprovada_pelos_presentes?: boolean; pode_excluir?: boolean; numero_formatado?: string | null; criado_em?: string; identificacao_livro?: string | null; modelo_nome?: string | null; id: string; revisao: number; estado: 'EM_EDICAO' | 'APROVADO' | 'EXPEDIDO' | 'CANCELADO' | 'ANULADO' | 'LEGADA_CONFERIDA'; versao_atual: number; restrito: boolean; tipo: string; numero: number | null; ano: number | null; sigla: string | null; encaminhado_em: string | null; versoes: { id: string; numero: number; assunto: string; data_documento: string; numero_original?: string | null }[]
+}
 export const estadosDocumento: Record<DocumentoResumo['estado'], string> = {
   EM_EDICAO: 'Em edição', APROVADO: 'Aprovado', EXPEDIDO: 'Expedido', CANCELADO: 'Cancelado', ANULADO: 'Anulado',
   LEGADA_CONFERIDA: 'Ata legada conferida',
@@ -346,7 +349,7 @@ export const politicaLivro = (config: ConfiguracaoModelo) => config.registro_em_
 export const estadosLivro: Record<EstadoLivro, string> = {
   EM_PREPARACAO: 'Em preparação', ABERTO: 'Aberto', SUSPENSO: 'Suspenso', EM_ENCERRAMENTO: 'Em encerramento', ENCERRADO: 'Encerrado',
 }
-export const nomeLivro = (livro: LivroResumo) => {
+export const nomeLivro = (livro: Pick<LivroResumo, 'numero' | 'serie'>) => {
   const series: Record<string, string> = { ATA_PADRAO: 'Atas', ATA_ASSEMBLEIA: 'Atas da Assembleia' }
   return `Livro nº ${livro.numero} · ${series[livro.serie] ?? livro.serie}`
 }
@@ -478,11 +481,14 @@ export const secretariaApi = {
   imagemModeloUrl: (versao: string, arquivo: string, rascunho = false) => `${import.meta.env.VITE_API_URL || 'http://localhost:3000'}/${base}/modelos/${rascunho ? versao+'/rascunho' : 'versoes/'+versao}/imagens/${arquivo}`,
   anexoUrl: (doc: string, versao: string, arquivo: string) => `${import.meta.env.VITE_API_URL || 'http://localhost:3000'}/${base}/documentos/${doc}/versoes/${versao}/anexos/${arquivo}`,
 }
-export function numeroDocumento(d: Pick<DocumentoResumo, 'numero' | 'ano' | 'sigla'> & Partial<Pick<DocumentoResumo, 'estado' | 'versoes' | 'versao_atual' | 'identificacao_livro' | 'numero_formatado'>>) {
-  if (d.numero_formatado !== undefined && d.estado !== 'LEGADA_CONFERIDA') return d.numero_formatado ?? (d.estado === 'EM_EDICAO' ? 'Sem número reservado' : 'Número histórico indisponível')
-  if (d.estado === 'LEGADA_CONFERIDA') return d.versoes?.find(v => v.numero === d.versao_atual)?.numero_original ?? 'Sem número no original'
+export function numeroDocumento(
+  d: Pick<DocumentoResumo, 'numero' | 'ano' | 'sigla'> & Partial<Pick<DocumentoResumo, 'estado' | 'versoes' | 'versao_atual' | 'identificacao_livro' | 'numero_formatado'>>,
+  semNumero?: string,
+) {
+  if (d.estado === 'LEGADA_CONFERIDA') return d.versoes?.find(v => v.numero === d.versao_atual)?.numero_original ?? semNumero ?? 'Sem número no original'
+  if (d.numero_formatado !== undefined) return d.numero_formatado ?? semNumero ?? (d.estado === 'EM_EDICAO' ? 'Sem número reservado' : 'Número histórico indisponível')
   if (d.identificacao_livro) return d.identificacao_livro
-  return d.numero ? `${String(d.numero).padStart(3, '0')}/${d.ano}/${d.sigla}` : 'Sem número reservado'
+  return d.numero ? `${String(d.numero).padStart(3, '0')}/${d.ano}/${d.sigla}` : semNumero ?? 'Sem número reservado'
 }
 
 export function numeroDaVersao(d: DocumentoDetalhe, v: DocumentoVersao) {

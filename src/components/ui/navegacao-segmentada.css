@@ -8,7 +8,13 @@
   border-radius: var(--radius-panel);
   box-shadow: var(--shadow-sm);
 }
-.controle-segmentado-viewport--dados.rolagem-indicada { --rolagem-fundo: var(--color-muted); }
+.controle-segmentado-viewport--dados.rolagem-indicada {
+  --rolagem-fundo: var(--color-stage);
+  width: fit-content;
+  border-radius: var(--radius);
+  background: var(--rolagem-fundo);
+  box-shadow: inset 0 1px 3px #252e491f, inset 0 0 0 1px #252e490a;
+}
 .controle-segmentado {
   position: relative;
   isolation: isolate;
@@ -28,10 +34,10 @@
   font-size: 1rem;
   font-weight: 600;
   white-space: nowrap;
-  transition: color .15s, background .15s;
   scroll-margin-inline: 12px;
 }
-.controle-segmentado > button:hover { color: var(--color-foreground); background: var(--color-accent); }
+.controle-segmentado > button:hover:where(:enabled) { color: var(--color-foreground); background: var(--color-accent); }
+.controle-segmentado--dados > button:hover:where(:enabled) { background: color-mix(in srgb, var(--color-card) 45%, transparent); }
 .controle-segmentado > button:is([aria-selected=true], [aria-pressed=true]) { color: var(--color-primary); background: transparent; }
 .controle-segmentado > button:focus-visible { outline-offset: -3px; }
 .controle-segmentado > button:disabled { opacity: .5; cursor: not-allowed; }
@@ -44,15 +50,32 @@
   border-bottom: 3px solid var(--color-primary);
   pointer-events: none;
 }
-.controle-segmentado--dados { background: var(--color-muted); border-radius: var(--radius); }
-.controle-segmentado--dados > button { min-height: 38px; padding: 7px 14px; border-radius: var(--radius); font-size: .875rem; }
-.controle-segmentado--dados > button:is([aria-selected=true], [aria-pressed=true]) { color: white; }
-.controle-segmentado--dados .controle-segmentado__indicador { background: var(--color-primary); border-radius: var(--radius); border: 0; }
+.controle-segmentado--dados {
+  --recuo-indicador: 4px;
+  gap: 2px;
+  padding: var(--recuo-indicador);
+}
+.controle-segmentado--dados > button {
+  min-height: 38px;
+  padding: 7px 14px;
+  border-radius: var(--radius-panel);
+  color: color-mix(in srgb, var(--color-muted-foreground) 75%, var(--color-foreground));
+  font-size: .875rem;
+}
+.controle-segmentado--dados > button:focus-visible { outline: 2px solid var(--color-ring); }
+.controle-segmentado--dados .controle-segmentado__indicador {
+  inset-block: var(--recuo-indicador);
+  border: 0;
+  border-radius: var(--radius-panel);
+  background: var(--color-card);
+  box-shadow: 0 1px 2px #252e4924, 0 2px 5px #252e4914;
+}
 @media (max-width: 767px) {
   .controle-segmentado > button { padding-inline: 12px; font-size: .875rem; }
   .controle-segmentado--dados > button { min-height: 40px; }
 }
 @media (prefers-reduced-motion: no-preference) {
+  .controle-segmentado > button { transition: color .15s, background .15s; }
   .controle-segmentado[data-pronto=true] .controle-segmentado__indicador {
     transition: transform .25s cubic-bezier(.2,.61,.42,.97), width .25s cubic-bezier(.2,.61,.42,.97);
   }

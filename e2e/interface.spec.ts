@@ -16,6 +16,7 @@ const contexto = {
   tipo: 'ASSEMBLEIA_GERAL',
   orgao: null,
   pode_preparar: true,
+  pode_gerir_modelos: true,
   pode_editar_ata_legada: true,
 }
 const versao = {
@@ -45,6 +46,18 @@ const documento = {
   sigla: 'AG',
   versoes: [versao],
 }
+const atasConselho = [
+  { ...documento, id: 'ata-conselho', contexto_id: 'conselho', estado: 'EM_EDICAO', aprovada_pelos_presentes: true,
+    encaminhado_em: '2026-11-15', numero: 162, sigla: 'CIPU', numero_formatado: '162/2026/CIPU', livro: null,
+    modelo_nome: 'Ata de reunião regular' },
+  { ...documento, id: 'ata-legada', contexto_id: 'conselho', estado: 'LEGADA_CONFERIDA', numero: null,
+    livro: { numero: 3, serie: 'ATA_PADRAO' }, versoes: [{ ...versao, numero_original: '161' }] },
+  { ...documento, id: 'ata-livro', contexto_id: 'conselho', numero: 160,
+    identificacao_livro: 'Ata nº 160 · Livro nº 2 · Conselho · ATA_PADRAO', livro: { numero: 2, serie: 'ATA_PADRAO' } },
+  { ...documento, id: 'ata-sem-numero', contexto_id: 'conselho', estado: 'LEGADA_CONFERIDA', numero: null,
+    versoes: [{ ...versao, numero_original: null }] },
+  { ...documento, id: 'minuta', contexto_id: 'conselho', estado: 'EM_EDICAO', numero: null, numero_formatado: null },
+]
 const livro = {
   contexto_id: contexto.id,
   id: 'livro',
@@ -101,6 +114,9 @@ async function preparar(page: Page) {
   page.on('pageerror', (erro) => erros.push(erro.message))
   await page.route('http://localhost:3000/**', (route) => {
     const url = new URL(route.request().url())
+    const conselho = url.searchParams.get('contexto') === 'conselho'
+    const atas = conselho ? atasConselho : url.searchParams.get('contexto') === 'assembleia' ? [documento] : []
+    const outros = conselho ? [{ ...documento, id: 'carta', tipo: 'OUTRO', modelo_nome: 'Carta', numero: null }] : []
     const respostas: Record<string, unknown> = {
       '/auth/profile': usuario,
       '/autorizacao/dashboard': { modelo: 'padrao', indicadores: { pessoas: 1, acoes: 0, contas: 0, lancamentos: 0 } },
@@ -163,11 +179,15 @@ async function preparar(page: Page) {
       },
       '/secretaria/contextos': [
         contexto,
-        { ...contexto, id: 'conselho', nome: 'Conselho de exemplo', sigla: 'CO' },
+        { ...contexto, id: 'conselho', nome: 'Conselho de exemplo', sigla: 'CIPU', tipo: 'ORGAO', orgao: { tipo: 'CONSELHO', ativo: true } },
       ],
       '/secretaria/documentos': url.searchParams.get('contexto') === 'assembleia' ? [documento] : [],
-      '/secretaria/documentos/consulta': { itens: url.searchParams.get('contexto') === 'assembleia' && url.searchParams.get('tipo') === 'ATA' && !url.searchParams.get('estado') ? [documento] : [], tem_proxima: false },
+      '/secretaria/documentos/consulta': {
+        itens: url.searchParams.get('estado') ? [] : url.searchParams.get('tipo') === 'ATA' ? atas : outros,
+        tem_proxima: false,
+      },
       '/secretaria/documentos/ata': documento,
+      '/secretaria/cabecalhos-rodapes': { itens: [], tem_proxima: false },
       '/secretaria/reunioes/r': {
         dados: { pauta: 'Revisão do calendário', data: '2026-02-09', local: 'Salão' },
       },
@@ -241,10 +261,24 @@ for (const largura of [320, 390, 768, 1440]) {
     await capturar(page, 'orgaos')
     await page.goto('/acervo')
     await page.getByLabel('Contexto documental').selectOption('conselho')
-    await expect(page.getByText('Nenhum documento encontrado.')).toBeVisible()
+    const tabela = page.getByRole('table', { name: 'Atas do contexto' })
+    const numeros = tabela.locator('td[data-label="Número"]')
+    await expect(numeros).toHaveText(['162', '161', '160', 'S/N', 'S/N'])
+    await expect(tabela.locator('th')).toHaveText(['Tipo', 'Número', 'Data', 'Livro Nº', 'Assunto', 'Situação', 'Ações'])
+    await expect(tabela.locator('tbody tr').first().locator('td').first()).toHaveText('Ata')
+    await expect(tabela.locator('td[data-label="Livro Nº"]')).toHaveText(['—', '003', '002', '—', '—'])
+    await expect(page.getByText('Aprovada pelos presentes')).toBeVisible()
+    await tabela.scrollIntoViewIfNeeded()
+    await capturar(page, 'atas-conselho')
+    await page.getByRole('button', { name: 'Outros documentos', exact: true }).click()
+    await expect(page.locator('td[data-label="Modelo"]')).toHaveText(['Carta'])
+    const outros = page.getByRole('table', { name: 'Outros documentos do contexto' })
+    await expect(outros.locator('td').first()).toHaveText('Outro')
+    await expect(outros.locator('td').nth(1)).toHaveText('S/N')
+    await page.getByRole('button', { name: 'Atas', exact: true }).click()
     await page.getByLabel('Contexto documental').selectOption('assembleia')
     await expect(page.getByRole('button', { name: 'Atas', exact: true })).toHaveAttribute('aria-pressed', 'true')
-    await expect(page.getByRole('table', { name: 'Atas do contexto' })).toBeVisible()
+    await expect(numeros).toHaveText(['003/2026/AG'])
     await page.getByRole('button', { name: 'Outros documentos', exact: true }).click()
     await expect(page).toHaveURL(/tipo=OUTRO/)
     await expect(page.getByText('Nenhum documento encontrado.')).toBeVisible()
@@ -294,6 +328,44 @@ for (const largura of [320, 390, 768, 1440]) {
     expect(erros).toEqual([])
   })
 }
+
+test('seletores internos destacam a opção ativa e acompanham a navegação pelo teclado', async ({ page }) => {
+  test.skip(process.env.VITE_FEATURE_SECRETARIA !== 'true', 'Exige a Secretaria.')
+  const erros = await preparar(page)
+  await page.setViewportSize({ width: 320, height: 900 })
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.goto('/acervo?contexto=assembleia')
+  const principal = page.getByRole('tablist', { name: 'Seções do Acervo Documental' })
+  const seletor = page.locator('.controle-segmentado-viewport--dados:visible')
+  const indicador = seletor.locator('.controle-segmentado__indicador')
+  await expect(principal.locator('.controle-segmentado__indicador')).toHaveCSS('border-bottom-style', 'solid')
+  await expect(seletor).toHaveCSS('box-shadow', /inset/)
+  await expect(indicador).not.toHaveCSS('box-shadow', 'none')
+  await expect(indicador).toHaveCSS('transition-duration', '0s')
+  const outros = seletor.getByRole('button', { name: 'Outros documentos' })
+  await outros.click()
+  await expect(outros).toHaveAttribute('aria-pressed', 'true')
+  await expect.poll(() => indicador.boundingBox()).toEqual(await outros.boundingBox())
+
+  await principal.getByRole('tab', { name: 'Modelos' }).click()
+  const modelos = seletor.getByRole('tablist', { name: 'Modelos do contexto' })
+  const primeira = modelos.getByRole('tab', { name: 'Modelos cadastrados' })
+  const ultima = modelos.getByRole('tab', { name: 'Cabeçalhos e rodapés' })
+  const direita = page.getByRole('button', { name: 'Rolar abas Modelos do contexto para a direita' })
+  await expect(direita).toBeVisible()
+  await primeira.press('End')
+  await expect(ultima).toBeFocused()
+  await expect(ultima).toHaveAttribute('aria-selected', 'true')
+  await expect(ultima).toBeInViewport({ ratio: 1 })
+  await expect.poll(() => indicador.boundingBox()).toEqual(await ultima.boundingBox())
+  await expect(direita).toBeHidden()
+  await capturar(page, 'modelos-seletor')
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await expect(primeira).toBeInViewport({ ratio: 1 })
+  await expect(ultima).toBeInViewport({ ratio: 1 })
+  await expect(seletor.getByRole('button', { name: /Rolar abas/ })).toHaveCount(0)
+  expect(erros).toEqual([])
+})
 
 test('secretário corrige dados da ata legada, reunião, arrolados e resoluções sem reenviar o PDF', async ({ page }) => {
   await preparar(page)

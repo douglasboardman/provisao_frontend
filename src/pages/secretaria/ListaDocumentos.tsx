@@ -9,7 +9,7 @@ import { ICONES } from '../../lib/icones'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } from '../../components/ui/dialog'
 import { Input } from '../../components/ui/input'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '../../components/ui/tooltip'
-import { estadosDocumento, numeroDocumento, secretariaApi, type ContextoSecretaria, type DocumentoResumo, type ModeloDocumento } from '../../api/secretaria'
+import { estadosDocumento, livrosHabilitados, numeroDocumento, secretariaApi, type ContextoSecretaria, type DocumentoResumo, type ModeloDocumento } from '../../api/secretaria'
 import { useAbrirEditor } from './editor/navegacao'
 import { FichaDocumento } from './FichaDocumento'
 
@@ -21,6 +21,13 @@ const opcoesSituacao = [
   ['andamento', 'Em andamento'],
   ...Object.entries(situacoes).filter(([id]) => id !== 'EXPEDIDO'),
 ]
+
+function numeroNaTabela(documento: DocumentoResumo, contexto: ContextoSecretaria) {
+  const numero = numeroDocumento(documento, 'S/N')
+  if (contexto.orgao?.tipo !== 'CONSELHO' || documento.tipo !== 'ATA' || documento.estado === 'LEGADA_CONFERIDA') return numero
+  if (documento.livro && documento.numero != null && numero === documento.identificacao_livro) return String(documento.numero)
+  return numero.replace(/^(\d+)\/\d{4}(?:\/[^/]+)?$/, '$1')
+}
 
 function AcaoDocumento({ rotulo, icone: Icone, onClick }: {
   rotulo: string; icone: LucideIcon; onClick: MouseEventHandler<HTMLButtonElement>
@@ -59,6 +66,8 @@ export function ListaDocumentos({ contexto, identidade, modelos, abrir, acoes }:
   }, { replace: true })
   const origem = useRef<HTMLElement | null>(null)
   const tipo = !contexto.somente_atas && url.get('tipo') === 'OUTRO' ? 'OUTRO' : 'ATA'
+  const mostrarLivro = tipo === 'ATA' && livrosHabilitados() && !contexto.somente_atas && !contexto.somente_consulta_documental
+  const coluna = mostrarLivro ? 'Livro Nº' : 'Modelo'
   const visaoAnterior = url.get('visao')
   const estadoSolicitado = url.get('estado') ?? (visaoAnterior === 'andamento' ? 'andamento' : visaoAnterior === 'expedidos' ? 'EXPEDIDO' : '')
   const estados = opcoesSituacao.filter(([id]) => tipo === 'ATA' || id !== 'LEGADA_CONFERIDA')
@@ -109,16 +118,19 @@ export function ListaDocumentos({ contexto, identidade, modelos, abrir, acoes }:
         <div className="overflow-x-auto rounded-panel border border-border bg-card shadow-sm">
           <table className="record-table" aria-label={tipo === 'ATA' ? 'Atas do contexto' : 'Outros documentos do contexto'}>
             <thead><tr>
-              {['Número', 'Data', 'Tipo', 'Modelo', 'Assunto', 'Situação', 'Ações'].map(t => (
-                <th key={t} scope="col" aria-sort={t === 'Data' ? 'descending' : undefined}>{t}</th>
+              {['Tipo', 'Número', 'Data', coluna, 'Assunto', 'Situação', 'Ações'].map(t => (
+                <th key={t} scope="col" className={t === 'Número' ? 'sm:w-px sm:whitespace-nowrap' : undefined}
+                  aria-sort={t === 'Data' ? 'descending' : undefined}>{t}</th>
               ))}
             </tr></thead>
             <tbody>
               {consulta.data.itens.map(d => <tr key={d.id}>
-                <td data-label="Número">{numeroDocumento(d)}</td>
-                <td data-label="Data">{dataCivil(d.versoes[0]?.data_documento)}</td>
                 <td data-label="Tipo">{d.tipo === 'ATA' ? 'Ata' : 'Outro'}</td>
-                <td data-label="Modelo">{d.modelo_nome ?? '—'}</td>
+                <td data-label="Número">{numeroNaTabela(d, contexto)}</td>
+                <td data-label="Data">{dataCivil(d.versoes[0]?.data_documento)}</td>
+                <td data-label={coluna}>
+                  {mostrarLivro ? d.livro?.numero.toString().padStart(3, '0') ?? '—' : d.modelo_nome ?? '—'}
+                </td>
                 <td data-label="Assunto">{d.versoes[0]?.assunto} {d.restrito && <small>Restrito</small>}</td>
                 <td data-label="Situação">{d.aprovada_pelos_presentes ? 'Aprovada pelos presentes' : d.estado === 'EM_EDICAO' && d.encaminhado_em ? situacoes.ENCAMINHADO : estadosDocumento[d.estado]}</td>
                 <td data-label="Ações">
