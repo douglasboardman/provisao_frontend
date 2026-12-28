@@ -29,6 +29,8 @@ export function DialogoItensCampo({ campo, edicao, atual, procedencia, aplicar, 
   const selecionavel = descritor.operacoes_lista?.includes('selecionar_itens')
   const desatualizado = indisponivel || (selecionavel && !inicial?.lista) || fonteDosItens(descritor) !== fonteDosItens(atual)
   const redacaoLivre = !selecionavel || descritor.operacoes_lista?.includes('ajustar_redacao')
+  const pautaDaAta = inicial?.origem.tipo === 'sistema' && inicial.origem.chave === 'pauta_reuniao' ||
+    inicial?.origem.tipo === 'documento_anterior' && !!inicial.origem.reuniao_pauta_id
   const fonte = descritor.itens_disponiveis ?? []
   const originais = new Map(fonte.map(item => [item.chave, item.valor]))
   const [itens, definir] = useState<Item[]>(() => {
@@ -82,6 +84,7 @@ export function DialogoItensCampo({ campo, edicao, atual, procedencia, aplicar, 
     </>}>
       <div className="min-w-0 space-y-3">
         {procedencia && <p className="text-sm text-muted-foreground">{procedencia}</p>}
+        {pautaDaAta && redacaoLivre && <p className="text-sm">A redação dos itens será usada apenas nesta ata.</p>}
         <p role="status" className="text-sm font-semibold">{itens.length === 1 ? '1 item incluído' : itens.length + ' itens incluídos'}</p>
         <ol className="space-y-2">{itens.map((item, pos) => {
           const daFonte = originais.has(item.chave)
@@ -105,12 +108,13 @@ export function DialogoItensCampo({ campo, edicao, atual, procedencia, aplicar, 
             </label>}
             {selecionavel && !daFonte && <small>Item local</small>}
             {daFonte && item.valor !== originais.get(item.chave) && <small className="block break-words">Redação ajustada · Original: {formatar(originais.get(item.chave)!)}</small>}
-            {redacaoLivre && emRedacao === item.chave && <EntradaItem tipo={campo.tipo} label={'Redação do item ' + (pos + 1)} valor={item.valor}
+            {redacaoLivre && emRedacao === item.chave && <EntradaItem autoFocus tipo={campo.tipo} label={'Redação do item ' + (pos + 1)} valor={item.valor}
               alterar={valor => definir(itens.map(i => i.chave === item.chave ? { ...i, valor: valor ?? (campo.tipo === 'texto' ? '' : null) } : i))}/>}
             <div className="flex flex-wrap gap-1">
               <Button type="button" size="sm" variant="outline" aria-label={'Subir item ' + (pos + 1)} disabled={!pos} onClick={() => mover(pos, pos - 1)}>↑</Button>
               <Button type="button" size="sm" variant="outline" aria-label={'Descer item ' + (pos + 1)} disabled={pos + 1 === itens.length} onClick={() => mover(pos, pos + 1)}>↓</Button>
               {redacaoLivre && <Button type="button" size="sm" variant="outline" aria-expanded={emRedacao === item.chave}
+                aria-label={(campo.tipo === 'texto' ? 'Editar redação' : 'Editar valor') + ' do item ' + (pos + 1)}
                 onClick={() => editar(emRedacao === item.chave ? null : item.chave)}>{campo.tipo === 'texto' ? 'Editar redação' : 'Editar valor'}</Button>}
               {!daFonte && <Button type="button" size="sm" variant="outline" onClick={() => remover(item)}>Remover</Button>}
             </div>
@@ -123,7 +127,7 @@ export function DialogoItensCampo({ campo, edicao, atual, procedencia, aplicar, 
             <span className="min-w-0 break-words">{formatar(item.valor)}</span>
           </label>)}</fieldset>}
         <div className="flex flex-wrap gap-2">
-          {redacaoLivre && <Button type="button" variant="outline" disabled={itens.length >= 1000} onClick={() => {
+          {redacaoLivre && inicial?.origem.tipo !== 'sistema' && <Button type="button" variant="outline" disabled={itens.length >= 1000} onClick={() => {
             const chave = 'local:' + crypto.randomUUID()
             mudar([...itens, { chave, valor: campo.tipo === 'texto' ? '' : null }])
             editar(chave)

@@ -929,7 +929,7 @@ describe('E04: interface da secretaria', () => {
     const origem = { tipo: 'sistema', chave: 'pauta_reuniao', registro_id: 'reuniao' } as const
     const descritor: PreviaFontes['descritores'][string] = { escopo: 'biblioteca', fonte: 'sistema', procedencia: 'sistema', acao: 'consultar',
       origem, preenchido: true, redacao: false, exigencia: 'opcional', no_texto: true, obrigatorio: false,
-      operacoes_lista: ['selecionar_itens'], itens_disponiveis: itens }
+      operacoes_lista: ['selecionar_itens', 'ajustar_redacao'], itens_disponiveis: itens }
     const valor: ValorCampo = { tipo: 'texto', multiplo: true, origem, ajustado_manualmente: false, lista: { chaves: ['a', 'b'] }, valor: itens.map(i => i.valor) }
     const aplicar = vi.fn()
     render(<DialogoItensCampo campo={{ tipo: 'texto', nome: 'Pauta', multiplo: true, origem: 'pauta_reuniao' }}
@@ -942,6 +942,12 @@ describe('E04: interface da secretaria', () => {
     fireEvent.click(screen.getByRole('checkbox', { name: 'Incluir Abertura' }))
     fireEvent.click(screen.getByRole('button', { name: 'Aplicar' }))
     expect(aplicar).toHaveBeenCalledWith(expect.objectContaining({ valor: ['Eleição'], lista: expect.objectContaining({ selecao: ['b'] }) }))
+    fireEvent.click(screen.getByRole('button', { name: 'Editar redação do item 1' }))
+    expect(document.activeElement).toBe(screen.getByRole('textbox', { name: 'Redação do item 1' }))
+    fireEvent.change(screen.getByRole('textbox', { name: 'Redação do item 1' }), { target: { value: 'Eleição da mesa' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Aplicar' }))
+    expect(aplicar).toHaveBeenLastCalledWith(expect.objectContaining({ valor: ['Eleição da mesa'], ajustado_manualmente: true,
+      lista: expect.objectContaining({ selecao: ['b'], editados: ['b'] }) }))
   })
   it('permite conferir uma ocorrência sem identidade antes de associá-la à pauta da reunião', () => {
     const origem = { tipo: 'documento_anterior', reuniao_pauta_id: 'reuniao', versao_id: 'convite', campo_id: 'itens' } as const
@@ -1317,17 +1323,17 @@ describe('E08: resoluções e atuação', () => {
     })
     montar(Perfil.COMUM, '/acervo/ctx/editor/documentos/doc')
     const teor = await screen.findByLabelText('Teor') as HTMLTextAreaElement
-    const alteracoes = await screen.findByText('Alterações nos dados de origem (1)', { selector: 'summary' })
+    const alteracoes = await screen.findByText('Diferenças entre a minuta e a prévia (1)', { selector: 'summary' })
     expect(alteracoes.closest('aside')).toBeTruthy()
     expect(alteracoes.closest('footer')).toBeNull()
     const comparacao = within(alteracoes.closest('details')!)
-    expect(comparacao.getByText('Sede · Sede antiga → Sede A')).toBeTruthy()
+    expect(comparacao.getByText('Sede antiga')).toBeTruthy()
     fireEvent.change(teor, { target: { value: 'Parágrafo ainda em edição' } })
     teor.focus()
     teor.setSelectionRange(7, 7)
     atual = 'Sede B'
     fireEvent(window, new Event('focus'))
-    await comparacao.findByText('Sede · Sede antiga → Sede B')
+    await comparacao.findByText('Sede B')
     expect(document.activeElement).toBe(teor)
     expect(teor.selectionStart).toBe(7)
     offline = true

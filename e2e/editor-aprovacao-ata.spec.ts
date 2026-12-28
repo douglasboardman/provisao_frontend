@@ -7,7 +7,8 @@ test('o redator registra a aprovação dos presentes e pode reabrir a minuta ant
     pode_deliberar: false, pode_aprovar: false, orgao: { tipo: 'CONSELHO', constituicao: 'OFICIAL' } }
   const modelo = { id: 'modelo-ata', numero: 1, tipo: 'ATA', finalidade: 'ATA_REUNIAO',
     configuracao: { perfil: 'ATA_PADRAO', campos_obrigatorios: [], obrigatorios_biblioteca: [], resolucoes: 'OPCIONAL' } }
-  const conteudo = { campos: {}, teor: 'Ata da reunião.', arrolados: [], anexos: [], composicao: novaPagina(),
+  const conteudo = { campos: {}, teor: 'Ata da reunião.', arrolados: [{ pessoa_id: 'ana', papeis: ['PARTICIPANTE'],
+    cargo_id: null, cargos_ids: [], assina: false, obrigatorio: false, responsavel: false, fundamento: '' }], anexos: [], composicao: novaPagina(),
     comparecimento: { automatico: false, listas: { geral: ['ana', 'paulo'] }, nomes: { ana: 'Ana', paulo: 'Paulo' } },
     efetivos: { presentes: 2, fim: '2099-01-20T21:30:00.000Z' },
     mesa_ata: {} as Record<string, string>, numeracao_minuta: { modo: 'SEQUENCIAL', numero: 162 } }
@@ -51,7 +52,7 @@ test('o redator registra a aprovação dos presentes e pode reabrir a minuta ant
       atuacao: { criar: false, preparar: true }, tramitacao: { pendencias: [], assinaturas: true }, encaminhado_em: aprovada ? data : null,
       versoes: [{ descritores: {}, id: 'versao', numero: 1, revisao_conteudo: revisao, modelo_versao_id: modelo.id, modelo, assunto: 'Ata do conselho',
         data_documento: data, reuniao_id: reuniao.id, deliberacoes: aprovada ? [{ resultado: 'APROVADA', revisao_conteudo: revisao, impressao_conferida: 'a'.repeat(64) }] : [],
-        arrolados: [], anexos: [], resolucoes: [], conteudo }] })
+        arrolados: [{ ...conteudo.arrolados[0], retrato: { nome: 'Ana', cargos: [] } }], anexos: [], resolucoes: [], conteudo }] })
     if (pathname.endsWith('/previa-fontes')) {
       const { mesa_ata: mesa, efetivos } = route.request().postDataJSON().versao.conteudo
       const faltaMesa = !mesa.PRESIDENTE || !mesa.SECRETARIO
@@ -76,6 +77,12 @@ test('o redator registra a aprovação dos presentes e pode reabrir a minuta ant
   await expect(painel.getByLabel('Presidente efetivo da mesa').locator('option[value="beatriz"]')).toHaveCount(0)
   await painel.getByLabel('Presidente efetivo da mesa').selectOption('ana')
   await painel.getByLabel('Secretário efetivo da mesa').selectOption('paulo')
+  await painel.getByText('Participantes e anexos', { exact: true }).click()
+  const arrolados = painel.locator('#arrolados')
+  await expect(arrolados.getByText('Presidente efetivo da mesa')).toBeVisible()
+  await painel.getByLabel('Presidente efetivo da mesa').selectOption('paulo')
+  await expect(arrolados.getByText('Presidente efetivo da mesa')).toHaveCount(0)
+  await painel.getByLabel('Presidente efetivo da mesa').selectOption('ana')
   await expect(painel.getByText('O encerramento informado ainda está no futuro.')).toBeVisible()
   await expect(page.getByRole('button', { name: 'Aprovar ata', exact: true })).toBeDisabled()
   await painel.getByRole('button', { name: 'Conferir data e hora de encerramento' }).click()
@@ -92,6 +99,16 @@ test('o redator registra a aprovação dos presentes e pode reabrir a minuta ant
   const pendencias = painel.locator('details').filter({ has: page.locator('summary', { hasText: /^Pendências$/ }) })
   await expect(pendencias.getByRole('alert')).toHaveText(erroGravacao)
   await expect(pendencias.getByRole('alert').locator('..')).toBeFocused()
+  for (const width of [1120, 360]) {
+    await page.setViewportSize({ width, height: 900 })
+    if (width < 768) {
+      await expect(painel).toBeHidden()
+      await page.getByRole('button', { name: 'Dados', exact: true }).click()
+    }
+    await expect(pendencias.getByRole('alert')).toBeVisible()
+    expect(await pendencias.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true)
+  }
+  await page.setViewportSize({ width: 1280, height: 800 })
   await expect(rodape).not.toContainText(erroGravacao)
   await expect(aviso).toBeHidden()
   await expect(encerramento).toHaveValue('2026-01-20T21:30')

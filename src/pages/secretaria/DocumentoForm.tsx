@@ -15,7 +15,7 @@ import { ConferirDataConvocada, DocumentoAnterior, temAjusteDeOrigem, valoresSem
 import { distinguirHomonimos, origensDoDocumento, origensDaVersao } from './procedenciaCampos'
 import { DialogoItensCampo, permiteEditarItens, type EdicaoItensCampo } from './DialogoItensCampo'
 import { PainelCamposDocumento, type CampoDoPainel } from './PainelCamposDocumento'
-import { preenchidoPeloRedator, type Valores } from '../../api/campos'
+import { formatarItemCampo, preenchidoPeloRedator, type ValorCampo, type Valores } from '../../api/campos'
 import { pessoasApi } from '../../api/pessoas'
 import { ApiRequestError } from '../../api/client'
 import { useImagensPagina } from './editor/useImagensPagina'
@@ -36,6 +36,12 @@ import { AcoesDeGravacao, Area, Campo, CampoPapeis, Escolha, Check, ErroAoSalvar
 import { Compositor, LeituraEstrutura, textoComCampos } from './Compositor'
 import type { NovoTermo } from './LivrosContexto'
 import { EditarResolucoes, prepararResolucoes } from './ResolucoesDocumento'
+
+function ValorEmConferencia({ campo }: { campo?: ValorCampo }) {
+  if (!campo || !Array.isArray(campo.valor) || !campo.valor.length) return formatarValor(campo) || 'Em branco'
+  return <ol className="list-decimal space-y-1 ps-5">{campo.valor.map((item, indice) =>
+    <li key={indice}>{formatarItemCampo(campo.tipo, item) || 'Em branco'}</li>)}</ol>
+}
 
 function horariosEfetivosDaReuniao(reuniao?: ReuniaoSecretaria) {
   const { inicio, fim } = reuniao?.dados ?? {}
@@ -266,6 +272,7 @@ export function DocumentoForm({ contexto, documento, reuniaoInicial, modeloInici
     const listaDaReuniao = campo.lista && campo.origem.tipo === 'sistema' && campo.origem.campo_id === id && campo.origem.registro_id === v.reuniao_id
     const origemAtual = campo.origem.tipo === 'documento_anterior' ? campo.origem.versao_id === v.motivador_id : listaDaReuniao || mesmasOrigens
     if (modelo?.configuracao.listas_comparecentes?.some(l => l.id === id)) continue
+    if (listaDaReuniao && fontes.conferida) continue
     if (campo.origem.tipo === 'manual' && campo.origem.destinatarios && fontes.conferida && valores[id]) continue
     if (campo.origem.tipo === 'manual' || (!fontes.negado && origemAtual && (campo.ajustado_manualmente || !resolvida || campo.lista && !fontes.conferida))) valores[id] = campo
   }
@@ -568,6 +575,18 @@ export function DocumentoForm({ contexto, documento, reuniaoInicial, modeloInici
   const opcoesMesa = new Map(presencasRegistradas.filter(p => !listaCompleta || idsAta.has(p.pessoa_id))
     .map(p => [p.pessoa_id, p.retrato.nome]))
   for (const pessoa of pessoasPresentes) opcoesMesa.set(pessoa.id, pessoa.nome)
+  const mesaEfetiva = (['PRESIDENTE', 'SECRETARIO'] as const).map(papel => {
+    const registrados = presencasRegistradas.filter(p => opcoesMesa.has(p.pessoa_id) && p.papeis.includes(papel))
+    const nome = papel === 'PRESIDENTE' ? 'Presidente efetivo da mesa' : 'Secretário efetivo da mesa'
+    const escolhido = v.conteudo.mesa_ata?.[papel]
+    const registradosIds = registrados.map(p => p.pessoa_id)
+    let ids = registradosIds
+    if (!reuniao?.instalacao_formal) {
+      const titular = escolhido === undefined && registradosIds.length === 1 ? registradosIds[0] : escolhido
+      ids = titular && opcoesMesa.has(titular) ? [titular] : []
+    }
+    return { papel, nome, ids }
+  })
   const painelMesa = modelo?.tipo === 'ATA' && v.reuniao_id && <section id="mesa" tabIndex={-1} aria-label="Mesa da reunião" className="space-y-2">
       <h3 className="font-semibold">Mesa da reunião</h3>
       {reuniao?.instalacao_formal ? <p className="text-sm">Os titulares são definidos na instalação da sessão.{' '}
@@ -575,15 +594,11 @@ export function DocumentoForm({ contexto, documento, reuniaoInicial, modeloInici
           orgao: contexto.orgao_id, secao: 'reunioes', reuniao: reuniao.id, painel: 'mesa',
         })}>Abrir mesa da assembleia em nova aba</a>}</p> :
         !opcoesMesa.size && <p>Inclua comparecentes para indicar quem presidiu e quem secretariou a reunião.</p>}
-      {(['PRESIDENTE', 'SECRETARIO'] as const).map(papel => {
-        const registrados = presencasRegistradas.filter(p => opcoesMesa.has(p.pessoa_id) && p.papeis.includes(papel))
-        const nome = papel === 'PRESIDENTE' ? 'Presidente efetivo da mesa' : 'Secretário efetivo da mesa'
+      {mesaEfetiva.map(({ papel, nome, ids }) => {
         if (reuniao?.instalacao_formal) return <p key={papel} id={'mesa-' + papel} tabIndex={-1} className="text-sm">
-          {nome} · {registrados.map(p => p.retrato.nome).join(', ') || 'A definir na instalação'}</p>
-        const escolhido = v.conteudo.mesa_ata?.[papel]
-        const valor = escolhido === undefined && registrados.length === 1 ? registrados[0].pessoa_id : escolhido ?? ''
+          {nome} · {ids.map(id => opcoesMesa.get(id)).join(', ') || 'A definir na instalação'}</p>
         return <div key={papel} id={'mesa-' + papel}><Escolha label={nome}
-          value={valor} required={false} disabled={!reuniao}
+          value={ids[0] ?? ''} required={false} disabled={!reuniao}
           onChange={id => conteudo('mesa_ata', { ...v.conteudo.mesa_ata, [papel]: id || null })}>
           <option value="">Selecione entre os presentes</option>
           {Array.from(opcoesMesa, ([id, nome]) => <option key={id} value={id}>{nome}</option>)}
@@ -671,7 +686,10 @@ export function DocumentoForm({ contexto, documento, reuniaoInicial, modeloInici
       {v.conteudo.arrolados.map((p, i) => {
         const atualizar = (patch: Partial<typeof p>) => conteudo('arrolados', v.conteudo.arrolados.map((x, n) => n === i ? { ...x, ...patch } : x))
         const vinculado = resolucoes.some(r => r.proponentes_pessoas_ids.includes(p.pessoa_id) || r.dissidentes_pessoas_ids.includes(p.pessoa_id))
-        return <div key={p.pessoa_id} className="space-y-3 rounded border p-3"><p className="font-medium">{nomeArrolado(p.pessoa_id)}</p><div className="grid gap-3 md:grid-cols-2"><CampoPapeis label="Papéis no documento (separados por vírgula)" value={p.papeis} onChange={s => atualizar({ papeis: s })} /><fieldset className="space-y-2"><legend>Cargos institucionais</legend>{!cargos.length && <p className="text-sm">Sem cargos configurados neste contexto.</p>}{cargos.map(c => <Check key={c.id} label={c.nome} checked={[...(p.cargo_id ? [p.cargo_id] : []), ...(p.cargos_ids ?? [])].includes(c.id)} onChange={b => atualizar({ cargo_id: null, cargos_ids: b ? [...new Set([...(p.cargo_id ? [p.cargo_id] : []), ...(p.cargos_ids ?? []), c.id])] : [...(p.cargo_id ? [p.cargo_id] : []), ...(p.cargos_ids ?? [])].filter(id => id !== c.id) })} />)}</fieldset></div><div className="flex flex-wrap gap-4"><Check label="Signatário" checked={p.assina} onChange={b => atualizar({ assina: b, obrigatorio: b && p.obrigatorio })} /><Check label="Assinatura obrigatória" checked={p.obrigatorio} onChange={b => atualizar({ obrigatorio: b, assina: b || p.assina })} /><Check label="Responsável pelo documento" checked={p.responsavel} onChange={b => atualizar({ responsavel: b })} /></div><Button type="button" variant="outline" disabled={vinculado} onClick={() => conteudo('arrolados', v.conteudo.arrolados.filter((_, n) => n !== i))}>Remover arrolado</Button>{vinculado && <p className="text-sm text-muted-foreground">Retire os vínculos com resoluções para remover este arrolado.</p>}</div>
+        return <div key={p.pessoa_id} className="space-y-3 rounded border p-3"><p className="font-medium">{nomeArrolado(p.pessoa_id)}</p>
+          {modelo?.tipo === 'ATA' && v.reuniao_id && mesaEfetiva.filter(m => m.ids.includes(p.pessoa_id)).map(m =>
+            <p key={m.papel} className="text-sm font-medium text-primary">{m.nome}</p>)}
+          <div className="grid gap-3 md:grid-cols-2"><CampoPapeis label="Papéis no documento (separados por vírgula)" value={p.papeis} onChange={s => atualizar({ papeis: s })} /><fieldset className="space-y-2"><legend>Cargos institucionais</legend>{!cargos.length && <p className="text-sm">Sem cargos configurados neste contexto.</p>}{cargos.map(c => <Check key={c.id} label={c.nome} checked={[...(p.cargo_id ? [p.cargo_id] : []), ...(p.cargos_ids ?? [])].includes(c.id)} onChange={b => atualizar({ cargo_id: null, cargos_ids: b ? [...new Set([...(p.cargo_id ? [p.cargo_id] : []), ...(p.cargos_ids ?? []), c.id])] : [...(p.cargo_id ? [p.cargo_id] : []), ...(p.cargos_ids ?? [])].filter(id => id !== c.id) })} />)}</fieldset></div><div className="flex flex-wrap gap-4"><Check label="Signatário" checked={p.assina} onChange={b => atualizar({ assina: b, obrigatorio: b && p.obrigatorio })} /><Check label="Assinatura obrigatória" checked={p.obrigatorio} onChange={b => atualizar({ obrigatorio: b, assina: b || p.assina })} /><Check label="Responsável pelo documento" checked={p.responsavel} onChange={b => atualizar({ responsavel: b })} /></div><Button type="button" variant="outline" disabled={vinculado} onClick={() => conteudo('arrolados', v.conteudo.arrolados.filter((_, n) => n !== i))}>Remover arrolado</Button>{vinculado && <p className="text-sm text-muted-foreground">Retire os vínculos com resoluções para remover este arrolado.</p>}</div>
       })}
     </fieldset>
     <fieldset className="space-y-2"><legend className="font-semibold">Anexos privados</legend><label className="grid gap-1 text-sm">Enviar anexo (até 10 MB)<input type="file" disabled={upload} onChange={e => { const f = e.target.files?.[0]; if (f) void anexar(f); e.target.value = '' }} /></label>{upload && <p role="status">Enviando anexo…</p>}{erroUpload && <p role="alert">{erroUpload}</p>}{v.conteudo.anexos.map((f, i) => <div className="flex items-center gap-3" key={f.arquivo_id}><span>{f.nome}</span><Button type="button" variant="outline" onClick={() => conteudo('anexos', v.conteudo.anexos.filter((_, n) => n !== i))}>Retirar anexo</Button></div>)}</fieldset>
@@ -707,37 +725,45 @@ export function DocumentoForm({ contexto, documento, reuniaoInicial, modeloInici
   const temAvisos = !!(resolvida || fontes.erro || fontes.pendente || haCamposPendentes || revisaoDesatualizada || conflito || erroGravacao)
   const avisos = temAvisos && <details className="espaco-grupo" open={!!(precisaRevisarLista || haCamposPendentes || pendenciaLeitura || fontes.erro || revisaoDesatualizada || conflito || erroGravacao)}>
     <summary>Pendências</summary>
-    {erroGravacao && <div ref={avisoGravacao} tabIndex={-1}><ErroAoSalvar erro={erroGravacao}/></div>}
-    {codigosPendentes.length > 0 && <p>Campos a preencher antes de encaminhar: {codigosPendentes.join(', ')}.</p>}
-    {faltasCampos.map(p => <p key={p.campo_id}>{p.mensagem}</p>)}
-    {!telaPrepararAta && codigosPainel.filter(c => codigosPendentes.includes(c.codigo)).map(c => <Button key={c.codigo} type="button" variant="outline"
-      onClick={() => abrirDestino('campo-' + c.codigo)}>Conferir {c.codigo}</Button>)}
-    {!telaPrepararAta && faltasCampos.map(p => <Button key={p.campo_id} type="button" variant="outline" onClick={e => conferirCampo(p.campo_id, e.currentTarget)}>Conferir {modelo?.configuracao.definicoes?.[p.campo_id]?.nome}</Button>)}
-    {pendenciaLeitura && <p role="status">{pendenciaLeitura}</p>}
-    {!telaPrepararAta && pendenciaLeitura && (comparecimentoAta || destinoPendencia === 'resolucoes') && destinoPendencia && rotulosPendencia[destinoPendencia] &&
-      <Button type="button" variant="outline" onClick={() => abrirDestino(destinoPendencia)}>{rotulosPendencia[destinoPendencia]}</Button>}
-    {!precisaRevisarLista && !haCamposPendentes && !pendenciaLeitura && !fontes.erro && !fontes.pendente && !revisaoDesatualizada && !conflito && !erroGravacao && !!resolvida && <p>Nenhuma pendência identificada na prévia.</p>}
-    {fontes.erro && <p role={erroPreviaRepetido ? 'status' : 'alert'}>{resolvida ? 'Exibindo a última prévia conhecida.' : 'Não foi possível atualizar a prévia.'}
-      {!erroPreviaRepetido && ' ' + fontes.erro.message}
-      {' '}<Button type="button" variant="outline" onClick={fontes.conferir}>Consultar novamente</Button></p>}
-    {fontes.pendente && <small role="status">Atualizando a prévia…</small>}
-    {revisoesListas.map(([id, m]) => <div key={id} className="space-y-1">
-      <strong>{modelo?.configuracao.definicoes?.[id]?.nome} · Pauta atualizada</strong>
-      {!!m.incluidos.length && <p>Itens incluídos: {m.incluidos.join('; ')}.</p>}
-      {!!m.alterados.length && <p>Itens alterados: {m.alterados.join('; ')}.</p>}
-      {!!m.removidos_selecionados.length && <><p>Itens selecionados que saíram da pauta: {m.removidos_selecionados.join('; ')}.</p>
-        {!previaAberta && <Button type="button" variant="outline" disabled={!fontes.conferida} onClick={e => conferirCampo(id, e.currentTarget)}>
-          Revisar seleção de {modelo?.configuracao.definicoes?.[id]?.nome}
-        </Button>}</>}
-    </div>)}
-    {!!mudancas.length && <details><summary>Alterações nos dados de origem ({mudancas.length})</summary>
-      <p>A prévia já usa os novos valores. Salve a minuta para registrá-los.</p>
-      <ul>{mudancas.map(([id, campo]) => <li key={id}>{modelo?.configuracao.definicoes?.[id]?.nome} · {formatarValor(atual?.conteudo.valores?.[id])} → {formatarValor(campo)}</li>)}</ul></details>}
+    <div className="space-y-3 text-sm">
+      {erroGravacao && <div ref={avisoGravacao} tabIndex={-1}><ErroAoSalvar erro={erroGravacao}/></div>}
+      {codigosPendentes.length > 0 && <p>Campos a preencher antes de encaminhar: {codigosPendentes.join(', ')}.</p>}
+      {faltasCampos.map(p => <p key={p.campo_id}>{p.mensagem}</p>)}
+      {!telaPrepararAta && codigosPainel.filter(c => codigosPendentes.includes(c.codigo)).map(c => <Button key={c.codigo} type="button" variant="outline"
+        onClick={() => abrirDestino('campo-' + c.codigo)}>Conferir {c.codigo}</Button>)}
+      {!telaPrepararAta && faltasCampos.map(p => <Button key={p.campo_id} type="button" variant="outline" onClick={e => conferirCampo(p.campo_id, e.currentTarget)}>Conferir {modelo?.configuracao.definicoes?.[p.campo_id]?.nome}</Button>)}
+      {pendenciaLeitura && <p role="status">{pendenciaLeitura}</p>}
+      {!telaPrepararAta && pendenciaLeitura && (comparecimentoAta || destinoPendencia === 'resolucoes') && destinoPendencia && rotulosPendencia[destinoPendencia] &&
+        <Button type="button" variant="outline" onClick={() => abrirDestino(destinoPendencia)}>{rotulosPendencia[destinoPendencia]}</Button>}
+      {!precisaRevisarLista && !haCamposPendentes && !pendenciaLeitura && !fontes.erro && !fontes.pendente && !revisaoDesatualizada && !conflito && !erroGravacao && !!resolvida && <p>Nenhuma pendência identificada na prévia.</p>}
+      {fontes.erro && <p role={erroPreviaRepetido ? 'status' : 'alert'}>{resolvida ? 'Exibindo a última prévia conhecida.' : 'Não foi possível atualizar a prévia.'}
+        {!erroPreviaRepetido && ' ' + fontes.erro.message}
+        {' '}<Button type="button" variant="outline" onClick={fontes.conferir}>Consultar novamente</Button></p>}
+      {fontes.pendente && <small role="status">Atualizando a prévia…</small>}
+      {revisoesListas.map(([id, m]) => <div key={id} className="space-y-1">
+        <strong>{modelo?.configuracao.definicoes?.[id]?.nome} · Pauta atualizada</strong>
+        {!!m.incluidos.length && <p>Itens incluídos: {m.incluidos.join('; ')}.</p>}
+        {!!m.alterados.length && <p>Itens alterados: {m.alterados.join('; ')}.</p>}
+        {!!m.removidos_selecionados.length && <><p>Itens selecionados que saíram da pauta: {m.removidos_selecionados.join('; ')}.</p>
+          {!previaAberta && <Button type="button" variant="outline" disabled={!fontes.conferida} onClick={e => conferirCampo(id, e.currentTarget)}>
+            Revisar seleção de {modelo?.configuracao.definicoes?.[id]?.nome}
+          </Button>}</>}
+      </div>)}
+      {!!mudancas.length && <details className="rounded border"><summary className="cursor-pointer p-2 font-medium">Diferenças entre a minuta e a prévia ({mudancas.length})</summary>
+        <div className="space-y-3 border-t p-2"><p className="text-muted-foreground">A prévia já usa os novos valores. Salve a minuta para registrá-los.</p>
+        <ul className="space-y-3">{mudancas.map(([id, campo]) => <li key={id}>
+            <p className="font-medium">{modelo?.configuracao.definicoes?.[id]?.nome ?? id}</p>
+            <dl className="mt-1 space-y-2">
+              <div><dt className="text-xs text-muted-foreground">Minuta salva</dt><dd><ValorEmConferencia campo={atual?.conteudo.valores?.[id]}/></dd></div>
+              <div><dt className="text-xs text-muted-foreground">Prévia atual</dt><dd><ValorEmConferencia campo={campo}/></dd></div>
+            </dl>
+          </li>)}</ul></div></details>}
 
-    {documento && documento.revisao !== revisaoInicial && <p role="alert">Outra revisão foi salva. Copie as suas alterações antes de recarregar o documento.</p>}
-    {sessao && documento && (documento.revisao !== revisaoInicial || enviar.error instanceof ApiRequestError && enviar.error.statusCode === 409) &&
-      <Button type="button" variant="outline" onClick={() => window.location.reload()}>Recarregar documento</Button>}
-    {preparando && enviar.error instanceof ApiRequestError && enviar.error.statusCode === 409 && <Button type="button" variant="outline" onClick={atualizarModelos}>Atualizar modelos</Button>}
+      {documento && documento.revisao !== revisaoInicial && <p role="alert">Outra revisão foi salva. Copie as suas alterações antes de recarregar o documento.</p>}
+      {sessao && documento && (documento.revisao !== revisaoInicial || enviar.error instanceof ApiRequestError && enviar.error.statusCode === 409) &&
+        <Button type="button" variant="outline" onClick={() => window.location.reload()}>Recarregar documento</Button>}
+      {preparando && enviar.error instanceof ApiRequestError && enviar.error.statusCode === 409 && <Button type="button" variant="outline" onClick={atualizarModelos}>Atualizar modelos</Button>}
+    </div>
   </details>
   const preparacaoAta = telaPrepararAta ? <div className="surface mx-auto my-6 max-w-2xl space-y-4">
     {selecionarModelo}

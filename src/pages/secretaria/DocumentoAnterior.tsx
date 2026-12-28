@@ -17,7 +17,7 @@ function exibir(valor?: ValorCampo) {
   return valor && apresentar({ tipo: 'campo', campo_id: '', apresentacao: valor.multiplo ? 'lista_marcadores' : 'individual' }, valor) || 'A preencher'
 }
 export function temAjusteDeOrigem(c?: ValorCampo) {
-  return !!c && (c.lista?.selecao !== undefined || !!c.lista?.vinculos_pauta || c.origem.tipo === 'documento_anterior' && c.ajustado_manualmente)
+  return !!c && (c.lista?.selecao !== undefined || !!c.lista?.vinculos_pauta || !!c.lista?.editados?.length || c.origem.tipo === 'documento_anterior' && c.ajustado_manualmente)
 }
 export function valoresSemOrigem(valores: Valores = {}, removerPauta = false) {
   return Object.fromEntries(Object.entries(valores).filter(([,c]) => c.origem.tipo !== 'documento_anterior' && !(removerPauta && c.origem.tipo === 'sistema' && c.origem.chave === 'pauta_reuniao')))

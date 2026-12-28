@@ -19,15 +19,15 @@ export function ConteudoDialogoValor({ titulo, children, rodape, devolverFoco }:
   </DialogContent>
 }
 
-export function EntradaItem({ tipo, label, valor, alterar, descricao }: {
-  tipo: DefinicaoCampo['tipo']; label: string; valor: ItemCampo | null; alterar: (valor: ItemCampo | null) => void; descricao?: string
+export function EntradaItem({ tipo, label, valor, alterar, descricao, autoFocus }: {
+  tipo: DefinicaoCampo['tipo']; label: string; valor: ItemCampo | null; alterar: (valor: ItemCampo | null) => void; descricao?: string; autoFocus?: boolean
 }) {
-  if (tipo === 'texto') return <Textarea aria-label={label} aria-describedby={descricao}
+  if (tipo === 'texto') return <Textarea autoFocus={autoFocus} aria-label={label} aria-describedby={descricao}
     rows={3} maxLength={20000} value={String(valor ?? '')} onChange={e => alterar(e.target.value || null)}/>
-  if (tipo === 'sim_nao') return <select className="rounded border p-2" aria-label={label} aria-describedby={descricao}
+  if (tipo === 'sim_nao') return <select autoFocus={autoFocus} className="rounded border p-2" aria-label={label} aria-describedby={descricao}
     value={valor === null ? '' : String(valor)} onChange={e => alterar(e.target.value === '' ? null : e.target.value === 'true')}>
     <option value="">A preencher</option><option value="true">Sim</option><option value="false">Não</option></select>
-  return <input className="min-w-0 rounded border p-2" aria-label={label} aria-describedby={descricao}
+  return <input autoFocus={autoFocus} className="min-w-0 rounded border p-2" aria-label={label} aria-describedby={descricao}
     type={tipo === 'numero' ? 'number' : tipo === 'data' ? 'date' : tipo === 'horario' ? 'time' : 'text'}
     step={tipo === 'numero' ? 'any' : undefined} value={valor === null ? '' : String(valor)}
     onChange={e => alterar(e.target.value === '' ? null : tipo === 'numero' ? e.target.valueAsNumber : e.target.value)}/>
