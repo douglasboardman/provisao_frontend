@@ -77,6 +77,13 @@ export function DialogoItensCampo({ campo, edicao, atual, procedencia, aplicar, 
     } else aplicar({ tipo: campo.tipo, multiplo: true, valor: valores, origem: { tipo: 'manual' }, ajustado_manualmente: true })
     fechar()
   }
+  const adicionarItem = redacaoLivre && (inicial?.origem.tipo !== 'sistema' || pautaDaAta) && (
+    <Button type="button" variant="outline" disabled={itens.length >= 1000} onClick={() => {
+      const chave = 'local:' + crypto.randomUUID()
+      mudar([...itens, { chave, valor: campo.tipo === 'texto' ? '' : null }])
+      editar(chave)
+    }}>Adicionar item</Button>
+  )
   return <Dialog open onOpenChange={aberto => { if (!aberto) fechar() }}>
     <ConteudoDialogoValor titulo={'Editar itens · ' + campo.nome} devolverFoco={devolverFoco} rodape={<>
       <Button type="button" variant="outline" onClick={fechar}>Cancelar</Button>
@@ -84,8 +91,11 @@ export function DialogoItensCampo({ campo, edicao, atual, procedencia, aplicar, 
     </>}>
       <div className="min-w-0 space-y-3">
         {procedencia && <p className="text-sm text-muted-foreground">{procedencia}</p>}
-        {pautaDaAta && redacaoLivre && <p className="text-sm">A redação dos itens será usada apenas nesta ata.</p>}
-        <p role="status" className="text-sm font-semibold">{itens.length === 1 ? '1 item incluído' : itens.length + ' itens incluídos'}</p>
+        {pautaDaAta && redacaoLivre && <p className="text-sm">Você pode acrescentar assuntos e ajustar a pauta apenas nesta ata.</p>}
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p role="status" className="text-sm font-semibold">{itens.length === 1 ? '1 item incluído' : itens.length + ' itens incluídos'}</p>
+          {pautaDaAta && adicionarItem}
+        </div>
         <ol className="space-y-2">{itens.map((item, pos) => {
           const daFonte = originais.has(item.chave)
           const nome = formatar(item.valor) || 'Item em branco'
@@ -106,7 +116,7 @@ export function DialogoItensCampo({ campo, edicao, atual, procedencia, aplicar, 
                   vinculosPauta.some(v => v.item_id === p.id && v.ocorrencia !== item.chave)}>{p.ordem}. {p.descricao}</option>)}
               </select>
             </label>}
-            {selecionavel && !daFonte && <small>Item local</small>}
+            {selecionavel && !daFonte && <small>{pautaDaAta ? 'Incluído nesta ata' : 'Item local'}</small>}
             {daFonte && item.valor !== originais.get(item.chave) && <small className="block break-words">Redação ajustada · Original: {formatar(originais.get(item.chave)!)}</small>}
             {redacaoLivre && emRedacao === item.chave && <EntradaItem autoFocus tipo={campo.tipo} label={'Redação do item ' + (pos + 1)} valor={item.valor}
               alterar={valor => definir(itens.map(i => i.chave === item.chave ? { ...i, valor: valor ?? (campo.tipo === 'texto' ? '' : null) } : i))}/>}
@@ -127,11 +137,7 @@ export function DialogoItensCampo({ campo, edicao, atual, procedencia, aplicar, 
             <span className="min-w-0 break-words">{formatar(item.valor)}</span>
           </label>)}</fieldset>}
         <div className="flex flex-wrap gap-2">
-          {redacaoLivre && inicial?.origem.tipo !== 'sistema' && <Button type="button" variant="outline" disabled={itens.length >= 1000} onClick={() => {
-            const chave = 'local:' + crypto.randomUUID()
-            mudar([...itens, { chave, valor: campo.tipo === 'texto' ? '' : null }])
-            editar(chave)
-          }}>Adicionar item</Button>}
+          {!pautaDaAta && adicionarItem}
           {selecionavel && <Button type="button" variant="outline" onClick={() => {
             definir(fonte); usarCompleta(true); editar(null); guardar(new Map()); associar(new Map())
           }}>Restaurar lista da origem</Button>}

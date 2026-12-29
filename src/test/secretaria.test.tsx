@@ -948,6 +948,17 @@ describe('E04: interface da secretaria', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Aplicar' }))
     expect(aplicar).toHaveBeenLastCalledWith(expect.objectContaining({ valor: ['Eleição da mesa'], ajustado_manualmente: true,
       lista: expect.objectContaining({ selecao: ['b'], editados: ['b'] }) }))
+    fireEvent.click(screen.getByRole('button', { name: 'Adicionar item' }))
+    const novo = screen.getByRole('textbox', { name: 'Redação do item 2' })
+    expect(document.activeElement).toBe(novo)
+    fireEvent.change(novo, { target: { value: 'Reparo do telhado' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Subir item 2' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Aplicar' }))
+    expect(aplicar).toHaveBeenLastCalledWith(expect.objectContaining({ valor: ['Reparo do telhado', 'Eleição da mesa'], origem,
+      lista: expect.objectContaining({ chaves: ['a', 'b'], selecao: [expect.stringMatching(/^local:/), 'b'], editados: ['b'] }) }))
+    fireEvent.click(screen.getByRole('button', { name: 'Restaurar lista da origem' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Aplicar' }))
+    expect(aplicar).toHaveBeenLastCalledWith(expect.objectContaining(valor))
   })
   it('permite conferir uma ocorrência sem identidade antes de associá-la à pauta da reunião', () => {
     const origem = { tipo: 'documento_anterior', reuniao_pauta_id: 'reuniao', versao_id: 'convite', campo_id: 'itens' } as const
